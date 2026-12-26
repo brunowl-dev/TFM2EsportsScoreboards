@@ -89,35 +89,54 @@ fn entry(time: f32) -> (f32, f32) {
     ((8.0 + INNER.1 * ease(time, 0.0, BUILD)).round(), (INNER.0 * ease(time, BUILD, REVEAL)).round())
 }
 
+/// Um quadro da entrada com o patrocinador no meio dela, que dura `wait` segundos.
+struct Entry {
+    h: f32,
+    /// Quanto do interior a linha já revelou.
+    x: f32,
+    /// Quanto o patrocinador aparece.
+    lit: f32,
+    /// O quadro já está inteiro.
+    built: bool,
+    /// Volta do raio, de 0 a 1.
+    ray: f32,
+}
+
+impl Entry {
+    fn at(time: f32, wait: f32) -> Entry {
+        // O patrocinador entra com o quadro pronto e sai antes da linha que revela o resto.
+        let lit = if wait > 0.0 { (ease(time, BUILD, 0.3) - ease(time, BUILD + wait - 0.25, 0.25)).max(0.0) } else { 0.0 };
+        let built = time >= BUILD;
+        let time = if built { (time - wait).max(BUILD) } else { time };
+        let (h, x) = entry(time);
+        Entry { h, x, lit, built, ray: (time - RAY) / RAY_TIME }
+    }
+}
+
 /// Em `ENTER`, tudo está no lugar.
 fn draw_entry(ctx: &mut StableClient<'_>, t: &Theme, s: usize, time: f32) {
     let root = format!("ingame.header.sb_power_{}", SIDES[s]);
     let node = |n: &str| format!("{root}.{n}");
     let color = t.accent[s];
-    // O patrocinador entra com o quadro pronto e sai antes da linha que revela o resto.
-    let wait = splash(t);
-    let lit = if wait > 0.0 { (ease(time, BUILD, 0.3) - ease(time, BUILD + wait - 0.25, 0.25)).max(0.0) } else { 0.0 };
+    let Entry { h, x, lit, built, ray } = Entry::at(time, splash(t));
     for (piece, hex) in [("powered", "#d8d4e6"), ("brand", "#ffffff")] {
         put(ctx, &node(piece), &format!("color: {hex}{:02x};", (lit * 255.0).round() as u8));
         show(ctx, &node(piece), lit > 0.0);
     }
-    let built = time;
-    let time = if time < BUILD { time } else { (time - wait).max(BUILD) };
-    let (h, x) = entry(time);
     put_at(ctx, &root, s, (home(t), 0.0, W, h), "");
     put(ctx, &node("frame"), &format!("height: {}px;", h - 4.0));
     put(ctx, &node("bg"), &format!("height: {}px;", h - 8.0));
     // O jogo não recorta: as peças só existem com o quadro pronto, embaixo de uma tampa que encolhe.
     for piece in PIECES {
-        show(ctx, &node(piece), built >= BUILD);
+        show(ctx, &node(piece), built);
     }
-    let (tip, beam) = (if built < BUILD { slain::BEAM } else { 0.0 }, if x > 0.0 && x < INNER.0 { slain::BEAM } else { 0.0 });
+    let (tip, beam) = (if built { 0.0 } else { slain::BEAM }, if x > 0.0 && x < INNER.0 { slain::BEAM } else { 0.0 });
     put(ctx, &node("tip"), &format!("y: {}px; height: {tip}px; color: {color}{};", h - 4.0 - tip, slain::SOFT[0]));
-    put(ctx, &node("cover"), &format!("x: {}px; width: {}px;", 4.0 + x, if built < BUILD { 0.0 } else { INNER.0 - x }));
+    put(ctx, &node("cover"), &format!("x: {}px; width: {}px;", 4.0 + x, if built { INNER.0 - x } else { 0.0 }));
     let trail = if beam > 0.0 { slain::TRAIL.min(x) } else { 0.0 };
     put(ctx, &node("trail"), &format!("x: {}px; width: {trail}px; color: {color}{};", 4.0 + x - trail, slain::SOFT[1]));
     put(ctx, &node("beam"), &format!("x: {}px; width: {beam}px; color: {color}{};", 4.0 + (x - beam).max(0.0), slain::SOFT[0]));
-    slain::draw_ray(ctx, &node("painted"), &root, s, (W, H), RAY_INSET, (time - RAY) / RAY_TIME, color);
+    slain::draw_ray(ctx, &node("painted"), &root, s, (W, H), RAY_INSET, ray, color);
 }
 
 pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
@@ -356,6 +375,36 @@ mod tests {
         assert_eq!((entry(0.0), entry(BUILD), entry(ENTER)), ((8.0, 0.0), (H, 0.0), (H, INNER.0)));
         // O raio só sai com o quadro inteiro, e fecha a volta depois da linha.
         assert!(RAY >= BUILD && ENTER > BUILD + REVEAL);
+    }
+
+    #[test]
+    fn sponsor_leaves_before_the_line_reveals_the_rest() {
+        for i in 0..=((ENTER + SPLASH) * 60.0) as u32 {
+            let e = Entry::at(i as f32 / 60.0, SPLASH);
+            assert!(e.lit == 0.0 || e.built && e.x == 0.0 && e.ray <= 0.0, "{i}");
+        }
+        let end = Entry::at(ENTER + SPLASH, SPLASH);
+        assert!(Entry::at(BUILD + 1.0, SPLASH).lit == 1.0 && Entry::at(1.0, 0.0).lit == 0.0);
+        assert!((end.h, end.x, end.lit) == (H, INNER.0, 0.0) && end.ray > 0.999);
+    }
+
+    /// A entrada, com e sem patrocinador, e os textos de cada placar, para o tools/make_notice_preview.py (ver `dump_notices`).
+    #[test]
+    #[ignore]
+    fn dump_power() {
+        let Ok(path) = std::env::var("NOTICES") else { return };
+        let mut out = String::new();
+        for wait in [0.0, SPLASH] {
+            for i in 0..=((ENTER + wait) * 30.0) as u32 {
+                let e = Entry::at(i as f32 / 30.0, wait);
+                let rays = slain::ray(e.ray, (W, H), "#000000").into_iter().map(|((x, y, w, h), _)| {
+                    let (left, up) = (x.max(RAY_INSET), y.max(RAY_INSET));
+                    format!("{left},{up},{},{}", ((x + w).min(W - RAY_INSET) - left).max(0.0), ((y + h).min(H - RAY_INSET) - up).max(0.0))
+                });
+                out += &format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\n", (wait > 0.0) as u8, e.h, e.x, e.lit, e.built as u8, slain::painted_at(e.ray, W, H), rays.collect::<Vec<_>>().join(" "));
+            }
+        }
+        std::fs::write(format!("{path}.power"), out).unwrap();
     }
 
     #[test]

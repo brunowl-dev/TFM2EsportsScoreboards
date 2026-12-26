@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.22.1 (2026-12-26): patrocinadores nas duas Challengers. **Falta ver** no jogo.
+
 v0.22.0 (2026-12-26): avisos limpos (fundo liso, sem máscaras nem enfeites) e com o patrocinador principal da liga. **Falta ver** no jogo.
 
 v0.21.1 (2026-12-26): o Worlds volta ao aviso original, e o raio de luz corre no contorno de todos. Encaixes tortos corrigidos. **Falta ver** no jogo.
@@ -273,7 +275,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - **Limpos como o do Worlds** (pedido do autor): fundo liso, sem desenho nem partículas, e sem máscara em volta do monstro (ele não gostou do oval da LPL
   e dos dentes do CBLOL). Divisória pode, "nada muito exagerado": uma linha fina. O que muda entre as ligas é o corte das pontas, o lugar e a entrada.
 - **Patrocinador** (pedido do autor): o primeiro de cada liga no `sponsors.tsv`, na folha `brands`, em branco e direto no painel (sem placa: pedido dele), do lado oposto ao do monstro. Sai quando
-  o buff entra; no Worlds e na LPL fica até o fim. LCP, Challengers e SCRIM não têm. A Mercedes foi pedido dele: só achamos contrato até 2025. A
+  o buff entra; no Worlds e na LPL fica até o fim. LCP e SCRIM não têm. As da Challengers (copa que só existe no jogo) são
+  inventadas: o autor pediu "um patrocinador qualquer". A Mercedes foi pedido dele: só achamos contrato até 2025. A
   estrela foi desenhada por nós.
 - Onde aparecem: Worlds no meio, a caixa original; MSI (lâminas), LEC (equalizador), LCP (onda), Challengers East (pergaminho) e SCRIM (monitor
   ligando) do lado do time; LCK (cai em V) e CBLOL (acende do meio para fora) no meio, com o monstro no centro; LCS (desliza) e Challengers West (portão) no meio, com o
@@ -282,7 +285,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   logo dele entra na janela, e o buff entra no lugar do título. A saída é a entrada de trás para a frente.
 - Nada torto (o autor reparou): os painéis do meio acabam onde a linha de baixo da barra acaba (`EDGE`), as inclinações são todas iguais (`SLANT`), e
   logos e símbolos não encostam nas molduras. No topo, os símbolos lisos têm 30 px e a taça da Challengers 28, para não pisar na linha.
-- `frame` faz a conta de um quadro sem chamar o jogo. `python tools/make_notice_preview.py [8bit] [lados] [<segundos>...]` mostra todos os avisos com ela, em
+- `frame` faz a conta de um quadro sem chamar o jogo. `python tools/make_notice_preview.py [8bit] [lados] [<segundos>...]` mostra todos os avisos e Power Plays com ela, em
   `previews/avisos.html` (animado). **Mexeu em um aviso, olhar ali antes de instalar.**
 - Arte: `tools/make_notices.py`, em 25 tiras por painel (o jogo não recorta nem gira). A camada `_tint` é a que recebe a cor. `ui/monsters` é a
   arte do próprio jogo: `python tools/make_monsters.py` a tira do bundle; os `_low` são os dos avisos do meio.
