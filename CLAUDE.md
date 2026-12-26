@@ -14,9 +14,11 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.13.3 (2026-12-26): lados sempre azul e vermelho em todos os placares. **Falta ver** no jogo.
+
 v0.13.2 (2026-12-26): uma linha revela o logo do time no lugar do monstro. O autor aprovou; publicação no Workshop com ele.
 
-v0.13.0 (2026-12-26): patch do save em cima do bloco do jogador. **Falta ver** no jogo (log: linhas `patch:` e `botoes:`).
+v0.13.0 (2026-12-26): patch do save em cima do bloco do jogador. O log do autor mostrou `2027.3.0` = PATCH 27.3.
 
 v0.12.0 (2026-12-26): logo do time na faixa do Morgard e do Serpen. O autor viu e pediu a montagem no lugar do voo.
 
@@ -48,6 +50,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 ## Visuais
 
 - `src/themes.tsv`: uma linha por visual, com as cores. Usada pela DLL, pelo exe e por `tools/`.
+- **Lados sempre azul e vermelho** (pedido do autor, 2026-12-26), mesmo que a transmissão use outras cores: nela, são as dos times do jogo filmado.
+  A identidade da liga fica no fundo, na moldura, no símbolo e na fonte. Os placares do jogador usam as cores que ele escolher.
 - `scrim` é o primeiro da tabela, então é o padrão de quem não escolheu. É todo desenho nosso.
 - `chwest` e `cheast`: Challengers Cup do jogo, para quem fica fora do MSI e do Worlds. Não há igual no LoL (EMEA Masters e
   Asia Masters são de times de acesso), então a arte é nossa (`OWN` no `pixel_art.py`).
@@ -203,7 +207,7 @@ fonte, logo do evento e detalhes (seed ou não, linha de rotas). Plano: um layou
 - Só a **LCK** é diferente: barra do topo mais larga, em degradê roxo/rosa; painel de baixo mais
   estreito, com título e a diferença de ouro entre os ícones dos campeões; retratos nas laterais.
 - Cor dos lados: Worlds e MSI azul/vermelho; CBLOL e LEC pintam o fundo de cada lado com outra cor
-  (CBLOL preto/laranja, LEC verde-água/laranja).
+  (CBLOL preto/laranja, LEC verde-água/laranja). O mod não segue isso: ver "Lados sempre azul e vermelho".
 - A vantagem de ouro (`+2.8K`) aparece embaixo do ouro do time que está na frente.
 
 ## Pastas
