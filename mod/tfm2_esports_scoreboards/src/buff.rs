@@ -200,7 +200,7 @@ pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32, s: u
     }
     let to = (x - EDGE).clamp(0.0, W - 2.0 * EDGE);
     let on = if to < W - 2.0 * EDGE { 1.0 } else { 0.0 };
-    slain::draw_ray(ctx, &format!("{ROOT}.painted"), ROOT, s, (W, H), ray, new[0]);
+    slain::draw_ray(ctx, &format!("{ROOT}.painted"), ROOT, s, (W, H), 0.0, ray, new[0]);
     for (node, from, color) in [("team", 0.0, new[2].to_string()), ("trail", to - TRAIL * on, format!("#ffffff{}", SOFT[1])), ("beam", to - BEAM * on, format!("#ffffff{}", SOFT[0]))] {
         let from = from.max(0.0);
         place(ctx, &format!("{ROOT}.{node}"), s, (EDGE + from, EDGE, to - from, H - 2.0 * EDGE), &format!("color: {color};"));

@@ -158,16 +158,19 @@ pub fn lights() -> String {
         .collect()
 }
 
-/// Um quadro do raio numa caixa de largura e altura `size`: `frame` é a moldura pintada, `parent` tem os `lights`.
-pub fn draw_ray(ctx: &mut StableClient<'_>, frame: &str, parent: &str, s: usize, (width, h): (f32, f32), k: f32, color: &str) {
+/// Um quadro do raio numa caixa de largura e altura `size`: `frame` é a moldura pintada, `parent` tem os `lights`,
+/// e `inset` é quanto tirar da grossura do raio, por fora.
+pub fn draw_ray(ctx: &mut StableClient<'_>, frame: &str, parent: &str, s: usize, (width, h): (f32, f32), inset: f32, k: f32, color: &str) {
     let front = front(k, width, h);
     place(ctx, frame, s, (2.0, 2.0, painted(front, width, h), h - 4.0), &format!("color: {color}ff;"));
     for (part, length, white, alpha) in LIGHTS {
         let color = theme::blend(color, "#ffffff", white);
         for (i, (x, y, w, tall)) in light(front, length, width, h).into_iter().enumerate() {
+            let (left, up) = (x.max(inset), y.max(inset));
+            let (x, y, w, tall) = (left, up, (x + w).min(width - inset) - left, (y + tall).min(h - inset) - up);
             for (n, y) in [(i, y), (i + 3, h - y - tall)] {
                 let node = format!("{parent}.{part}{n}");
-                place(ctx, &node, s, (x, y, w, tall), &format!("color: {}{alpha};", &color[..7]));
+                place(ctx, &node, s, (x, y, w.max(0.0), tall.max(0.0)), &format!("color: {}{alpha};", &color[..7]));
                 ctx.ui_set_visible(&node, w > 0.0 && tall > 0.0);
             }
         }
@@ -214,7 +217,7 @@ pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, t
     let sweep = time - sweep_start(monster);
     let (x, ray) = ((W * ease(sweep / SWEEP)).round(), (sweep - RAY) / RAY_TIME);
     set(ctx, &format!("{ROOT}.frame"), &format!("color: {};", colors[0]));
-    draw_ray(ctx, &format!("{ROOT}.painted"), &format!("{ROOT}.in"), s, (W, H), ray, color);
+    draw_ray(ctx, &format!("{ROOT}.painted"), &format!("{ROOT}.in"), s, (W, H), 0.0, ray, color);
     // As letras não têm como mudar pela metade: mudam enquanto a linha passa por elas.
     let title = theme::blend(colors[2], &theme::blend(&theme::readable(color), "#ffffff", 0.6), (x - TEXT_X) / TEXT_W);
     set(ctx, &inside("title"), &format!("color: {title};"));

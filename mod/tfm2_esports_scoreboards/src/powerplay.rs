@@ -21,6 +21,8 @@ const BUILD: f32 = 0.45;
 const REVEAL: f32 = 0.7;
 const RAY: f32 = 0.8;
 const RAY_TIME: f32 = 1.2;
+/// Deixa o raio com 3 px, um a mais que a moldura: com os 4 do aviso, o autor achou grosso neste quadro menor.
+const RAY_INSET: f32 = 1.0;
 const ENTER: f32 = RAY + RAY_TIME;
 /// Interior, dentro da borda preta e da moldura.
 const INNER: (f32, f32) = (W - 8.0, H - 8.0);
@@ -95,7 +97,7 @@ fn draw_entry(ctx: &mut StableClient<'_>, t: &Theme, s: usize, time: f32) {
     let trail = if beam > 0.0 { slain::TRAIL.min(x) } else { 0.0 };
     set(ctx, &node("trail"), &format!("x: {}px; width: {trail}px; color: {color}{};", 4.0 + x - trail, slain::SOFT[1]));
     set(ctx, &node("beam"), &format!("x: {}px; width: {beam}px; color: {color}{};", 4.0 + (x - beam).max(0.0), slain::SOFT[0]));
-    slain::draw_ray(ctx, &node("painted"), &root, s, (W, H), (time - RAY) / RAY_TIME, color);
+    slain::draw_ray(ctx, &node("painted"), &root, s, (W, H), RAY_INSET, (time - RAY) / RAY_TIME, color);
 }
 
 pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
