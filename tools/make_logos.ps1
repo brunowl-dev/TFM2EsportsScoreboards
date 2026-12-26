@@ -57,7 +57,7 @@ $bars.Save($path)
 # Logo do evento: 350x128 na tela.
 $W = 175; $H = 64; $K = 4; $gap = 1
 $sheetH = ($H + $gap) * $themes.Count
-$sheet = New-Object Drawing.Bitmap ($W + 5 + 46), $sheetH
+$sheet = New-Object Drawing.Bitmap $W, $sheetH
 $images = [ordered]@{}
 $white = '#f2f2f2'
 for ($i = 0; $i -lt $themes.Count; $i++) {
@@ -92,12 +92,5 @@ for ($i = 0; $i -lt $themes.Count; $i++) {
   $images[$id] = [ordered]@{ x = 0; y = $y / $sheetH; w = $W / $sheet.Width; h = $H / $sheetH }
   "${id}: letreiro com $([int]($total / $K)) de $W pixels"
 }
-# Patrocinio do Power Play (recorte do print do autor), em tamanho real.
-$ad = Read-Image (Join-Path $ref 'patrocinio\powerplay.png')
-$g = [Drawing.Graphics]::FromImage($sheet)
-$g.InterpolationMode = 'HighQualityBicubic'
-$g.DrawImage($ad, [Drawing.Rectangle]::new(($W + 5), 0, 45, 22), 86, 110, 98, 47, 'Pixel')
-$g.Dispose()
-$images['sponsor'] = [ordered]@{ x = ($W + 5) / $sheet.Width; y = 0; w = 45 / $sheet.Width; h = 22 / $sheetH }
 $sheet.Save((Join-Path $ui 'logos#sheet.png'))
 [IO.File]::WriteAllText((Join-Path $ui 'logos#data.sprite_sheet'), (@{ images = $images } | ConvertTo-Json -Depth 4))

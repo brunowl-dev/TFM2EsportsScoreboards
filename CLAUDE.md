@@ -12,8 +12,8 @@ for decisão do autor.
 
 ## Estado (2026-12-26)
 
-v0.7.0: placares criados pelo jogador no seletor (ver "Placares do jogador"), torre e moeda redesenhadas. O autor testou a
-v0.5.0 em partida de exibição: "tudo funcionando perfeitamente". A v0.6.0 (barra de 1300 px, Challengers Cup, ano 27) ele achou linda. Sem teste no jogo: os placares do jogador e a contagem de mapas da série. Log de cada passo:
+v0.7.1: Power Play sem patrocínio; placares criados pelo jogador no seletor (ver "Placares do jogador"), torre e moeda redesenhadas. O autor testou a
+v0.5.0 em partida de exibição: "tudo funcionando perfeitamente". A v0.6.0 (barra de 1300 px, Challengers Cup, ano 27) ele achou linda. Na v0.7.0 ele criou um placar (MWAI) e confirmou a barra e os dois logos. Sem teste no jogo: o Power Play novo e as copas (o save dele ainda não chegou lá). Log de cada passo:
 `%APPDATA%\TFM2EsportsScoreboards\mod.log` (linhas `recusado` = propriedade que o jogo não aceitou).
 
 Visto nos prints da v0.2.0 (Worlds, LCK, LEC): barra, câmeras seguindo o foco, troca de visual com a partida
@@ -92,7 +92,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 ## Morgard Power Play
 
-- Pedido do autor: como o Baron Power Play, com o logo da Red Bull (`referencias/patrocinio`, recorte do print dele).
+- Pedido do autor: como o Baron Power Play, sem patrocínio: a Red Bull saiu em 2026-12-26, a pedido dele. Fica só o
+  texto: ele viu a ideia do símbolo da liga no lugar e preferiu sem logo nenhum.
 - O aviso do jogo (`<lado>_morgard_buff`) sai da tela, mas dá o tempo que falta e quando o buff acaba.
 - Um número só: ouro feito pelo time desde que o buff apareceu (pedido do autor; dois confundiam). Vem do topo, em
   centenas: o `gold()` da simulação é a carteira do jogador e cai quando ele compra.
@@ -173,6 +174,6 @@ arquivos e pelos textos dentro da DLL (não há código-fonte):
   (`ingame.header.blue_info.team_name` etc.). Para sumir com um, usar `visible: false`.
 - Existem `ingame.ui` (header de 50px) e `ingame_c.ui` (60px, fontes maiores), com os mesmos ids de
   topo. Não se sabe quando o jogo usa cada um: o placar tem que funcionar nos dois.
-- As barras são arte própria. Os logos oficiais dos campeonatos e o da Red Bull entram a pedido do autor
-  (2026-12-25; antes a regra era não usar). Rever isso antes de publicar no Workshop.
+- As barras são arte própria. Os logos oficiais dos campeonatos entram e ficam a pedido do autor, também no Workshop
+  (2026-12-25; antes a regra era não usar).
 - O autor liberou commits e pushes quando fizer sentido (2026-12-25). Usar o e-mail noreply do GitHub.

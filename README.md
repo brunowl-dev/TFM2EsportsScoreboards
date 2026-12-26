@@ -11,7 +11,7 @@
 
 **O placar das transmissões de LoL dentro do Teamfight Manager 2.**
 
-> 🚧 Em desenvolvimento. A versão 0.7.0 funciona em partidas de exibição; faltam testes em séries oficiais e copas.
+> 🚧 Em desenvolvimento. A versão 0.7.1 funciona em partidas de exibição; faltam testes em séries oficiais e copas.
 
 - **11 placares**: um neutro, para treinos (SCRIM), e os de Worlds, MSI, Challengers Cup (West e East), LCK, LPL, LEC, LCS, LCP e CBLOL. Dá para trocar com a partida aberta. O desenho é em
   pixel art, para combinar com o jogo.
@@ -66,7 +66,7 @@ pasta padrão da Steam, passe o caminho: `install.bat "D:\Jogos\Teamfight Manage
 
 **LoL broadcast scoreboards inside Teamfight Manager 2.**
 
-> 🚧 Work in progress. Version 0.7.0 works in exhibition matches; official series and cups still need testing.
+> 🚧 Work in progress. Version 0.7.1 works in exhibition matches; official series and cups still need testing.
 
 - **11 scoreboards**: a neutral one for scrims (SCRIM), plus Worlds, MSI, Challengers Cup (West and East), LCK, LPL, LEC, LCS, LCP and CBLOL. You can switch during a match.
   Everything is drawn in pixel art to match the game.
@@ -109,6 +109,6 @@ Steam's default folder, pass its path: `install.bat "D:\Games\Teamfight Manager2
 Fonte / Font: [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font), SIL OFL 1.1 (`font/OFL.txt`).
 
 Mod de fã, sem vínculo com a Riot Games, a Team Samoyed ou as ligas. Os nomes e logos dos campeonatos
-e do patrocinador que aparece no Power Play pertencem aos seus donos; não há patrocínio real.  
-Fan-made mod, not affiliated with Riot Games, Team Samoyed or the leagues. Event names and logos, and
-the sponsor logo in the Power Play panel, belong to their owners; there is no actual sponsorship.
+pertencem aos seus donos.  
+Fan-made mod, not affiliated with Riot Games, Team Samoyed or the leagues. Event names and logos
+belong to their owners.

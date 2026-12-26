@@ -46,8 +46,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
   #track:color {{ x: 46px; y: 31px; width: {BAR_W}px; height: 6px; color: #2a1a3cff; ignore_event: true;
     #left:color {{ width: 0px; height: 100%; color: #9a3df2ff; ignore_event: true; }} }}
   {time}
-  #strip:color {{ x: 4px; y: 38px; width: {}px; height: 20px; color: #1b2280ff; ignore_event: true;
-    #sponsor:image {{ width: 41px; height: 20px; sample_linear: true; source: "asset/{mod_id}/aseprite_resources/ui/logos"; rect_tag: "sponsor"; ignore_event: true; }}
+  #strip:color {{ x: 4px; y: 38px; width: {}px; height: 20px; color: #2a1a48ff; ignore_event: true;
     {title}
   }}
 }}"##,
@@ -56,7 +55,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
             W - 8.0,
             gold = label("gold", 74.0, 4.0, 128.0, 25.0, 24, "Left"),
             time = label("time", 170.0, 27.0, 34.0, 12.0, 12, "Right"),
-            title = label("title", 60.0, 0.0, 140.0, 20.0, 12, "Left"),
+            title = label("title", 0.0, 0.0, W - 8.0, 20.0, 12, "Center"),
         );
         log_line(&format!("power play {side}: {}", ctx.ui_spawn_source("ingame.header", &source)));
         ctx.ui_set_text(&format!("ingame.header.sb_power_{side}.strip.title"), "MORGARD POWER PLAY");
