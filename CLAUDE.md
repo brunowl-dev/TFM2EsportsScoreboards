@@ -14,7 +14,7 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
-v0.13.1 (2026-12-26): logo do time se monta no lugar do monstro. **Falta ver** no jogo.
+v0.13.2 (2026-12-26): uma linha revela o logo do time no lugar do monstro. **Falta ver** no jogo.
 
 v0.13.0 (2026-12-26): patch do save em cima do bloco do jogador. **Falta ver** no jogo (log: linhas `patch:` e `botoes:`).
 
@@ -158,8 +158,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - Pedido do autor, como nas transmissões: uma faixa sai de trás da barra com o monstro, que vira pedra, e o nome do time (6,7 s), e volta para
   trás da barra. Depois da do Morgard, uma linha na cor do time constrói o Power Play de cima para
   baixo e dois rastros de luz contornam a borda e se encontram embaixo, roxos e depois na cor do time (`draw_entry`). O autor não quis a faixa voando até o canto.
-- Logo do time (pedido do autor): quando o monstro se desfaz, monta-se no quadro dele, em 64 blocos que acendem na cor do time (tampas
-  por cima da imagem, porque o jogo não recorta). Ele não quis o logo viajando de um lugar para o outro.
+- Logo do time (pedido do autor): quando o monstro se desfaz, uma linha na cor do time atravessa o quadro e o revela (uma tampa
+  por cima encolhe, porque o jogo não recorta). Ele não quis o logo viajando nem se montando em blocos: quer limpo.
   Vem do campo `logo` do registro `Team`, por `ui_set_team_logo`. Não sabemos se a `color` vale num nó preenchido assim: os clarões são nós à parte.
 - Gatilhos: Morgard = o aviso de buff apareceu; Serpen = o contador do topo subiu. Nos 3 s depois de a tela abrir, não há aviso.
 - `ui/monsters` é a arte do próprio jogo: `python tools/make_monsters.py` a tira do bundle.
