@@ -14,7 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
-v0.9.0 (2026-12-26): botões dos jogadores na entrada e fonte por liga ou 8-bit. Instalada; **falta ver no jogo**.
+v0.10.0 (2026-12-26): abertura do topo a partir do meio e fontes lisas alinhadas. Instalada; **falta ver no jogo**, como a v0.9.0 (botões dos
+jogadores na entrada, fonte por liga ou 8-bit).
 
 v0.8.0 (2026-12-26): animação de entrada (ver "Entrada"), o autor testou no jogo e aprovou. Pacote pronto; falta ele enviar ao Workshop.
 
@@ -57,6 +58,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   são as do EsportsDraft, nas colunas `font` (textos) e `title` (topo) do `themes.tsv`. Os tamanhos no código são sempre os da 8-bit:
   `Face::scale` os converte para os números caberem nos mesmos espaços. A escala está repetida no seletor (`FontScale`): mudar nos dois.
   Placares do jogador de antes disso têm 21 colunas e ganham as fontes padrão.
+- **Altura das lisas**: a Bebas original fica 0,1 em mais alta que as outras no jogo; `tools/fix_bebas.py` corrigiu as medidas da nossa cópia. A
+  prévia do seletor calcula a linha de base (centro + 0,3 do tamanho), porque o Windows centraliza por outras medidas.
 - **Letra nítida**: o jogo centraliza 20, 24 e 36 meio pixel fora em label de altura par, e 10 e 12 em altura ímpar.
   Usar `theme::crisp(tamanho, altura)`. Na horizontal, largura par quando centralizado.
 - Nomes: `theme::fit` diminui a letra e, no limite, corta com "...". Em copas o jogo escreve
@@ -75,7 +78,10 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 ## Entrada (`intro.rs`)
 
 - Pedido do autor (2026-12-26): os elementos entram na tela no começo da partida, como no EsportsDraft.
-- A barra desce (move só o `ingame.header`); o painel das rotas e as câmeras sobem; o bloco do foco vem da esquerda. As câmeras não
+- Topo (`opening.rs`, pedido do autor): duas pontas, sempre azul e vermelha, caem no meio e se afastam; a barra se forma entre elas e cada peça
+  cai no lugar quando a ponta passa. O jogo não corta imagens: são 64 recortes por visual no índice da barra (`<id>_<n>`, `bar_<n>` nos do
+  jogador). Placar do jogador com índice antigo mostra a barra inteira até o seletor ser aberto. Mudou a posição de algo no topo: `theme::pieces`.
+- O painel das rotas e as câmeras sobem; o bloco do foco vem da esquerda. As câmeras não
   vêm dos lados porque a vermelha passaria por cima do minimapa.
 - Os botões dos jogadores vêm dos lados, uma rota depois da outra (`slide_buttons`). Na visão normal, as duas colunas vêm da direita.
 - A parte de baixo entra na primeira vez em que a visão ampla abre. Até lá o `wide_data` fica 3000 px abaixo da tela, para o painel não piscar

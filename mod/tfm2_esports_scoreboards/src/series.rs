@@ -73,6 +73,9 @@ pub fn read(ctx: &StableClient<'_>, left_team: usize) -> Option<Series> {
     (games.len() == played).then(|| tally(need, left_team, &games))
 }
 
+/// Distância dos quadrados ao topo da tela.
+pub const TOP: f32 = 3.0;
+
 pub fn spawn(ctx: &mut StableClient<'_>) {
     for side in SIDES {
         let boxes: String = (0..MAX)
@@ -98,7 +101,7 @@ pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, series: Series) {
     let h = box_height(series.need);
     for (s, side) in SIDES.iter().enumerate() {
         let root = format!("ingame.header.sb_sets_{side}");
-        place(ctx, &root, s, (bar_x + 9.0, 3.0, 9.0, HEIGHT), "");
+        place(ctx, &root, s, (bar_x + 9.0, TOP, 9.0, HEIGHT), "");
         for i in 0..MAX {
             let path = format!("{root}.b{i}");
             let (line, fill) = if i < series.wins[s] { (t.won[s], t.won[s]) } else { (t.slot, t.slot_bg) };

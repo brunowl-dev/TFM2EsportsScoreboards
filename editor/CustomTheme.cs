@@ -143,7 +143,8 @@ namespace TFM2ScoreboardPicker
             }
         }
 
-        public bool HasSheet(string ui) { return File.Exists(SheetPath(ui, Id)) && File.Exists(IndexPath(ui, Id)); }
+        public bool HasSheet(string ui) { return File.Exists(SheetPath(ui, Id)) && File.Exists(IndexPath(ui, Id))
+            && File.ReadAllText(IndexPath(ui, Id)).Contains("\"bar_64\""); }
 
         public void WriteSheet(string ui, FontFamily font)
         {
@@ -153,7 +154,10 @@ namespace TFM2ScoreboardPicker
                     "{{\"x\": {0}, \"y\": {1}, \"w\": {2}, \"h\": {3}}}",
                     (double)r.X / sheet.Width, (double)r.Y / sheet.Height, (double)r.Width / sheet.Width, (double)r.Height / sheet.Height);
                 WritePng(sheet, SheetPath(ui, Id));
-                File.WriteAllText(IndexPath(ui, Id), "{\"images\": {\"bar\": " + rect(BarRect) + ", \"logo\": " + rect(LogoRect) + "}}");
+                // Recortes do meio para fora: a barra se formando na abertura, como no make_bars.py.
+                string steps = string.Concat(Enumerable.Range(1, 64).Select(n =>
+                    ", \"bar_" + n + "\": " + rect(new Rectangle(BarArt.W / 2 - 5 * n, 0, 10 * n, BarArt.H))));
+                File.WriteAllText(IndexPath(ui, Id), "{\"images\": {\"bar\": " + rect(BarRect) + ", \"logo\": " + rect(LogoRect) + steps + "}}");
             }
         }
 

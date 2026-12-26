@@ -1,4 +1,4 @@
-//! Entrada do placar no começo da partida: a barra desce, os botões dos jogadores vêm dos lados, um
+//! Entrada do placar no começo da partida: a barra se abre do meio (ver `opening`), os botões dos jogadores vêm dos lados, um
 //! depois do outro, o painel das rotas e as câmeras sobem, e o bloco do jogador em foco vem da esquerda.
 //! O que só existe na visão ampla entra na primeira vez em que ela é aberta.
 
@@ -6,8 +6,8 @@ use std::time::Instant;
 
 use mod_api_stable::StableClient;
 
-use crate::theme::set;
-use crate::{focus, log_line, Rect, LANES, PANEL, SIDES};
+use crate::theme::{set, Theme};
+use crate::{focus, log_line, opening, Rect, LANES, PANEL, SIDES};
 
 const HEADER: &str = "ingame.header";
 const WIDE: &str = "ingame.wide_data";
@@ -104,7 +104,7 @@ impl Intro {
     }
 
     /// Um quadro. Chamar depois de posicionar as câmeras.
-    pub fn step(&mut self, ctx: &mut StableClient<'_>, wide: bool) {
+    pub fn step(&mut self, ctx: &mut StableClient<'_>, theme: &Theme, wide: bool) {
         if self.header_done && matches!(self.bottom, Bottom::Done) {
             return;
         }
@@ -121,8 +121,8 @@ impl Intro {
             self.decided = true;
             let clock = focus::screen_second(ctx);
             log_line(&format!("entrada: relogio={clock}s"));
+            set(ctx, HEADER, "y: 0px;");
             if clock >= LATE {
-                set(ctx, HEADER, "y: 0px;");
                 show_wide(ctx);
                 slide_buttons(ctx, NORMAL, BUTTONS_TIME, NORMAL_FROM);
                 self.header_done = true;
@@ -132,9 +132,9 @@ impl Intro {
         }
         if !self.header_done {
             let t = self.t - WAIT;
-            ctx.ui_set_properties(HEADER, &format!("y: {}px;", -left(t, HEADER_H)));
+            opening::draw(ctx, theme, t);
             slide_buttons(ctx, NORMAL, t, NORMAL_FROM);
-            self.header_done = t >= BUTTONS_TIME;
+            self.header_done = t >= BUTTONS_TIME.max(opening::TIME);
         }
         match &mut self.bottom {
             Bottom::Waiting(open) => {

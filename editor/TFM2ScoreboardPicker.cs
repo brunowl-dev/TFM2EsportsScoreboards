@@ -92,8 +92,14 @@ namespace TFM2ScoreboardPicker
             if (!Pixel) size = Math.Max(10, (float)Math.Round(size * FontScale[name]));
             using (var f = new Font(family, size, style, GraphicsUnit.Pixel))
             using (var b = new SolidBrush(c))
-            using (var sf = new StringFormat(StringFormatFlags.NoWrap) { Alignment = align, LineAlignment = StringAlignment.Center })
-                g.DrawString(s, f, b, r, sf);
+            using (var sf = new StringFormat(StringFormat.GenericTypographic) { Alignment = align })
+            {
+                // Linha de base como no jogo. O Windows centraliza por outras medidas, e cada fonte sairia numa altura.
+                float rise = size * family.GetCellAscent(style) / family.GetEmHeight(style);
+                float y = (float)Math.Round(r.Y + r.Height / 2 + 0.3f * size) - rise;
+                sf.FormatFlags |= StringFormatFlags.NoWrap | StringFormatFlags.NoClip;
+                g.DrawString(s, f, b, new RectangleF(r.X, y, r.Width, size * 2), sf);
+            }
         }
 
         /// Ícone branco do mod, pintado com a cor do visual. y e w: posição e largura na imagem, em pixels.
@@ -148,7 +154,7 @@ namespace TFM2ScoreboardPicker
                 Write(g, tag[s], 24, C("tag_" + side[s]), at(64, 4, 138 + extra * 0.7f, 32), near);
                 Write(g, towers[s], 24, num, at(232 + extra * 0.75f, 4, 28, 25), near);
                 Write(g, gold[s], 24, num, at(294 + extra * 0.8f, 4, 80, 25), near);
-                Write(g, kills[s], 36, Color.WhiteSmoke, at(half - 76 - extra * 0.1f, 4, 50, 32), far);
+                Write(g, kills[s], 36, Color.WhiteSmoke, at(half - 76 - extra * 0.1f, 3, 50, 35), far);
                 Write(g, "0", 20, num, at(232 + extra * 0.75f, 40, 28, 25), near);
                 Write(g, "0", 20, num, at(294 + extra * 0.8f, 40, 28, 25), near);
             }

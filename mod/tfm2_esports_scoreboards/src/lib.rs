@@ -7,6 +7,7 @@
 
 mod focus;
 mod intro;
+mod opening;
 mod powerplay;
 mod series;
 mod stack;
@@ -241,7 +242,8 @@ impl StableExtension for Client {
             place_cams(ctx, &mut st);
         }
         let wide_open = ctx.ui_visible("ingame.wide_data").unwrap_or(false);
-        st.intro.step(ctx, wide_open);
+        let t = &THEMES[st.theme];
+        st.intro.step(ctx, t, wide_open);
         let show = wide && st.cams.is_some();
         if st.cams_visible != Some(show) {
             st.cams_visible = Some(show);
@@ -395,6 +397,7 @@ fn build(ctx: &mut StableClient<'_>) {
     log_line("---- tela de partida nova");
     theme::spawn_header(ctx, MOD_ID);
     series::spawn(ctx);
+    opening::spawn(ctx);
     powerplay::spawn(ctx, MOD_ID);
     for (side, color) in [("blue", "#5b73ffff"), ("red", "#ef6471ff")] {
         log_line(&format!("camera {side}: {}", ctx.ui_spawn_source("ingame", &cam_source(side, color))));

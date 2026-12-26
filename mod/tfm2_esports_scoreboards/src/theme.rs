@@ -27,6 +27,8 @@ pub struct Theme {
     pub slot_bg: &'static str,
     /// Fontes dos textos comuns e do topo (siglas, placar e números), sem a 8-bit.
     pub fonts: [&'static Face; 2],
+    /// A imagem tem os recortes da abertura. Os placares do jogador só depois de o exe os refazer.
+    pub steps: bool,
 }
 
 /// Fonte lisa de uma liga. As mesmas do EsportsDraft.
@@ -95,7 +97,14 @@ pub fn crisp(size: u32, height: f32) -> f32 {
 pub static THEMES: LazyLock<Vec<Theme>> = LazyLock::new(|| {
     let mut themes = parse(include_str!("themes.tsv"));
     if let Ok(text) = std::fs::read_to_string(crate::data_dir().join("custom.tsv")) {
-        themes.extend(parse_custom(text.leak(), |dir, id| Path::new(dir).join(format!("{id}#sheet.png")).exists()));
+        let text: &'static str = text.leak();
+        let dir = text.lines().next().unwrap_or_default();
+        let mut custom = parse_custom(text, |dir, id| Path::new(dir).join(format!("{id}#sheet.png")).exists());
+        for t in &mut custom {
+            let index = std::fs::read_to_string(Path::new(dir).join(format!("{}#data.sprite_sheet", t.id)));
+            t.steps = index.is_ok_and(|i| i.contains(&format!("\"bar_{}\"", crate::opening::STEPS)));
+        }
+        themes.extend(custom);
     }
     themes
 });
@@ -131,6 +140,7 @@ fn parse(table: &'static str) -> Vec<Theme> {
                 slot: c[19],
                 slot_bg: c[20],
                 fonts: [face(c[21])?, face(c[22])?],
+                steps: true,
             })
         })
         .collect()
@@ -150,10 +160,11 @@ fn parse_custom(text: &'static str, has_image: impl Fn(&str, &str) -> bool) -> V
 /// Começo do id dos visuais criados pelo jogador.
 const USER: &str = "user_";
 
-/// Imagem de um visual: `bar` ou `logo`. Os do jogador têm um arquivo cada.
-pub fn image(t: &Theme, kind: &str) -> String {
+/// Imagem de um visual: `bar` ou `logo`. Os do jogador têm um arquivo cada. `step` = recorte da abertura.
+pub fn image(t: &Theme, kind: &str, step: Option<u32>) -> String {
     let (file, tag) = if t.id.starts_with(USER) { (t.id.to_string(), kind) } else { (format!("{kind}s"), t.id) };
-    format!(r#"source: "asset/{}/aseprite_resources/ui/{file}"; rect_tag: "{tag}";"#, crate::MOD_ID)
+    let step = step.map(|n| format!("_{n}")).unwrap_or_default();
+    format!(r#"source: "asset/{}/aseprite_resources/ui/{file}"; rect_tag: "{tag}{step}";"#, crate::MOD_ID)
 }
 
 /// `theme=<id>` do config.ini, gravado pelo exe. Sem arquivo ou com id desconhecido: o primeiro.
@@ -192,6 +203,13 @@ pub fn place(ctx: &mut StableClient<'_>, path: &str, side: usize, r: (f32, f32, 
 /// Placar de abates e relógio: brancos em todas as transmissões.
 const WHITE: &str = "#f4f4f4ff";
 const ROW1: f32 = 40.0;
+const STAT_Y: f32 = 4.0;
+const KILL_Y: f32 = 3.0;
+const LOGO_X: f32 = 26.0;
+const LOGO_Y: f32 = 4.0;
+const SUB_Y: f32 = 24.0;
+/// Os sets do jogo são filhos do nome original, que fica 300 px acima da tela.
+const SETS_Y: f32 = 303.0;
 pub const HEIGHT: f32 = 66.0;
 pub const NAME_X: f32 = 64.0;
 /// Distância do ícone ao número.
@@ -204,6 +222,46 @@ pub fn name_width(t: &Theme) -> f32 {
 /// Sobra de cada lado em relação à barra comum, de 900 px.
 fn extra(t: &Theme) -> f32 {
     t.width / 2.0 - 450.0
+}
+
+fn tower_x(t: &Theme) -> f32 {
+    204.0 + extra(t) * 0.75
+}
+
+fn gold_x(t: &Theme) -> f32 {
+    266.0 + extra(t) * 0.8
+}
+
+/// `y` e altura do nome, que sobe quando há linha de baixo.
+fn name_place(has_sub: bool) -> (f32, f32) {
+    if has_sub { (1.0, 24.0) } else { (4.0, 32.0) }
+}
+
+/// Até onde a linha de baixo da barra vai, a partir do meio, sem contar os degraus da ponta.
+pub fn low_row(t: &Theme) -> f32 {
+    t.width / 2.0 - 184.0 - extra(t) * 0.75 - 16.0
+}
+
+/// O que cai no lugar na abertura: caminho, distância do meio até a borda de fora e `y` final.
+pub fn pieces(t: &Theme, has_sub: [bool; 2]) -> Vec<(String, f32, f32)> {
+    let half = t.width / 2.0;
+    let h = "ingame.header";
+    let mut all = vec![(format!("{h}.game_time"), 45.0, ROW1)];
+    for (side, has_sub) in SIDES.iter().zip(has_sub) {
+        all.extend([
+            (format!("{h}.{side}_stat.kill"), 76.0 + extra(t) * 0.1, KILL_Y),
+            (format!("{h}.{side}_stat.gold"), half - gold_x(t), STAT_Y),
+            (format!("{h}.{side}_stat.morgard"), half - gold_x(t), ROW1),
+            (format!("{h}.{side}_stat.tower"), half - tower_x(t), STAT_Y),
+            (format!("{h}.{side}_stat.serpen"), half - tower_x(t), ROW1),
+            (format!("{h}.sb_name_{side}"), half - NAME_X, name_place(has_sub).0),
+            (format!("{h}.sb_sub_{side}"), half - NAME_X, SUB_Y),
+            (format!("{h}.{side}_info.logo"), half - LOGO_X, LOGO_Y),
+            (format!("{h}.{side}_info.team_name.sets"), half - 10.0, SETS_Y),
+            (format!("{h}.sb_sets_{side}"), half - 9.0, crate::series::TOP),
+        ]);
+    }
+    all
 }
 
 /// Cria os nós próprios do topo. A barra é filha do `blue_bar`, o primeiro nó do header, para
@@ -248,7 +306,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
         &format!(
             "x: {bar_x}px; y: 0px; width: {}px; height: {HEIGHT}px; {}",
             t.width,
-            image(t, "bar")
+            image(t, "bar", None)
         ),
     );
     // O jogo volta a mostrar as espadas a cada quadro: ficam fora da tela.
@@ -260,20 +318,20 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
         let (near, far) = if s == 0 { ("Left", "Right") } else { ("Right", "Left") };
         let info = format!("{h}.{side}_info");
         place(ctx, &info, s, (bar_x, 0.0, half, HEIGHT), "");
-        place(ctx, &format!("{info}.logo"), s, (26.0, 4.0, 32.0, 32.0), "");
+        place(ctx, &format!("{info}.logo"), s, (LOGO_X, LOGO_Y, 32.0, 32.0), "");
         // O nome original sai da tela (o nosso usa a sigla), mas não some: os sets são filhos dele
         // e o EsportsNames lê o texto.
         place(ctx, &format!("{info}.team_name"), s, (0.0, -300.0, 300.0, 40.0), "");
-        place(ctx, &format!("{info}.team_name.sets"), s, (10.0, 303.0, 8.0, 34.0), "child_type: TopToBottom { spacing: 2px; }");
+        place(ctx, &format!("{info}.team_name.sets"), s, (10.0, SETS_Y, 8.0, 34.0), "child_type: TopToBottom { spacing: 2px; }");
 
         let stat = format!("{h}.{side}_stat");
         place(ctx, &stat, s, (bar_x, 0.0, half, HEIGHT), "");
         // Os ícones têm 9 pixels de altura e aparecem no dobro.
         for (name, x, y, icon, size, w) in [
-            ("tower", 204.0 + e * 0.75, 4.0, 16.0, 24, 28.0),
-            ("gold", 266.0 + e * 0.8, 4.0, 18.0, 24, 70.0),
-            ("serpen", 204.0 + e * 0.75, ROW1, 22.0, 20, 28.0),
-            ("morgard", 266.0 + e * 0.8, ROW1, 22.0, 20, 28.0),
+            ("tower", tower_x(t), STAT_Y, 16.0, 24, 28.0),
+            ("gold", gold_x(t), STAT_Y, 18.0, 24, 70.0),
+            ("serpen", tower_x(t), ROW1, 22.0, 20, 28.0),
+            ("morgard", gold_x(t), ROW1, 22.0, 20, 28.0),
         ] {
             let height = 25.0;
             place(ctx, &format!("{stat}.{name}"), s, (x, y, w + STAT_X, height), "");
@@ -299,7 +357,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
             ctx,
             &format!("{stat}.kill"),
             s,
-            (half - 76.0 - e * 0.1, 3.0, 50.0, 35.0),
+            (half - 76.0 - e * 0.1, KILL_Y, 50.0, 35.0),
             &format!("align_x: {far}; color: {WHITE}; {}", title_font(36)),
         );
 
@@ -309,7 +367,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
             ctx,
             &format!("{h}.sb_lead_{side}"),
             s,
-            (bar_x + 266.0 + e * 0.8 + 26.0, 26.0, 46.0, 10.0),
+            (bar_x + gold_x(t) + 26.0, 26.0, 46.0, 10.0),
             "",
         );
         set(ctx, &format!("{h}.sb_lead_{side}.bg"), &format!("color: {};", t.lead_bg[s]));
@@ -323,14 +381,14 @@ pub fn write_name(ctx: &mut StableClient<'_>, t: &Theme, s: usize, name: &str, s
     let w = name_width(t);
     let side = SIDES[s];
     let align = if s == 0 { "Left" } else { "Right" };
-    let (y, h) = if sub.is_empty() { (4.0, 32.0) } else { (1.0, 24.0) };
+    let (y, h) = name_place(!sub.is_empty());
     let (size, name) = fit_in(current(true), name, w, 24);
     let path = format!("ingame.header.sb_name_{side}");
     place(ctx, &path, s, (bar_x + NAME_X, y, w, crisp(size, h)), &format!("align_x: {align}; color: {}; {}", t.tag[s], title_font(size)));
     ctx.ui_set_text(&path, &name);
     let path = format!("ingame.header.sb_sub_{side}");
     let (size, sub) = fit(sub, w, 12);
-    place(ctx, &path, s, (bar_x + NAME_X, 24.0, w, 14.0), &format!("align_x: {align}; color: #c8cad6ff; {}", font(size)));
+    place(ctx, &path, s, (bar_x + NAME_X, SUB_Y, w, 14.0), &format!("align_x: {align}; color: #c8cad6ff; {}", font(size)));
     ctx.ui_set_text(&path, &sub);
 }
 
@@ -503,6 +561,7 @@ mod tests {
         let logos = include_str!("../aseprite_resources/ui/logos#data.sprite_sheet");
         for t in &themes {
             let tag = format!("\"{}\"", t.id);
+            assert!(bars.contains(&format!("\"{}_{}\"", t.id, crate::opening::STEPS)));
             assert!(bars.contains(&tag) && logos.contains(&tag), "sem imagem: {}", t.id);
             // Não encosta nos botões de tempo do jogo, que vão até x=301.
             assert!(960.0 - t.width / 2.0 >= 305.0, "{}", t.id);
@@ -561,8 +620,8 @@ mod tests {
         );
         let themes = parse_custom(text.leak(), |dir, id| dir == "C:\\ui" && id != "user_3");
         assert_eq!(themes.iter().map(|t| t.id).collect::<Vec<_>>(), ["user_1"]);
-        assert!(image(&themes[0], "bar").ends_with(r#"ui/user_1"; rect_tag: "bar";"#));
-        assert!(image(&parse(include_str!("themes.tsv"))[0], "logo").ends_with(r#"ui/logos"; rect_tag: "scrim";"#));
+        assert!(image(&themes[0], "bar", Some(3)).ends_with(r#"ui/user_1"; rect_tag: "bar_3";"#));
+        assert!(image(&parse(include_str!("themes.tsv"))[0], "logo", None).ends_with(r#"ui/logos"; rect_tag: "scrim";"#));
         assert!(parse_custom("", |_, _| true).is_empty());
     }
 

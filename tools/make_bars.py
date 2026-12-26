@@ -97,7 +97,8 @@ def write_sheet(name, w, h, color_at, rects):
     """Imagem mais o índice que o jogo lê, com as posições de 0 a 1."""
     write_png(OUT / f"{name}#sheet.png", w, h, color_at)
     images = {k: {"x": x / w, "y": y / h, "w": rw / w, "h": rh / h} for k, (x, y, rw, rh) in rects.items()}
-    (OUT / f"{name}#data.sprite_sheet").write_text(json.dumps({"images": images}, indent=1))
+    lines = ",\n".join(f"{json.dumps(k)}: {json.dumps(v)}" for k, v in images.items())
+    (OUT / f"{name}#data.sprite_sheet").write_text('{"images": {\n' + lines + "\n}}\n")
 
 
 def bar_pixel(x, y):
@@ -108,7 +109,10 @@ def bar_pixel(x, y):
 
 widths = [int(t["width"]) // 2 for t in THEMES]
 write_sheet("bars", max(widths), STEP * len(THEMES), bar_pixel,
-            {t["id"]: (0, i * STEP, w, H) for i, (t, w) in enumerate(zip(THEMES, widths))})
+            {t["id"]: (0, i * STEP, w, H) for i, (t, w) in enumerate(zip(THEMES, widths))}
+            # Recortes do meio para fora, 5 pixels por passo: a barra se formando (opening.rs).
+            | {f'{t["id"]}_{n}': (w // 2 - 5 * n, i * STEP, 10 * n, H)
+               for i, (t, w) in enumerate(zip(THEMES, widths)) for n in range(1, 65)})
 
 icons = {k: (art.split(), pixel_art.MONO_COLORS) for k, art in pixel_art.MONO.items()}
 icons |= {k: (art.split(), dict(zip("Lmd", map(rgb, colors)))) for k, (art, *colors) in pixel_art.STATS.items()}
