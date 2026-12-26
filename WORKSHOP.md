@@ -5,6 +5,7 @@ O placar das transmissões de LoL dentro do Teamfight Manager 2, em pixel art.
 
 [list]
 [*][b]11 placares[/b]: SCRIM (neutro), Worlds, MSI, Challengers Cup West e East, LCK, LPL, LEC, LCS, LCP e CBLOL. Troque até com a partida aberta.
+[*][b]Animação de entrada[/b]: a barra, o painel e as câmeras entram na tela no começo da partida.
 [*][b]Crie o seu[/b]: escolha as cores e os logos, e a imagem vira pixel art. Reinicie o jogo depois de criar ou editar.
 [*][b]Câmeras[/b] com a foto do jogador em foco e do adversário de rota. Sem foto, aparece o campeão.
 [*][b]Jogador em foco[/b]: vida, atributos, KDA e recarga das habilidades.
@@ -45,6 +46,7 @@ LoL broadcast scoreboards inside Teamfight Manager 2, in pixel art.
 
 [list]
 [*][b]11 scoreboards[/b]: SCRIM (neutral), Worlds, MSI, Challengers Cup West and East, LCK, LPL, LEC, LCS, LCP and CBLOL. Switch even during a match.
+[*][b]Intro animation[/b]: the bar, the panel and the cams slide in when the match starts.
 [*][b]Make your own[/b]: pick colors and logos, and images become pixel art. Restart the game after creating or editing one.
 [*][b]Player cams[/b] with the photo of the player in focus and their lane opponent. Without a photo, the champion is shown.
 [*][b]Player in focus[/b]: health, stats, KDA and skill cooldowns.
