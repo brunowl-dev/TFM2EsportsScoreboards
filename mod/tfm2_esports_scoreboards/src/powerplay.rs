@@ -15,6 +15,15 @@ use crate::{data_dir, log_line, SIDES};
 
 const W: f32 = 210.0;
 const H: f32 = 62.0;
+/// Entrada, no estilo da abertura da barra: duas pontas caem juntas, abrem o quadro do meio para os lados, e
+/// cada peça cai no lugar. Fim de cada etapa e duração da queda das peças.
+const FALL: f32 = 0.15;
+const OPEN: f32 = 0.5;
+const DROP: f32 = 0.25;
+const TIP_W: f32 = 10.0;
+/// Peça, `y` final e quando começa a cair.
+const PIECES: [(&str, f32, f32); 5] = [("face", 4.0, OPEN), ("coin", 7.0, 0.56), ("gold", 4.0, 0.56), ("track", 31.0, 0.62), ("time", 27.0, 0.62)];
+const ENTER: f32 = 0.9;
 /// Logo que a tela abre, um buff que já existia não é um Morgard que acabou de morrer.
 const SETTLE: Duration = Duration::from_secs(3);
 const BAR_W: f32 = 124.0;
@@ -36,12 +45,45 @@ pub struct PowerPlay {
     slain: Option<(Monster, usize, f32, Instant)>,
     /// Serpens de cada lado na última leitura do topo.
     serpens: [Option<u32>; 2],
+    /// Quando cada quadro começou a entrar.
+    entering: [Option<Instant>; 2],
 }
 
-/// Onde o quadro fica: do lado de fora da barra, junto do time.
-pub fn corner(t: &Theme, s: usize) -> (f32, f32, f32, f32) {
-    let x = 960.0 - t.width / 2.0 - W;
-    (if s == 0 { x } else { 1920.0 - x - W }, 0.0, W, H)
+/// Distância do quadro à borda da tela: ele fica do lado de fora da barra, junto do time.
+fn home(t: &Theme) -> f32 {
+    960.0 - t.width / 2.0 - W
+}
+
+/// De 0 a 1 entre `from` e `to`, rápido no começo e suave no fim.
+fn ease(time: f32, from: f32, to: f32) -> f32 {
+    1.0 - (1.0 - ((time - from) / (to - from)).clamp(0.0, 1.0)).powi(3)
+}
+
+/// Largura do quadro se abrindo.
+fn width(time: f32) -> f32 {
+    // Par, para o quadro abrir por igual para os dois lados.
+    ((TIP_W + (W / 2.0 - TIP_W) * ease(time, FALL, OPEN)).round()) * 2.0
+}
+
+/// Um quadro da entrada. Em `ENTER`, tudo está no lugar.
+fn draw_entry(ctx: &mut StableClient<'_>, t: &Theme, s: usize, time: f32) {
+    let root = format!("ingame.header.sb_power_{}", SIDES[s]);
+    let w = width(time);
+    let y = (-H * (1.0 - ease(time, 0.0, FALL))).round();
+    place(ctx, &root, s, (home(t) + (W - w) / 2.0, y, w, H), "");
+    set(ctx, &format!("{root}.frame"), &format!("width: {}px;", w - 4.0));
+    set(ctx, &format!("{root}.bg"), &format!("width: {}px;", w - 8.0));
+    let tip = (TIP_W * (1.0 - ease(time, OPEN, OPEN + 0.2))).round();
+    for i in 0..2 {
+        set(ctx, &format!("{root}.tip{i}"), &format!("width: {tip}px;"));
+    }
+    for (node, y, start) in PIECES {
+        // Antes da hora, acima da tela.
+        let y = if time < start { -100.0 } else { (y - 40.0 * (1.0 - ease(time, start, start + DROP))).round() };
+        set(ctx, &format!("{root}.{node}"), &format!("y: {y}px;"));
+    }
+    set(ctx, &format!("{root}.strip"), &format!("width: {}px;", ((W - 8.0) * ease(time, OPEN, 0.75)).round()));
+    ctx.ui_set_visible(&format!("{root}.strip.title"), time >= 0.75);
 }
 
 pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
@@ -68,6 +110,8 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
   #strip:color {{ x: 4px; y: 38px; width: {}px; height: 20px; color: #2a1a48ff; ignore_event: true;
     {title}
   }}
+  #tip0:color {{ width: 0px; height: 100%; color: #c08cffff; ignore_event: true; }}
+  #tip1:color {{ anchor_x: 1; pivot_x: 1; width: 0px; height: 100%; color: #c08cffff; ignore_event: true; }}
 }}"##,
             W - 4.0,
             W - 8.0,
@@ -83,7 +127,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
 
 /// Do lado de fora da barra, na altura dela, junto do time que tem o buff.
 pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
-    let x = 960.0 - t.width / 2.0 - W;
+    let x = home(t);
     for (s, side) in SIDES.iter().enumerate() {
         place(ctx, &format!("ingame.header.sb_power_{side}"), s, (x, 0.0, W, H), "");
         for (node, size) in [("gold", 24), ("time", 12), ("strip.title", 12)] {
@@ -119,6 +163,13 @@ fn is_new(active: &Option<Active>, real: bool) -> bool {
 }
 
 impl PowerPlay {
+    /// Mostra o quadro, com a entrada.
+    fn enter(&mut self, ctx: &mut StableClient<'_>, t: &Theme, s: usize) {
+        draw_entry(ctx, t, s, 0.0);
+        ctx.ui_set_visible(&format!("ingame.header.sb_power_{}", SIDES[s]), true);
+        self.entering[s] = Some(Instant::now());
+    }
+
     fn announce(&mut self, ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize) {
         slain::start(ctx, t, monster, s);
         self.slain = Some((monster, s, 0.0, Instant::now()));
@@ -126,14 +177,22 @@ impl PowerPlay {
 
     /// Um quadro do aviso. No fim dele, o Power Play aparece no lugar.
     pub fn step(&mut self, ctx: &mut StableClient<'_>, t: &Theme) {
+        for s in 0..2 {
+            let Some(start) = self.entering[s] else { continue };
+            let time = start.elapsed().as_secs_f32();
+            draw_entry(ctx, t, s, time);
+            if time >= ENTER {
+                self.entering[s] = None;
+            }
+        }
         let Some((monster, s, time, last)) = self.slain else { return };
-        slain::draw(ctx, t, monster, s, time);
+        slain::draw(ctx, monster, time);
         if time < slain::TIME {
             self.slain = Some((monster, s, time + last.elapsed().as_secs_f32().clamp(0.001, 0.05), Instant::now()));
         } else {
             self.slain = None;
-            if monster == Monster::Morgard {
-                ctx.ui_set_visible(&format!("ingame.header.sb_power_{}", SIDES[s]), self.active[s].is_some());
+            if monster == Monster::Morgard && self.active[s].is_some() {
+                self.enter(ctx, t, s);
             }
         }
     }
@@ -170,8 +229,9 @@ impl PowerPlay {
                 let announce = settled && !matches!(self.slain, Some((Monster::Morgard, ..)));
                 if announce {
                     self.announce(ctx, t, Monster::Morgard, s);
+                } else {
+                    self.enter(ctx, t, s);
                 }
-                ctx.ui_set_visible(&root, !announce);
             }
             let active = self.active[s].get_or_insert(Active { base: now, full: 1, real });
             active.full = active.full.max(left.unwrap_or(0));
@@ -207,6 +267,13 @@ mod tests {
     fn only_a_new_serpen_is_announced() {
         assert!(killed(Some(0), Some(1)) && !killed(Some(1), Some(1)) && !killed(Some(2), Some(1)));
         assert!(!killed(None, Some(3)) && !killed(Some(1), None));
+    }
+
+    #[test]
+    fn entry_ends_in_place() {
+        assert_eq!((width(0.0), width(FALL), width(OPEN), width(ENTER)), (TIP_W * 2.0, TIP_W * 2.0, W, W));
+        assert!(PIECES.iter().all(|(_, _, start)| *start >= OPEN && start + DROP <= ENTER));
+        assert_eq!(ease(ENTER, OPEN, 0.75), 1.0);
     }
 
     #[test]

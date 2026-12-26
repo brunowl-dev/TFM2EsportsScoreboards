@@ -1,11 +1,11 @@
 //! Aviso de Morgard ou Serpen morto, como o do Barão nas transmissões: uma faixa sai de trás da barra com o
-//! monstro, que vira pedra e se desfaz, e o nome do time. No fim, a do Morgard encolhe e corre para o canto, onde
-//! vira o Power Play; a do Serpen volta para trás da barra.
+//! monstro, que vira pedra e se desfaz, e o nome do time. No fim ela volta para trás da
+//! barra; depois da do Morgard, entra o Power Play.
 
 use mod_api_stable::StableClient;
 
 use crate::theme::{self, crisp, place, set, title_font, Theme};
-use crate::{log_line, powerplay, SIDES};
+use crate::{log_line, SIDES};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Monster {
@@ -47,17 +47,17 @@ const TEXT_W: f32 = W - TEXT_X - 14.0;
 /// Fim de cada etapa: desce, o monstro respira, morre, e a faixa vai embora.
 const DROP: f32 = 0.35;
 const IDLE: f32 = 2.3;
-const FLY: f32 = 3.6;
-pub const TIME: f32 = 4.1;
+const LEAVE: f32 = 3.6;
+pub const TIME: f32 = 3.95;
 const IDLE_FRAME: f32 = 0.16;
 
 pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     let label = |id: &str| format!(r#"#{id}:label {{ @"asset/base/style/main#bold_label"; align_y: Center; text: ""; ignore_event: true; }}"#);
     let source = format!(
-        r##"sb_slain:empty {{ visible: false; ignore_event: true;
+        r##"sb_slain:empty {{ x: {X}px; width: {W}px; height: {H}px; visible: false; ignore_event: true;
   #edge:color {{ width: 100%; height: 100%; color: #06070bff; ignore_event: true; }}
-  #frame:color {{ x: 2px; y: 2px; color: #7a3fc0ff; ignore_event: true; }}
-  #bg:color {{ x: 4px; y: 4px; color: #14131fff; ignore_event: true; }}
+  #frame:color {{ x: 2px; y: 2px; width: {}px; height: {}px; color: #7a3fc0ff; ignore_event: true; }}
+  #bg:color {{ x: 4px; y: 4px; width: {}px; height: {}px; color: #14131fff; ignore_event: true; }}
   #in:empty {{ width: 100%; height: 100%; ignore_event: true;
     #back:color {{ color: #2a1a48ff; ignore_event: true; }}
     #band:color {{ color: #ffffffff; ignore_event: true; }}
@@ -66,6 +66,10 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     {} {}
   }}
 }}"##,
+        W - 4.0,
+        H - 4.0,
+        W - 8.0,
+        H - 8.0,
         label("name"),
         label("title"),
     );
@@ -82,14 +86,10 @@ fn face(monster: Monster, t: f32) -> Option<String> {
     (n < frames).then(|| format!("{id}_dead_{n}"))
 }
 
-/// Posição e tamanho da faixa. `corner` = o Power Play do time. None = volta para trás da barra.
-fn panel(t: f32, corner: Option<(f32, f32, f32, f32)>) -> (f32, f32, f32, f32) {
-    let drop = (1.0 - (t / DROP).clamp(0.0, 1.0)).powi(3);
-    let k = ((t - FLY) / (TIME - FLY)).clamp(0.0, 1.0);
-    let k = k * k * (3.0 - 2.0 * k);
-    let corner = corner.unwrap_or((X, Y - H, W, H));
-    let mix = |a: f32, b: f32| (a + (b - a) * k).round();
-    (mix(X, corner.0), mix(Y - H * drop, corner.1), mix(W, corner.2), mix(H, corner.3))
+/// `y` da faixa: desce rápido e para suave; na saída, o contrário.
+fn top(t: f32) -> f32 {
+    let hidden = (1.0 - (t / DROP).clamp(0.0, 1.0)).powi(3) + ((t - LEAVE) / (TIME - LEAVE)).clamp(0.0, 1.0).powi(3);
+    (Y - H * hidden).round()
 }
 
 /// Prepara a faixa do monstro para o time do lado `s`, com o nome que está no topo.
@@ -112,13 +112,8 @@ pub fn start(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize) 
 }
 
 /// Um quadro, `time` segundos depois do começo. Em `TIME`, some.
-pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, time: f32) {
-    let (x, y, w, h) = panel(time, (monster == Monster::Morgard).then(|| powerplay::corner(t, s)));
-    set(ctx, ROOT, &format!("x: {x}px; y: {y}px; width: {w}px; height: {h}px;"));
-    for (node, inset) in [("frame", 4.0), ("bg", 8.0)] {
-        set(ctx, &format!("{ROOT}.{node}"), &format!("width: {}px; height: {}px;", w - inset, h - inset));
-    }
-    ctx.ui_set_visible(&format!("{ROOT}.in"), time < FLY || monster == Monster::Serpen);
+pub fn draw(ctx: &mut StableClient<'_>, monster: Monster, time: f32) {
+    set(ctx, ROOT, &format!("y: {}px;", top(time)));
     let tag = face(monster, time);
     ctx.ui_set_visible(&format!("{ROOT}.in.face"), tag.is_some());
     if let Some(tag) = tag {
@@ -132,14 +127,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn drops_from_behind_the_bar_and_ends_in_the_corner() {
-        let corner = Some((100.0, 0.0, 210.0, 62.0));
-        let start = panel(0.0, corner);
-        assert!(start.1 + start.3 <= theme::HEIGHT);
-        assert_eq!((panel(DROP, corner), panel(FLY, corner)), ((X, Y, W, H), (X, Y, W, H)));
-        assert_eq!(Some(panel(TIME, corner)), corner);
-        let hidden = panel(TIME, None);
-        assert!(hidden.1 + hidden.3 <= theme::HEIGHT);
+    fn comes_from_behind_the_bar_and_goes_back() {
+        assert!(top(0.0) + H <= theme::HEIGHT && top(TIME) + H <= theme::HEIGHT);
+        assert_eq!((top(DROP), top(LEAVE)), (Y, Y));
     }
 
     #[test]
@@ -150,7 +140,7 @@ mod tests {
                 assert!(face(monster, i as f32 / 100.0).map_or(true, |f| index.contains(&format!("\"{f}\""))));
             }
             // Termina de se desfazer antes de a faixa ir embora.
-            assert_eq!(face(monster, FLY), None);
+            assert_eq!(face(monster, LEAVE), None);
         }
     }
 }
