@@ -149,7 +149,9 @@ mod tests {
         for column in 0..crate::lang::COLUMNS {
             let say = |w| crate::lang::word(column, w);
             for text in [describe(&SERPEN, say), minions(&MORGARD, say)] {
-                assert_eq!(crate::theme::fit(&text, 468.0, 20), (20, text));
+                let (size, shown) = crate::theme::fit(&text, 468.0, 20);
+                // Nos quatro idiomas das ligas, no tamanho grande; nos outros, inteiro.
+                assert!(shown == text && size >= if column < 4 { 20 } else { 12 }, "{column}: {text}");
             }
         }
     }

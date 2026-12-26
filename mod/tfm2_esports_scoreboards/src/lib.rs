@@ -536,7 +536,7 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
     let t = st.look();
     log_line(&format!("visual: {} ({}) 8-bit={} idioma da liga={}", t.id, t.event, st.pixel, st.local));
     theme::use_fonts(t, st.pixel);
-    lang::choose(t.id, st.local);
+    lang::choose(t.id, st.local, lang::player(ctx));
     theme::apply_header(ctx, t, MOD_ID);
     focus::apply_theme(ctx, t);
     focus::write_patch(ctx, if st.patch.is_empty() { patch::NONE } else { &st.patch });

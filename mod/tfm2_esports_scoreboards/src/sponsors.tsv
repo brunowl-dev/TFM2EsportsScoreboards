@@ -1,9 +1,10 @@
 worlds	mercedes,aws,mastercard,operagx
-msi	operagx,aws,coinbase
-lck	woori,redbull,logitech,gillette
-lpl	jd,lining,tcl,byd
+msi	operagx,mastercard,aws,coinbase
+lck	won,logitech,redbull,gillette
+lpl	byd,jd,lining,tcl
 lec	kia,redbull
 lcs	mastercard,samsung,hp
 cblol	redbull,kia,sadia
+lcp	samsung,redbull
 chwest	redbull,logitech
 cheast	samsung,logitech

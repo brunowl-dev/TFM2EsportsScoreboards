@@ -14,7 +14,7 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
-v0.22.1 (2026-12-26): patrocinadores nas duas Challengers. **Falta ver** no jogo.
+v0.23.0 (2026-12-26): textos no idioma do jogador (ou no da liga), WON na LCK, Mastercard no MSI, BYD na LPL e patrocinadores nas duas Challengers e na LCP. **Falta ver** no jogo.
 
 v0.22.0 (2026-12-26): avisos limpos (fundo liso, sem máscaras nem enfeites) e com o patrocinador principal da liga. **Falta ver** no jogo.
 
@@ -155,14 +155,16 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 ## Idioma da liga (`lang.rs`)
 
 - Pedido do autor: LCK em coreano, LPL em chinês, CBLOL em português; internacionais, LEC, LCS e o resto em inglês. Opcional: caixa no seletor, `local=1` no
-  `config.ini`, desligada por padrão. A mesma chave e as mesmas ligas do EsportsDraft: mudou um, mudar o outro.
-- Texto nosso novo: `say("...")` e uma linha em `WORDS`. A Noto chinesa vem antes da coreana nas listas de `font/set`.
+  `config.ini`, desligada por padrão. Desligada, os textos saem no idioma do jogador (pedido dele; antes, em inglês): a API não diz qual é, então
+  `lang::player` compara a tradução de "Fechar" (linha `idioma do jogo:` no log). Havaiano fica em inglês. O EsportsDraft ainda não faz isso. A mesma chave e as mesmas ligas do EsportsDraft: mudou um, mudar o outro.
+- Texto nosso novo: `say("...")` e uma linha em `WORDS`, nos 16 idiomas (um teste confere se cabem). Olhar com `make_notice_preview.py idiomas <s>`.
+  As traduções fora de inglês, coreano, chinês e português não foram revistas por falantes. A Noto chinesa vem antes da coreana nas listas de `font/set`.
 
 ## Patrocinadores (`sponsors.tsv`)
 
 - Pedido do autor: no bloco do foco, o logo do evento se reveza com os patrocinadores reais da liga em 2026, 8 s cada. Imagens: `tools/make_sponsors.ps1`, das
   bases em `referencias/patrocinadores` (fora do git). Também aparecem nos avisos e na entrada do Power Play.
-- Ficaram fora por falta de um logo confiável: Secretlab e HyperX. Na LCP não achamos patrocinador comercial.
+- Ficaram fora por falta de um logo confiável: Secretlab e HyperX. Na LCP não achamos patrocinador comercial em 2026: as marcas de lá são inventadas.
 - São marcas de terceiros: se alguma reclamar, apagar da tabela e rodar o script.
 
 ## Entrada (`intro.rs`)
@@ -275,8 +277,9 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - **Limpos como o do Worlds** (pedido do autor): fundo liso, sem desenho nem partículas, e sem máscara em volta do monstro (ele não gostou do oval da LPL
   e dos dentes do CBLOL). Divisória pode, "nada muito exagerado": uma linha fina. O que muda entre as ligas é o corte das pontas, o lugar e a entrada.
 - **Patrocinador** (pedido do autor): o primeiro de cada liga no `sponsors.tsv`, na folha `brands`, em branco e direto no painel (sem placa: pedido dele), do lado oposto ao do monstro. Sai quando
-  o buff entra; no Worlds e na LPL fica até o fim. LCP e SCRIM não têm. As da Challengers (copa que só existe no jogo) são
-  inventadas: o autor pediu "um patrocinador qualquer". A Mercedes foi pedido dele: só achamos contrato até 2025. A
+  o buff entra; no Worlds e na LPL fica até o fim. O SCRIM não tem. As da LCP (sem patrocinador
+  comercial achado) e da Challengers (copa que só existe no jogo) são inventadas, e a Mastercard no Power Play do MSI foi pedido do autor, sem confirmação. Na LCK, o WON (app do Woori Bank)
+  também foi pedido dele, com o logo que ele mandou (`tools/make_won.ps1`). A Mercedes foi pedido dele: só achamos contrato até 2025. A
   estrela foi desenhada por nós.
 - Onde aparecem: Worlds no meio, a caixa original; MSI (lâminas), LEC (equalizador), LCP (onda), Challengers East (pergaminho) e SCRIM (monitor
   ligando) do lado do time; LCK (cai em V) e CBLOL (acende do meio para fora) no meio, com o monstro no centro; LCS (desliza) e Challengers West (portão) no meio, com o

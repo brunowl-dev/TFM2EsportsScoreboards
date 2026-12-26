@@ -331,10 +331,12 @@ impl Timer {
             put(".icon", format!("x: {ix}px; y: {iy}px; width: {iw}px; height: {ih}px;"));
             // x, largura e, por linha, y, altura e tamanho.
             let (tx, tw, lines) = if roomy { (44.0, W - 48.0, [(7.0, 21.0, 20), (28.0, 14.0, 12)]) } else { (42.0, NARROW - 46.0, [(9.0, 14.0, 12), (25.0, 12.0, 10)]) };
-            let texts = [say(m.name), say(if row.alive { "ALIVE" } else if roomy { "HAS SPAWNED" } else { "SPAWNED" })];
+            // Na caixa estreita, um nome que não cabe (japonês, russo, tailandês) sai: o ícone já diz qual é.
+            let name = say(m.name);
+            let texts = [if fits(name, lines[0], tw) { name } else { "" }, say(if row.alive { "ALIVE" } else if roomy { "HAS SPAWNED" } else { "SPAWNED" })];
             for (i, (ty, th, size)) in lines.into_iter().enumerate() {
-                // Quatro letras orientais não cabem na caixa estreita no tamanho das nossas.
-                let size = if roomy || texts[i].is_ascii() { size } else { 10 };
+                // Quatro letras orientais, ou uma palavra comprida, não cabem no tamanho das nossas.
+                let size = line_size(texts[i], tw, size);
                 let lit = if i == 0 && row.named { 1.0 } else { row.told };
                 put(&format!(".l{i}"), format!("color: {}; x: {tx}px; y: {ty}px; width: {tw}px; height: {}px; {}", blend(&back, m.colors[0], lit), crisp(size, th), narrow_font(size)));
             }
@@ -352,6 +354,15 @@ impl Timer {
             }
         }
     }
+}
+
+fn fits(name: &str, (_, _, size): (f32, f32, u32), width: f32) -> bool {
+    crate::theme::fit_narrow(name, width * 1.16, size).1 == name
+}
+
+/// As letras de verdade são um pouco mais estreitas que a conta: "MORGARD" cabe na caixa estreita em 12.
+fn line_size(text: &str, width: f32, max: u32) -> u32 {
+    crate::theme::fit_narrow(text, width * 1.16, max).0
 }
 
 #[cfg(test)]

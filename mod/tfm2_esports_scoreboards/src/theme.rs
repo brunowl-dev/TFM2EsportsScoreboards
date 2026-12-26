@@ -119,7 +119,7 @@ static FACES: [Face; 4] = [
 /// Fontes dos placares criados antes de haver escolha.
 const DEFAULT_FONTS: [&str; 2] = ["barlow", "barlow_condensed"];
 
-fn face(name: &str) -> Option<&'static Face> {
+pub(crate) fn face(name: &str) -> Option<&'static Face> {
     FACES.iter().find(|f| f.name == name)
 }
 
@@ -671,8 +671,16 @@ pub fn write_name(ctx: &mut StableClient<'_>, t: &Theme, s: usize, name: &str, s
 /// tamanho dela; as largas e as orientais, mais.
 fn text_width(face: Option<&Face>, text: &str, size: u32) -> f32 {
     let wide = face.map_or(1.0, |f| f.wide);
-    // As orientais vêm da Noto em qualquer visual.
-    let em: f32 = text.chars().map(|c| if !c.is_ascii() { wide.max(1.0) } else if "MWmw@%".contains(c) { 0.85 * wide } else { 0.55 * wide }).sum();
+    let em: f32 = text.chars().map(|c| if c >= '\u{1100}' {
+        // As orientais vêm da Noto em qualquer visual.
+        wide.max(1.0)
+    } else if ('\u{e31}'..='\u{e4e}').contains(&c) && !('\u{e32}'..='\u{e33}').contains(&c) && !('\u{e3f}'..='\u{e46}').contains(&c) {
+        // Sinais tailandeses, em cima ou embaixo da letra.
+        0.0
+    } else if c >= '\u{370}' {
+        // Cirílico e tailandês: também da Noto, fora da 8-bit.
+        if face.is_some() { 0.7 } else { 0.6 }
+    } else if "MWmw@%".contains(c) { 0.85 * wide } else { 0.55 * wide }).sum();
     em * pixels(face, size) as f32
 }
 
@@ -691,7 +699,7 @@ pub fn fit_narrow(text: &str, width: f32, max: u32) -> (u32, String) {
     fit_in(current(false).and_then(|_| face("barlow_condensed")), text, width, max)
 }
 
-fn fit_in(face: Option<&Face>, text: &str, width: f32, max: u32) -> (u32, String) {
+pub(crate) fn fit_in(face: Option<&Face>, text: &str, width: f32, max: u32) -> (u32, String) {
     // As lisas ficam boas em qualquer tamanho.
     for size in (10..=max).rev().filter(|s| face.is_some() || [36, 24, 20, 12, 10].contains(s)) {
         if text_width(face, text, size) <= width {

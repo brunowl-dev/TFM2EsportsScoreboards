@@ -1,8 +1,9 @@
 """Mostra os avisos de Morgard e Serpen e os Power Plays de todos os placares sem abrir o jogo: previews/avisos.html, com as animações rodando. Os quadros
 saem do próprio mod (o teste `dump_notices` do notice.rs), então o que aparece aqui é a conta que o jogo recebe. No Power Play, a entrada também (`dump_power`); o quadro parado é uma cópia do powerplay.rs.
 
-Uso: python tools/make_notice_preview.py [8bit] [lados] [<segundos>...]
-Com segundos, grava também dist/avisos_<s>.png com todos parados ali. "lados" troca o lado de quem matou e o monstro.
+Uso: python tools/make_notice_preview.py [8bit] [lados] [idiomas] [<segundos>...]
+Com segundos, grava também dist/avisos_<s>.png com todos parados ali. "lados" troca o lado de quem matou e o monstro; "idiomas" põe cada placar em um dos outros
+idiomas do jogo, em dist/avisos_idiomas.html.
 Precisa dos logos que o mod grava ao abrir um save.
 """
 import base64
@@ -30,6 +31,8 @@ if "lados" in sys.argv:
 TEXT = {0: ("MINIONS: 40 AD, 200+200% HP, 20% AS/MS", "미니언: 40 AD, 200+200% 체력, 20% 공속/이속", "", "TROPAS: 40 AD, 200+200% HP, 20% VA/VM"),
         1: ("3% AD/AP/ARMOR/MR, 1% MOVE SPEED", "", "3% 攻击/法强/护甲/魔抗, 1% 移速", "3% AD/AP/ARMADURA/RM, 1% VEL. MOV.")}
 COLUMN = {"lck": 1, "lpl": 2, "cblol": 3}
+if "idiomas" in sys.argv:
+    COLUMN = {s[0]: 4 + n for n, s in enumerate(SCENES)}
 
 themes = {t["id"]: t for t in csv.DictReader(open(MOD / "src/themes.tsv", encoding="utf8"), delimiter="\t")}
 themes["user_1"] = themes["scrim"] | {"event": "CRIADO NO SELETOR (usa o do SCRIM, com as suas cores)"}
@@ -47,7 +50,7 @@ def dump(scenes, pixel):
     """Cenas: (placar, lado de quem matou, monstro, nome, cor). {placar: [quadro: [nó, x, y, w, h, cor, imagem, texto, tamanho, fonte, alinhamento]...]}"""
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "notices.tsv"
-        Path(f"{path}.in").write_text("\n".join("\t".join(map(str, (i, s, m, name, color, 1, TEXT[m][COLUMN.get(i, 0)], int(pixel)))) for i, s, m, name, color in scenes), encoding="utf8")
+        Path(f"{path}.in").write_text("\n".join("\t".join(map(str, (i, s, m, name, color, COLUMN.get(i, 0), TEXT[m][COLUMN.get(i, 0) if COLUMN.get(i, 0) < 4 else 0], int(pixel)))) for i, s, m, name, color in scenes), encoding="utf8")
         env = os.environ | {"NOTICES": str(path), "PATH": rf"{os.environ['USERPROFILE']}\.cargo\bin;{os.environ['PATH']}"}
         subprocess.run(["cargo", "test", "--quiet", "dump_", "--", "--ignored"], cwd=MOD, env=env, check=True, capture_output=True)
         lines = path.read_text(encoding="utf8").splitlines()
@@ -90,7 +93,7 @@ def main():
 
     def power(i):
         """Textos e fontes do Power Play de um placar: [título, "powered by", fonte, fonte estreita]."""
-        col, face = {"lck": 1, "lpl": 2, "cblol": 3}.get(i, 0), themes[i]["font"]
+        col, face = COLUMN.get(i, 0), themes[i]["font"]
         return [words["MORGARD POWER PLAY"][col], words["POWERED BY"][col], "pixel12" if pixel else face, "pixel12" if pixel else "barlow_condensed"]
 
     frames = dump([(i, s, m, (a, b)[s], teams[(a, b)[s]][0]) for i, a, b, s, m in SCENES], pixel)
@@ -105,19 +108,20 @@ def main():
     page = PAGE.replace("/*FACES*/", faces).replace("/*POWER*/", json.dumps(POWER, separators=(",", ":"))).replace("/*SHEETS*/", json.dumps(sheets)).replace("/*SCENES*/", scenes)
     out = ROOT / "previews"
     out.mkdir(exist_ok=True)
-    html = out / f"avisos{'_8bit' * pixel}.html"
+    other = "_idiomas" * ("idiomas" in sys.argv)
+    html = (ROOT / "dist" if other else out) / f"avisos{other}{'_8bit' * pixel}.html"
     html.write_text(page, encoding="utf8")
     print(html.name, html.stat().st_size // 1024, "KB")
 
     def shot(at):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            png = ROOT / "dist" / f"avisos_{at}{'_8bit' * pixel}.png"
+            png = ROOT / "dist" / f"avisos_{at}{other}{'_8bit' * pixel}.png"
             subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tmp}", "--window-size=1960,1560", "--virtual-time-budget=4000", f"--screenshot={png}",
                             f"{html.as_uri()}#{at}"], check=True, capture_output=True, timeout=60)
             print(png.name)
 
     with ThreadPoolExecutor(3) as pool:
-        list(pool.map(shot, [a for a in sys.argv[1:] if a not in ("8bit", "lados")]))
+        list(pool.map(shot, [a for a in sys.argv[1:] if a not in ("8bit", "lados", "idiomas")]))
 
 
 PAGE = """<!doctype html><html lang="pt"><meta charset="utf8"><meta name="viewport" content="width=device-width"><title>Avisos dos placares</title>

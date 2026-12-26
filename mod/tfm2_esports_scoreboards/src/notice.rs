@@ -852,7 +852,7 @@ mod tests {
             let mut t = theme::builtin().into_iter().chain([mine]).find(|t| t.id == c[0]).unwrap();
             let s: usize = c[1].parse().unwrap();
             t.accent[s] = c[4].to_string().leak();
-            crate::lang::choose(t.id, c[5] == "1");
+            crate::lang::choose(t.id, false, c[5].parse().unwrap());
             theme::use_fonts(&t, c[7] == "1");
             let monster = MONSTERS[c[2].parse::<usize>().unwrap()];
             let scene = Scene { logo: true, ..Scene::new(&t, monster, s, c[3], c[6]) };
@@ -865,7 +865,7 @@ mod tests {
             }
         }
         theme::use_fonts(&theme::builtin()[0], true);
-        crate::lang::choose("worlds", false);
+        crate::lang::choose("worlds", false, 0);
         std::fs::write(path, out).unwrap();
     }
 }
