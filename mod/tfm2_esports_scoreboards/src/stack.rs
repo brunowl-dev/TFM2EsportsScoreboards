@@ -55,7 +55,7 @@ fn button(layout: usize, s: usize, l: usize) -> String {
 }
 
 /// `k`: 1 no `ingame`, 1,3 no `ingame_c`.
-fn style_button(ctx: &mut StableClient<'_>, t: &Theme, path: &str, s: usize, h: f32) {
+fn style_button(ctx: &mut StableClient<'_>, t: &Theme, path: &str, s: usize, w: f32, h: f32) {
     let k = h / 60.0;
     let p = |v: f32| (v * k).round();
     set(ctx, path, &button_style(t));
@@ -78,7 +78,7 @@ fn style_button(ctx: &mut StableClient<'_>, t: &Theme, path: &str, s: usize, h: 
             "sb_dark:color { anchor_y: 1; pivot_y: 1; width: 100%; height: 2px; color: #2b7f45ff; ignore_event: true; }",
         );
     }
-    set(ctx, &format!("{path}.sb_key"), &format!("x: {}px; y: {}px; width: 26px; height: 16px; color: {DIM}; {}", p(232.0), p(14.0), font(10)));
+    set(ctx, &format!("{path}.sb_key"), &format!("x: {}px; y: {}px; width: 26px; height: 16px; color: {DIM}; {}", w.round() - p(68.0), p(14.0), font(10)));
     // Faixa do time na borda de fora da tela.
     set(
         ctx,
@@ -92,14 +92,16 @@ fn style_button(ctx: &mut StableClient<'_>, t: &Theme, path: &str, s: usize, h: 
     set(ctx, &format!("{path}.hp_bg.hp_bar"), "color: #3fae55ff;");
 }
 
-fn write_button(ctx: &mut StableClient<'_>, path: &str, text: &str, h: f32) {
+fn write_button(ctx: &mut StableClient<'_>, path: &str, text: &str, w: f32, h: f32) {
     let p = |v: f32| (v * h / 60.0).round();
     let (level, name, key) = parse_label(text);
-    let (size, name) = fit(&name, p(170.0), 20);
+    // Do ícone do campeão até a tecla. A visão normal tem botões mais largos.
+    let room = w.round() - p(130.0);
+    let (size, name) = fit(&name, room, 20);
     set(
         ctx,
         &format!("{path}.sb_name"),
-        &format!("x: {}px; y: {}px; width: {}px; height: {}px; color: {TEXT}; {}", p(60.0), p(11.0), p(172.0), crisp(size, 24.0), font(size)),
+        &format!("x: {}px; y: {}px; width: {}px; height: {}px; color: {TEXT}; {}", p(60.0), p(11.0), room + 2.0, crisp(size, 24.0), font(size)),
     );
     ctx.ui_set_text(&format!("{path}.sb_name"), &name);
     ctx.ui_set_text(&format!("{path}.sb_key"), &key);
@@ -211,25 +213,25 @@ impl Stack {
                 continue;
             }
             // Altura 0 = o jogo ainda não montou os botões.
-            let Some(h) = ctx.ui_node_rect(&button(i, 1, 4)).map(|r| r.3).filter(|h| *h > 0.0) else { continue };
+            let Some((_, _, w, h)) = ctx.ui_node_rect(&button(i, 1, 4)).filter(|r| r.3 > 0.0) else { continue };
             let fresh = !self.styled[i];
             if fresh {
                 self.styled[i] = true;
                 style_auto(ctx, t, auto);
-                log_line(&format!("pilha {layout}: altura={h} filhos={:?}", ctx.ui_child_names(&button(i, 0, 0))));
+                log_line(&format!("pilha {layout}: tamanho={w}x{h} filhos={:?}", ctx.ui_child_names(&button(i, 0, 0))));
             }
             for s in 0..2 {
                 for l in 0..5 {
                     let path = button(i, s, l);
                     if fresh {
-                        style_button(ctx, t, &path, s, h);
+                        style_button(ctx, t, &path, s, w, h);
                     }
                     if !self.popups[i][s][l] {
                         self.popups[i][s][l] = style_popup(ctx, t, &path);
                     }
                     let text = ctx.ui_text(&format!("{path}.text")).unwrap_or_default();
                     if text != self.texts[i][s][l] {
-                        write_button(ctx, &path, &text, h);
+                        write_button(ctx, &path, &text, w, h);
                         self.texts[i][s][l] = text;
                     }
                 }

@@ -306,17 +306,10 @@ pub fn paint_rows(ctx: &mut StableClient<'_>, t: &Theme) -> bool {
             }
         }
     }
-    // Só o painel da visão ampla: itens em quadrados escuros com moldura e setas pixeladas.
+    // Só o painel da visão ampla: setas pixeladas ao lado da diferença de ouro.
     let p = panels[0];
     for lane in LANES {
         for (s, side) in SIDES.iter().enumerate() {
-            let items = format!("{p}.{lane}.{side}_player.items");
-            for slot in ctx.ui_child_names(&items) {
-                if ctx.ui_exists(&format!("{items}.{slot}.bg")) {
-                    set(ctx, &format!("{items}.{slot}"), &format!("color: {};", t.line));
-                    set(ctx, &format!("{items}.{slot}.bg"), "color: #0b0c12ff;");
-                }
-            }
             set(
                 ctx,
                 &format!("{p}.{lane}.diff.gold_diff.{side}_up"),
@@ -329,6 +322,30 @@ pub fn paint_rows(ctx: &mut StableClient<'_>, t: &Theme) -> bool {
         }
     }
     true
+}
+
+/// Itens da visão ampla em quadrados escuros com moldura. O jogo cria os quadrados depois do painel:
+/// `painted` guarda quantos cada jogador tinha. true = algum mudou.
+pub fn paint_items(ctx: &mut StableClient<'_>, t: &Theme, painted: &mut [[usize; 5]; 2]) -> bool {
+    let mut changed = false;
+    for (s, side) in SIDES.iter().enumerate() {
+        for (l, lane) in LANES.iter().enumerate() {
+            let items = format!("ingame.wide_data.player_info.{lane}.{side}_player.items");
+            let slots = ctx.ui_child_names(&items);
+            if slots.len() == painted[s][l] {
+                continue;
+            }
+            painted[s][l] = slots.len();
+            changed = true;
+            for slot in slots {
+                if ctx.ui_exists(&format!("{items}.{slot}.bg")) {
+                    set(ctx, &format!("{items}.{slot}"), &format!("color: {};", t.line));
+                    set(ctx, &format!("{items}.{slot}.bg"), "color: #0b0c12ff;");
+                }
+            }
+        }
+    }
+    changed
 }
 
 /// Fonte pixelada nos números do painel de rotas, com cada label no pixel inteiro. O mod de 6 itens

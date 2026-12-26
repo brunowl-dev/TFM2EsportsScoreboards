@@ -159,6 +159,7 @@ struct State {
     set_slots: [usize; 2],
     rows_painted: bool,
     rows_pixel: bool,
+    item_slots: [[usize; 5]; 2],
     stack: stack::Stack,
     block: focus::Block,
     power: powerplay::PowerPlay,
@@ -423,6 +424,7 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
     st.set_slots = [0; 2];
     st.series = None;
     st.rows_painted = false;
+    st.item_slots = Default::default();
     st.block.repaint();
     st.stack.repaint(ctx, t);
 }
@@ -437,6 +439,10 @@ fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
     let t = &THEMES[st.theme];
     if !st.rows_painted {
         st.rows_painted = theme::paint_rows(ctx, t);
+    }
+    // O mod de 6 itens mexe nas posições quando põe os quadrados dele: mede de novo.
+    if theme::paint_items(ctx, t, &mut st.item_slots) {
+        st.rows_pixel = false;
     }
     if !st.rows_pixel && st.cams.is_some() {
         st.rows_pixel = theme::pixel_rows(ctx);
