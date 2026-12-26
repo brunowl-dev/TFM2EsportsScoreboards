@@ -9,3 +9,4 @@ mod/mod-api-stable/
 __pycache__/
 # placares criados no seletor
 user_*
+dist/

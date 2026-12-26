@@ -1,0 +1,90 @@
+MOD FEITO POR UM BRASILEIRO!
+
+[b]Português[/b]
+O placar das transmissões de LoL dentro do Teamfight Manager 2, em pixel art.
+
+[list]
+[*][b]11 placares[/b]: SCRIM (neutro), Worlds, MSI, Challengers Cup West e East, LCK, LPL, LEC, LCS, LCP e CBLOL. Troque até com a partida aberta.
+[*][b]Crie o seu[/b]: escolha as cores e os logos, e a imagem vira pixel art. Reinicie o jogo depois de criar ou editar.
+[*][b]Câmeras[/b] com a foto do jogador em foco e do adversário de rota. Sem foto, aparece o campeão.
+[*][b]Jogador em foco[/b]: vida, atributos, KDA e recarga das habilidades.
+[*][b]Morgard Power Play[/b]: tempo restante e ouro feito durante o buff.
+[/list]
+
+[b]Como usar[/b]: ative o mod, abra o [i]TFM2ScoreboardPicker.exe[/i] na pasta do mod (dentro de steamapps\workshop\content\3009300) e clique em um placar. As câmeras aparecem na partida em tela cheia.
+
+[b]Não use junto com[/b]
+[list]
+[*][b]Dota 2 Style Match UI / Champion Panel[/b]: os dois redesenham a mesma tela.
+[/list]
+
+[b]Podem se sobrepor (não testados)[/b]
+[list]
+[*]Controle direto, com HUD próprio: Control: POV, LT Takeover.
+[*]Feitiços, runas ou itens extras na tela: Summoner Spells, RiftSpell, Arsenal, 4+6 Runes and Builds.
+[*]Chat: Centered Match Chat, Ingame Chat Foreground Fix. Este mod também move o chat.
+[*]Troca de Morgard e Serpen: Elemental Drakes & Baron, League Heroes: Dragons & Baron. O placar continua com os nossos ícones e o nome Morgard.
+[*]Textos e avisos na tela: Readable UI, Match Announcer.
+[/list]
+Se algo ficar torto, desligue um mod por vez e me conte qual foi nos comentários.
+
+[b]Usados junto nos meus testes[/b]: Riot Games Item Expansion Pack (6 itens, as câmeras se ajustam), Esports Names (dá as siglas dos times; sem ele aparece o nome completo), Real Sponsors, Item Scroller, Smarter Combat AI, Lane AI Sync, Lane Lock, Draft Brain, Drafter's Toolbox e Transfer & Salary Rework.
+
+[b]Limitações[/b]
+[list]
+[*]Testado em 1920x1080. Os nomes longos das copas ainda não foram testados.
+[*]Na câmera automática, o jogo não informa quem está em foco: o mod estima pela ação e pode errar. Clicando no jogador ou usando F1 a F10, é exato.
+[*]Seu placar sumiu depois de uma atualização? Abra o seletor uma vez e reinicie o jogo.
+[/list]
+O mod não altera o seu save.
+
+---
+
+[b]English[/b]
+LoL broadcast scoreboards inside Teamfight Manager 2, in pixel art.
+
+[list]
+[*][b]11 scoreboards[/b]: SCRIM (neutral), Worlds, MSI, Challengers Cup West and East, LCK, LPL, LEC, LCS, LCP and CBLOL. Switch even during a match.
+[*][b]Make your own[/b]: pick colors and logos, and images become pixel art. Restart the game after creating or editing one.
+[*][b]Player cams[/b] with the photo of the player in focus and their lane opponent. Without a photo, the champion is shown.
+[*][b]Player in focus[/b]: health, stats, KDA and skill cooldowns.
+[*][b]Morgard Power Play[/b]: time left and gold made during the buff.
+[/list]
+
+[b]How to use[/b]: enable the mod, open [i]TFM2ScoreboardPicker.exe[/i] in the mod folder (inside steamapps\workshop\content\3009300) and click a scoreboard. The cams appear in the fullscreen match view.
+
+[b]Do not use with[/b]
+[list]
+[*][b]Dota 2 Style Match UI / Champion Panel[/b]: both redraw the same screen.
+[/list]
+
+[b]May overlap (not tested)[/b]
+[list]
+[*]Direct control with its own HUD: Control: POV, LT Takeover.
+[*]Extra spells, runes or items on screen: Summoner Spells, RiftSpell, Arsenal, 4+6 Runes and Builds.
+[*]Chat: Centered Match Chat, Ingame Chat Foreground Fix. This mod moves the chat too.
+[*]Morgard and Serpen replacements: Elemental Drakes & Baron, League Heroes: Dragons & Baron. The scoreboard keeps our icons and the Morgard name.
+[*]On-screen text and alerts: Readable UI, Match Announcer.
+[/list]
+If something looks off, disable one mod at a time and tell me which one in the comments.
+
+[b]Used together in my tests[/b]: Riot Games Item Expansion Pack (6 items, the cams adjust), Esports Names (provides team tags; without it the full name is shown), Real Sponsors, Item Scroller, Smarter Combat AI, Lane AI Sync, Lane Lock, Draft Brain, Drafter's Toolbox and Transfer & Salary Rework.
+
+[b]Limitations[/b]
+[list]
+[*]Tested at 1920x1080. Long team names in cups are not tested yet.
+[*]With the auto camera, the game does not say who is in focus: the mod guesses from the action and can be wrong. Clicking a player or using F1 to F10 is exact.
+[*]Your scoreboard vanished after an update? Open the picker once and restart the game.
+[/list]
+The mod does not change your save.
+
+---
+
+[b]한국어[/b]: LoL 중계 스타일 스코어보드 11종. 모드 폴더의 [i]TFM2ScoreboardPicker.exe[/i]에서 선택하거나 직접 만드세요. Dota 2 Style Match UI / Champion Panel과 함께 사용하지 마세요.
+
+[b]中文[/b]: 11 款 LoL 转播风格记分牌。打开模组文件夹中的 [i]TFM2ScoreboardPicker.exe[/i] 选择或自制记分牌。请勿与 Dota 2 风格比赛界面 · 英雄面板同时使用。
+
+---
+
+Mod de fã, sem vínculo com a Riot Games, a Team Samoyed ou as ligas; nomes e logos pertencem aos seus donos. / Fan-made mod, not affiliated with Riot Games, Team Samoyed or the leagues; names and logos belong to their owners.
+Código escrito pelo Claude (IA da Anthropic) / Code written by Claude (Anthropic AI): https://github.com/brunowl-dev/TFM2EsportsScoreboards

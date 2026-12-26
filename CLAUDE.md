@@ -72,7 +72,17 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - A DLL lê a tabela uma vez, no `init`: não achamos na API como carregar imagem com o jogo aberto. Id desconhecido = SCRIM.
 - A barra é desenhada em dois lugares: `tools/make_bars.py` (os nossos) e `BarArt` (os do jogador). Mudou um, mudar o outro e
   comparar os pixels. `editor/Art.cs` é usado pelo seletor e pelo `make_logos.ps1`.
-- Publicar no Workshop: conferir antes que não há `user_*` na pasta instalada, porque são placares pessoais do autor.
+- Os `user_*` da pasta instalada são placares pessoais do autor: nunca publicar essa pasta (ver "Publicar no Workshop").
+
+## Publicar no Workshop
+
+- Texto da página: `WORKSHOP.md` (conflitos incluídos; os "não testados" saíram só da descrição dos outros mods).
+- `install.bat`, depois `package.bat`: monta `dist/tfm2_esports_scoreboards/`, sem os `user_*`. É essa pasta que vai no
+  `TFM2ModUploader.exe` (pasta do jogo). Quem envia é o autor.
+- O uploader grava `mod.workshop_id` na pasta enviada. Rodar `package.bat` de novo o traz para `mod/`: commitar. Sem ele, a
+  próxima publicação cria outro item.
+- Depois de publicar e assinar, tirar a cópia local de `mods\` e abrir o seletor da pasta do Workshop, que refaz os `user_*`.
+- `preview.png`: `tools/make_preview.ps1`, a partir dos cartões do seletor.
 
 ## Jogador em foco
 
