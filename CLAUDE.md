@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.19.4 (2026-12-26): mapa pulado conta na série, pelo placar da tela de resultado. **Falta ver** no jogo (log: `tela de resultado:`).
+
 v0.19.3 (2026-12-26): a cor do time do lado direito nunca aparecia na barra (o `blue_bar` do jogo tem 4 px: não ancorar nada à direita dele), e no 2º mapa
 a série não era lida do save (`serie sem os mapas do save:` no log diz por quê); agora valem também os mapas vistos acabar. **Falta ver** no jogo.
 
@@ -119,7 +121,9 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   EsportsNames lê o texto. A sigla do topo sai do label do jogador ("GEN Kiin" menos "Kiin").
 - Quadrados da série (`series.rs`): `need_win` quadrados por lado, preenchidos com a cor do time a cada mapa vencido (pedido do autor;
   as colunas `won` do `themes.tsv` não valem mais). `sim_origin` dá a partida e o mapa (contado a partir de 1). Em exibição e treino não há partida: ficam os quadrados do jogo, que o autor aprovou; os vencedores saem de `replays` da partida e de
-  `blue_team_id`/`blue_team_win` do `MatchReplay`. Se a conta não fecha, ficam os quadrados do jogo.
+  `blue_team_id`/`blue_team_win` do `MatchReplay`. O cliente às vezes atrasa a cópia
+  do save: aí vale o placar da tela de resultado (`main.contents.header.<lado>_set`), que deve aparecer também quando o autor pula o mapa,
+  e depois os mapas vistos acabar. Se a conta não fecha, ficam os quadrados do jogo.
 - `config.ini` (`theme=<id>`) é relido a cada 0,5 s: o visual troca com a partida aberta.
 
 ## Entrada (`intro.rs`)

@@ -238,6 +238,7 @@ struct Client {
 impl StableExtension for Client {
     fn post_update(&self, ctx: &mut StableClient<'_>, _dt_micros: u64) {
         logos::watch(ctx);
+        series::watch_result(ctx);
         if !ctx.ui_exists("ingame.header") {
             return;
         }
@@ -557,7 +558,7 @@ fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
         }
     }
     if let (None, Some(left)) = (st.series, st.left_team) {
-        st.series = series::read(ctx, left);
+        st.series = series::read(ctx, left, &st.teams);
         if let Some(series) = st.series {
             series::draw(ctx, t, series);
         }
@@ -608,15 +609,18 @@ fn longest_name(label: &str, names: &[String]) -> Option<usize> {
     best
 }
 
-/// Time de um lado do placar. O texto pode ter liga e seed depois do nome ("T1 LCK #3").
+/// O texto é o nome do time, que pode ter liga e seed depois ("T1 LCK #3").
+fn is_team(text: &str, name: &str) -> bool {
+    text.strip_prefix(name).is_some_and(|r| r.is_empty() || r.starts_with(char::is_whitespace))
+}
+
+/// Time de um lado do placar.
 fn side_team(ctx: &StableClient<'_>, side: &str, teams: &[(usize, String)]) -> Option<usize> {
     let text = ctx.ui_text(&format!("ingame.header.{side}_info.team_name"))?;
     let text = text.trim();
     teams
         .iter()
-        .filter(|(_, n)| {
-            text.strip_prefix(n.as_str()).is_some_and(|r| r.is_empty() || r.starts_with(char::is_whitespace))
-        })
+        .filter(|(_, n)| is_team(text, n))
         .max_by_key(|(_, n)| n.len())
         .map(|(id, _)| *id)
 }

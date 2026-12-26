@@ -2,7 +2,7 @@
   "mod_id": "tfm2_esports_scoreboards",
   "name": "Esports Scoreboards",
   "author": "LashBWL",
-  "version": "0.19.3",
+  "version": "0.19.4",
   "mod_type": "native",
   "contains_code": true,
   "description": "Broadcast-style match scoreboards (neutral scrim, Worlds, MSI, Challengers Cup West/East, LCK, LPL, LEC, LCS, LCP, CBLOL) with player cams. Pick one in TFM2ScoreboardPicker.exe, in the mod folder. Code by Claude (Anthropic AI).",

@@ -1,7 +1,8 @@
 //! Quadrados da série nas pontas do topo: um por vitória necessária, preenchidos a cada mapa vencido.
 //!
 //! A simulação informa a partida e o número do mapa; os mapas anteriores saem do save. O cliente
-//! às vezes atrasa a cópia do save: aí valem os que vimos acabar na tela. Sem nenhum dos dois, ficam os quadrados do próprio jogo.
+//! às vezes atrasa a cópia do save: aí vale o placar da tela de resultado, que aparece mesmo quando o mapa é pulado, ou os
+//! mapas que vimos acabar. Sem nada disso, ficam os quadrados do próprio jogo.
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
@@ -9,12 +10,15 @@ use std::sync::{LazyLock, Mutex};
 use mod_api_stable::{EntityKindV1, RecordKindV1, StableClient, StableSim};
 
 use crate::theme::{self, place, set, Theme};
-use crate::{lock, log_line, SIDES};
+use crate::{is_team, lock, log_line, SIDES};
 
 /// (partida, mapas já jogados na série) da tela.
 static CURRENT: Mutex<Option<(usize, usize)>> = Mutex::new(None);
 /// Por (partida, mapa a partir de 0): o time azul e se o azul venceu.
 static WATCHED: LazyLock<Mutex<HashMap<(usize, usize), (Option<usize>, Option<bool>)>>> = LazyLock::new(Default::default);
+/// Placar da série na última tela de resultado: [(time, mapas vencidos)], azul e vermelho.
+type Score = [(String, usize); 2];
+static RESULT: Mutex<Option<Score>> = Mutex::new(None);
 /// Última linha de "sem os mapas" no log, para não repetir.
 static MISSING: Mutex<String> = Mutex::new(String::new());
 const MAX: usize = 3;
@@ -51,6 +55,37 @@ pub fn finish(sim: &StableSim<'_>) {
     }
 }
 
+/// Chamar a cada quadro: guarda o placar da tela de resultado do mapa, enquanto ela está aberta.
+pub fn watch_result(ctx: &StableClient<'_>) {
+    const HEADER: &str = "main.contents.header";
+    if !ctx.ui_exists(&format!("{HEADER}.blue_set")) {
+        return;
+    }
+    let text = |node: String| ctx.ui_text(&format!("{HEADER}.{node}")).unwrap_or_default().trim().to_string();
+    let [blue, red] = SIDES.map(|side| Some((text(format!("{side}_team")), text(format!("{side}_set")).parse().ok()?)));
+    let now = blue.zip(red).map(|(b, r)| [b, r]);
+    let mut result = lock(&RESULT);
+    if now.is_some() && *result != now {
+        log_line(&format!("tela de resultado: {now:?}"));
+        *result = now;
+    }
+}
+
+/// Vitórias de `teams` (esquerda e direita da partida) na tela de resultado, se ela é desta série: mesmos times, que podem ter
+/// trocado de lado, e `played` mapas no total.
+fn from_result(score: &Score, teams: &[Option<String>; 2], played: usize) -> Option<[usize; 2]> {
+    let [Some(left), Some(right)] = teams else { return None };
+    let [(blue, b), (red, r)] = score;
+    let wins = if is_team(blue, left) && is_team(red, right) {
+        [*b, *r]
+    } else if is_team(blue, right) && is_team(red, left) {
+        [*r, *b]
+    } else {
+        return None;
+    };
+    (b + r == played).then_some(wins)
+}
+
 /// Os `played` primeiros mapas da partida `id`, se vimos todos.
 fn seen(watched: &HashMap<(usize, usize), (Option<usize>, Option<bool>)>, id: usize, played: usize) -> Option<Vec<(usize, bool)>> {
     (0..played).map(|n| watched.get(&(id, n)).and_then(|(blue, won)| Some(((*blue)?, (*won)?)))).collect()
@@ -83,7 +118,7 @@ fn ids(json: &str) -> Vec<usize> {
 }
 
 /// None = ainda não dá para saber.
-pub fn read(ctx: &StableClient<'_>, left_team: usize) -> Option<Series> {
+pub fn read(ctx: &StableClient<'_>, left_team: usize, teams: &[Option<String>; 2]) -> Option<Series> {
     let (id, played) = (*lock(&CURRENT))?;
     lock(&WATCHED).entry((id, played)).or_default().0 = Some(left_team);
     let (kind, need) = [RecordKindV1::MatchNormal, RecordKindV1::MatchPractice]
@@ -100,11 +135,14 @@ pub fn read(ctx: &StableClient<'_>, left_team: usize) -> Option<Series> {
             Some((blue as usize, won.trim() == "true"))
         })
         .collect();
+    let need = usize::try_from(need).ok().filter(|n| (1..=MAX).contains(n))?;
     if games.len() != played {
+        let result = lock(&RESULT).clone();
+        let wins = result.as_ref().and_then(|score| from_result(score, teams, played));
         let watched = seen(&lock(&WATCHED), id, played);
         let slot = format!("ingame.header.blue_info.team_name.sets.{}", ctx.ui_child_names("ingame.header.blue_info.team_name.sets").first().cloned().unwrap_or_default());
         let missing = format!(
-            "serie sem os mapas do save: {kind:?} {id}, jogados={played}, replays={replays:?}, lidos={games:?}, vistos={watched:?}, quadrado={:?} {:?}",
+            "serie sem os mapas do save: {kind:?} {id}, jogados={played}, replays={replays:?}, lidos={games:?}, resultado={result:?} -> {wins:?}, vistos={watched:?}, quadrado={:?} {:?}",
             ctx.ui_runner_name(&slot),
             ctx.ui_state_json(&slot)
         );
@@ -113,9 +151,11 @@ pub fn read(ctx: &StableClient<'_>, left_team: usize) -> Option<Series> {
             log_line(&missing);
             *last = missing;
         }
+        if let Some(wins) = wins {
+            return Some(Series { need, wins });
+        }
         games = watched?;
     }
-    let need = usize::try_from(need).ok().filter(|n| (1..=MAX).contains(n))?;
     Some(tally(need, left_team, &games))
 }
 
@@ -182,6 +222,17 @@ mod tests {
         // Fechado antes do fim: não se sabe quem venceu.
         watched.insert((9, 1), (Some(2), None));
         assert_eq!(seen(&watched, 9, 2), None);
+    }
+
+    #[test]
+    fn result_screen_replaces_the_save() {
+        let score = [("T1 LCK #3".to_string(), 1), ("Gen.G".to_string(), 0)];
+        let teams = |l: &str, r: &str| [Some(l.to_string()), Some(r.to_string())];
+        assert_eq!(from_result(&score, &teams("T1", "Gen.G"), 1), Some([1, 0]));
+        assert_eq!(from_result(&score, &teams("Gen.G", "T1"), 1), Some([0, 1]));
+        // Tela de outro mapa ou de outra partida.
+        assert_eq!(from_result(&score, &teams("T1", "Gen.G"), 2), None);
+        assert_eq!(from_result(&score, &teams("T1", "KT"), 1), None);
     }
 
     #[test]
