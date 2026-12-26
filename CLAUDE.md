@@ -14,7 +14,7 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
-v0.15.1 (2026-12-26): caixas do relógio lado a lado. **Falta ver** no jogo.
+v0.15.2 (2026-12-26): caixas do relógio lado a lado; a do Morgard só volta no fim do Power Play. **Falta ver** no jogo.
 
 v0.15.0 (2026-12-26): cores dos times nos placares e nas animações, tela "Cores dos times" no seletor, caixa do buff e "HAS SPAWNED". **Falta ver**
 no jogo (log: `logos:`, `cores dos times:` e `buff:`).
@@ -172,8 +172,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - Pedido do autor: no canto de cima à esquerda, quanto falta para o Morgard e o Serpen nascerem. Uma caixa para cada: entra por cima,
   mostra "SERPEN HAS SPAWNED" por 6 s quando ele nasce (uma linha passa e troca o tempo) e depois só o ícone aceso. Quando ele morre, sai e volta com o tempo.
 - Os tempos vêm de `epic_jungle` e `serpen_jungle` do `GameSetting` (4:00 e depois 3:00). Quem está vivo sai da simulação, por segundo; como ela roda à
-  frente, o próximo nascimento costuma ser exato. Lado a lado (pedido do autor); durante o Power Play do azul, que ocupa x=100 a 310, a
-  do Serpen desce para baixo da outra. Só cabem 88 px: o Power Play do azul começa em x=100 e o `time_control` do jogo, em y=64.
+  frente, o próximo nascimento costuma ser exato. Lado a lado (pedido do autor). Morto o Morgard, a caixa dele só volta no fim do
+  Power Play (pedido do autor), e a do Serpen fica no lugar dela. Só cabem 88 px: o Power Play do azul começa em x=100 e o `time_control` do jogo, em y=64.
 
 ## Morgard Power Play
 

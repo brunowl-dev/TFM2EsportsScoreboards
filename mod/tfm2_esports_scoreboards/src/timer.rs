@@ -1,6 +1,7 @@
 //! Relógio do Morgard e do Serpen, no canto de cima à esquerda: quanto falta para cada um nascer.
 //! Cada um tem a sua caixa. Quando ele nasce, uma linha passa e troca o tempo por "SERPEN HAS SPAWNED"; depois fica só o
-//! ícone aceso. Quando ele morre, a caixa sai por cima e volta com o tempo.
+//! ícone aceso. Quando ele morre, a caixa sai por cima e volta com o tempo. A do Morgard só volta no fim do Power Play
+//! (pedido do autor); até lá, a do Serpen fica no lugar dela.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -11,7 +12,7 @@ use crate::focus::screen_second;
 use crate::theme::{crisp, font, narrow_font, set};
 use crate::{lock, log_line};
 
-/// Lado a lado. Com o Power Play do azul, que ocupa o mesmo lugar, uma embaixo da outra: cabem entre ele e a borda da tela.
+/// Lado a lado. Com o Power Play do azul só cabe uma, entre ele e a borda da tela.
 const X: f32 = 8.0;
 const W: f32 = 88.0;
 const H: f32 = 30.0;
@@ -25,8 +26,10 @@ const DELAY: Duration = Duration::from_millis(1400);
 const MOVE: f32 = 0.5;
 const SWEEP: f32 = 0.5;
 const UP: f32 = 6.0;
-/// Troca entre lado a lado e uma embaixo da outra.
-const SHIFT: f32 = 0.8;
+/// Quanto o Serpen leva para ir ao lugar do Morgard.
+const SHIFT: f32 = 0.5;
+/// Morto o monstro, a caixa espera fora da tela: o Power Play pode demorar um instante para aparecer.
+const REST: f32 = 1.5;
 
 struct Monster {
     id: &'static str,
@@ -148,14 +151,18 @@ fn births(alive: &[[bool; 2]], m: usize, t: usize) -> usize {
     (0..seen.len()).filter(|&i| seen[i][m] && (i == 0 || !seen[i - 1][m])).count()
 }
 
-/// Lugar da caixa do Serpen, de lado a lado (0) a embaixo da do Morgard (1): desce e depois vai para a esquerda, sem
-/// passar por cima dela.
-fn serpen_home(stacked: f32) -> (f32, f32) {
-    let ease = |k: f32| {
-        let k = k.clamp(0.0, 1.0);
-        k * k * (3.0 - 2.0 * k)
-    };
-    ((X + (W + GAP) * (1.0 - ease(stacked * 2.0 - 1.0))).round(), ((H + GAP) * ease(stacked * 2.0)).round())
+/// `x` da caixa do Serpen: ao lado da do Morgard (0) ou no lugar dela (1).
+fn serpen_x(moved: f32) -> f32 {
+    (X + (W + GAP) * (1.0 - moved * moved * (3.0 - 2.0 * moved))).round()
+}
+
+/// Avança as duas caixas `dt` segundos. Uma só vai para o lugar da outra quando ele está vazio.
+fn advance(rows: &mut [Row; 2], moved: &mut f32, dt: f32, power_play: bool) {
+    let [morgard, serpen] = rows;
+    morgard.step(dt, power_play || *moved > 0.0);
+    serpen.step(dt, false);
+    let away = power_play && morgard.shown == 0.0;
+    *moved = (*moved + if away { dt } else { -dt } / SHIFT).clamp(0.0, 1.0);
 }
 
 /// Uma caixa.
@@ -167,11 +174,13 @@ struct Row {
     up: Option<f32>,
     /// 0 = fora da tela, 1 = no lugar.
     shown: f32,
+    /// Segundos que ainda espera fora da tela.
+    rest: f32,
 }
 
 impl Row {
-    /// Avança `dt` segundos.
-    fn step(&mut self, dt: f32) {
+    /// Avança `dt` segundos. `held` = tem que ficar fora da tela.
+    fn step(&mut self, dt: f32, held: bool) {
         let show = match (&mut self.up, self.left) {
             (Some(up), None) => {
                 *up += dt;
@@ -180,7 +189,7 @@ impl Row {
             // Morreu: a caixa sai com o ícone e volta com o tempo.
             (Some(_), Some(_)) => {
                 if self.shown == 0.0 {
-                    self.up = None;
+                    (self.up, self.rest) = (None, REST);
                 }
                 false
             }
@@ -189,15 +198,17 @@ impl Row {
                 self.up = Some(if self.shown == 0.0 { UP } else { 0.0 });
                 true
             }
-            (None, Some(_)) => true,
+            (None, Some(_)) => {
+                self.rest = (self.rest - dt).max(0.0);
+                self.rest == 0.0
+            }
         };
-        self.shown = (self.shown + if show { dt } else { -dt } / MOVE).clamp(0.0, 1.0);
+        self.shown = (self.shown + if show && !held { dt } else { -dt } / MOVE).clamp(0.0, 1.0);
     }
 
-    /// `y` da caixa que fica em `home`.
-    fn y(&self, home: f32) -> f32 {
+    fn y(&self) -> f32 {
         let k = self.shown * self.shown * (3.0 - 2.0 * self.shown);
-        (HIDDEN + (home - HIDDEN) * k).round()
+        (HIDDEN * (1.0 - k)).round()
     }
 }
 
@@ -206,8 +217,8 @@ pub struct Timer {
     /// Tempos de nascimento da partida, que o jogador pode mudar no editor do jogo.
     rules: Option<[[usize; 2]; 2]>,
     rows: [Row; 2],
-    /// 0 = lado a lado, 1 = uma embaixo da outra.
-    stacked: f32,
+    /// 0 = o Serpen ao lado do Morgard, 1 = no lugar dele.
+    moved: f32,
     opened: Option<Instant>,
     last: Option<Instant>,
 }
@@ -234,19 +245,18 @@ impl Timer {
         }
     }
 
-    /// Um quadro. `crowded` = o Power Play do azul está ou vai entrar ao lado.
-    pub fn step(&mut self, ctx: &mut StableClient<'_>, crowded: bool) {
+    /// Um quadro. `power_play` = algum time tem o buff do Morgard.
+    pub fn step(&mut self, ctx: &mut StableClient<'_>, power_play: bool) {
         if self.opened.get_or_insert_with(Instant::now).elapsed() < DELAY {
             return;
         }
         let dt = self.last.map_or(0.0, |l| l.elapsed().as_secs_f32()).min(0.05);
         self.last = Some(Instant::now());
-        self.stacked = (self.stacked + if crowded { dt } else { -dt } / SHIFT).clamp(0.0, 1.0);
-        let homes = [(X, 0.0), serpen_home(self.stacked)];
-        for (i, (m, row)) in MONSTERS.iter().zip(&mut self.rows).enumerate() {
-            row.step(dt);
+        advance(&mut self.rows, &mut self.moved, dt, power_play);
+        let xs = [X, serpen_x(self.moved)];
+        for (i, (m, row)) in MONSTERS.iter().zip(&self.rows).enumerate() {
             let root = root(m);
-            set(ctx, &root, &format!("x: {}px; y: {}px;", homes[i].0, row.y(homes[i].1)));
+            set(ctx, &root, &format!("x: {}px; y: {}px;", xs[i], row.y()));
             // A linha atravessa a caixa e cobre o tempo.
             let up = row.up.unwrap_or(0.0);
             let k = (up / SWEEP).min(1.0);
@@ -283,36 +293,46 @@ mod tests {
     }
 
     #[test]
-    fn serpen_makes_room_for_the_power_play() {
-        assert_eq!((serpen_home(0.0), serpen_home(1.0)), ((98.0, 0.0), (8.0, 32.0)));
-        for i in 0..=100 {
-            let (x, y) = serpen_home(i as f32 / 100.0);
-            assert!(x >= X + W || y >= H, "{x} {y}");
-        }
+    fn morgard_waits_for_the_end_of_the_power_play() {
+        let mut rows = [Row { up: Some(UP), shown: 1.0, ..Row::default() }, Row { left: Some(60), shown: 1.0, ..Row::default() }];
+        let mut moved = 0.0;
+        let mut run = |rows: &mut [Row; 2], seconds: f32, power_play: bool| {
+            for _ in 0..(seconds * 100.0) as u32 {
+                advance(rows, &mut moved, 0.01, power_play);
+                assert!(rows[0].shown == 0.0 || moved == 0.0, "uma por cima da outra");
+            }
+            (rows[0].y(), serpen_x(moved))
+        };
+        // Morreu, e o buff só aparece um segundo depois: a caixa não volta nesse meio tempo.
+        rows[0].left = Some(180);
+        assert_eq!(run(&mut rows, 1.0, false), (HIDDEN, 98.0));
+        assert_eq!(run(&mut rows, 90.0, true), (HIDDEN, X));
+        assert_eq!(run(&mut rows, 1.2, false), (0.0, 98.0));
+        assert!(rows[0].up.is_none() && rows[1].shown == 1.0);
     }
 
     #[test]
     fn box_follows_the_monster() {
-        let run = |row: &mut Row, seconds: f32| (0..(seconds * 100.0) as u32).for_each(|_| row.step(0.01));
+        let run = |row: &mut Row, seconds: f32| (0..(seconds * 100.0) as u32).for_each(|_| row.step(0.01, false));
         // Já vivo ao abrir a tela: entra com o ícone, sem aviso.
         let mut row = Row::default();
         run(&mut row, 1.0);
-        assert!(row.y(32.0) == 32.0 && row.up.unwrap() >= UP);
+        assert!(row.y() == 0.0 && row.up.unwrap() >= UP);
         // Contando, nasce: aviso no lugar e depois o ícone.
         let mut row = Row { left: Some(30), ..Row::default() };
-        assert_eq!(row.y(32.0), HIDDEN);
+        assert_eq!(row.y(), HIDDEN);
         run(&mut row, 1.0);
-        assert_eq!((row.y(32.0), row.up), (32.0, None));
+        assert_eq!((row.y(), row.up), (0.0, None));
         row.left = None;
         run(&mut row, 1.0);
-        assert!(row.y(32.0) == 32.0 && row.up.unwrap() < UP);
+        assert!(row.y() == 0.0 && row.up.unwrap() < UP);
         run(&mut row, UP);
-        assert!(row.y(32.0) == 32.0 && row.up.unwrap() >= UP);
+        assert!(row.y() == 0.0 && row.up.unwrap() >= UP);
         // Morreu: sai com o ícone e volta com o tempo.
         row.left = Some(180);
         run(&mut row, MOVE - 0.05);
         assert!(row.shown < 0.2 && row.up.is_some());
-        run(&mut row, 1.0);
-        assert_eq!((row.y(32.0), row.up), (32.0, None));
+        run(&mut row, REST + 1.0);
+        assert_eq!((row.y(), row.up), (0.0, None));
     }
 }

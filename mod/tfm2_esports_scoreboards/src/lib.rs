@@ -258,8 +258,8 @@ impl StableExtension for Client {
         let t = st.look();
         st.intro.step(ctx, t, wide_open);
         st.power.step(ctx, t);
-        let crowded = st.power.blue();
-        st.timer.step(ctx, crowded);
+        let power_play = st.power.any();
+        st.timer.step(ctx, power_play);
         let show = wide && st.cams.is_some();
         if st.cams_visible != Some(show) {
             st.cams_visible = Some(show);

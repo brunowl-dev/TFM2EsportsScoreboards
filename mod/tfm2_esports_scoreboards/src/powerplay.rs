@@ -209,9 +209,9 @@ fn is_new(active: &Option<Active>, real: bool) -> bool {
 }
 
 impl PowerPlay {
-    /// O quadro do azul está na tela, ou o aviso que vem antes dele.
-    pub fn blue(&self) -> bool {
-        self.active[0].is_some()
+    /// Algum time tem o buff do Morgard, desde o aviso que vem antes do quadro.
+    pub fn any(&self) -> bool {
+        self.active.iter().any(Option::is_some)
     }
 
     /// Mostra o quadro, com a entrada.
