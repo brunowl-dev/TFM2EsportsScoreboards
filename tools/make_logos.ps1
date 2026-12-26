@@ -1,7 +1,7 @@
 # Logos oficiais: poe o simbolo de cada liga no meio das barras e monta aseprite_resources/ui/logos
 # Tudo em pixel art, com 2 pixels da tela por pixel da imagem. O fundo do logo e transparente: quem aparece
 # atras dele e o painel do bloco.
-# Simbolos: referencias/simbolos/<id>.png (static.lolesports.com). Letreiros: recortes das referencias.
+# Simbolos: referencias/simbolos/<id>.png (static.lolesports.com). Letreiros: recortes das referencias, com o ano trocado para 27.
 # Rodar sempre depois do make_bars.py: powershell -ExecutionPolicy Bypass -File tools\make_logos.ps1
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing, PresentationCore, WindowsBase
@@ -28,6 +28,23 @@ public static class Art {
       p[i] = c.B; p[i + 1] = c.G; p[i + 2] = c.R; p[i + 3] = (byte)(v * 255);
     }
     Marshal.Copy(p, 0, d.Scan0, p.Length); b.UnlockBits(d); return b;
+  }
+  // Junta o "2" recortado da transmissao de 2026 com um "7" desenhado por nos: x, y, x, y...
+  public static Bitmap Seven(Bitmap two, int gap, Color c, float[] xy) {
+    var pts = new PointF[xy.Length / 2]; float w = 0;
+    for (int i = 0; i < pts.Length; i++) { pts[i] = new PointF(two.Width + gap + xy[2 * i], xy[2 * i + 1]); w = Math.Max(w, pts[i].X); }
+    var b = new Bitmap((int)Math.Ceiling(w), two.Height, PixelFormat.Format32bppArgb);
+    using (var g = Graphics.FromImage(b)) using (var brush = new SolidBrush(c)) {
+      g.DrawImage(two, new Rectangle(0, 0, two.Width, two.Height)); g.SmoothingMode = SmoothingMode.AntiAlias; g.FillPolygon(brush, pts);
+    }
+    return b;
+  }
+  // Apaga um pedaco da figura.
+  public static Bitmap Cut(Bitmap b, float[] xy) {
+    var pts = new PointF[xy.Length / 2];
+    for (int i = 0; i < pts.Length; i++) pts[i] = new PointF(xy[2 * i], xy[2 * i + 1]);
+    using (var g = Graphics.FromImage(b)) { g.CompositingMode = CompositingMode.SourceCopy; g.FillPolygon(Brushes.Transparent, pts); }
+    return b;
   }
   static readonly int[] Bayer = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
   // Desenha a figura em pixels duros, na cor c, com sombra de um pixel.
@@ -117,10 +134,11 @@ for ($i = 0; $i -lt $themes.Count; $i++) {
   $id = $themes[$i].id; $y = $i * ($H + $gap); $color = $white
   [Art]::Glow($sheet, [Drawing.Rectangle]::new(0, $y, $W, $H), (Color $themes[$i].line.Substring(0, 7)))
   switch ($id) {
-    'worlds' { $parts = @((Get-Crop 'worlds\worlds.png' 24 692.5 88 36.5 128 $white), (Get-Symbol $id 148 $white), (Get-Crop 'worlds\worlds.png' 148 692.5 29 36.5 128 $white)); $space = 8 }
-    'msi' { $parts = @((Get-Crop 'msi\msi2.png' 29 699 69 21 84 $white 'light' 0.5 0.74), (Get-Symbol $id 132 $white), (Get-Crop 'msi\msi2.png' 115 699 53 21 84 $white 'light' 0.5 0.74)); $space = 6 }
-    'lck' { $parts = @((Get-Symbol $id 116 $white), (Get-Crop 'lck\lck2.png' 103 689 68 29.5 116 $white)); $space = 10 }
-    'lpl' { $parts = @(, (Get-Crop 'lpl\lpl.png' 7 698 181 28 96 $white)); $space = 0 }
+    'worlds' { $parts = @((Get-Crop 'worlds\worlds.png' 24 692.5 88 36.5 128 $white), (Get-Symbol $id 148 $white), ([Art]::Seven((Get-Crop 'worlds\worlds.png' 148 692.5 15 36.5 128 $white), 2, (Color $white), @(0,1, 44,1, 44,30, 27,124, 10,124, 28,16, 0,16)))); $space = 8 }
+    'msi' { $parts = @((Get-Crop 'msi\msi2.png' 29 699 69 21 84 $white 'light' 0.5 0.74), (Get-Symbol $id 132 $white), ([Art]::Seven((Get-Crop 'msi\msi2.png' 115 699 25 21 84 $white 'light' 0.5 0.74), 6, (Color $white), @(0,8, 104,8, 104,29, 64,82, 22,82, 66,28, 0,28)))); $space = 6 }
+    'lck' { $parts = @((Get-Symbol $id 116 $white), ([Art]::Seven((Get-Crop 'lck\lck2.png' 103 689 34 29.5 116 $white), 6, (Color $white), @(0,7, 122,7, 122,34, 72,107, 32,107, 80,32, 0,32)))); $space = 10 }
+    'lpl' { # So "LPL": o recorte 7..100 pega o comeco da moldura do "ENG", que sai na diagonal da letra. 5 pixels por pixel do print.
+      $parts = @(, ([Art]::Cut((Get-Crop 'lpl\lpl.png' 7 698 93 28 140 $white), @(433,0, 470,0, 470,140, 446,140, 459,99, 433,99)))); $space = 0 }
     'lec' { $color = '#35e0c4'; $parts = @((Get-Symbol $id 180 $white), (Get-Crop 'logos\lec2.jpg' 172 408 174 53 104 $white 'dark' 0.5 0.8)); $space = 32 }
     'lcs' {
       $img = Read-Image (Join-Path $ref 'logos\lcs.png')

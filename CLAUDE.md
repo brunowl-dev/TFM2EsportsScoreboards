@@ -12,7 +12,8 @@ for decisão do autor.
 
 ## Estado (2026-12-26)
 
-v0.5.0: letras no pixel inteiro, ícones próprios, botões e janelas do jogo no nosso estilo, visual SCRIM. Passa nos testes, mas **falta testar no jogo**. Log de cada passo:
+v0.5.1: letras no pixel inteiro, ícones próprios, botões e janelas do jogo no nosso estilo, visual SCRIM. O autor testou a
+v0.5.0 em partida de exibição: "tudo funcionando perfeitamente". A 0.5.1 só muda logos: ano 27 e LPL sem "ENG". Log de cada passo:
 `%APPDATA%\TFM2EsportsScoreboards\mod.log` (linhas `recusado` = propriedade que o jogo não aceitou).
 
 Visto nos prints da v0.2.0 (Worlds, LCK, LEC): barra, câmeras seguindo o foco, troca de visual com a partida
@@ -27,7 +28,7 @@ Visto no print da v0.3.0 (LCK): símbolo no topo, chat fora dos botões, ícones
 
 Visto na v0.4.0 (os 8 visuais): tudo aparece e o Morgard de verdade funciona (o aviso é "Morgard Buff 1:30").
 
-Falta conferir: tudo da v0.5.0 (nos botões, `btn`, `text` e `style` são blocos aninhados: `true` não prova que o jogo aceitou), nomes em copas, quadrados da série (em treino o jogo não
+Falta conferir: nomes em copas, quadrados da série (em treino o jogo não
 informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficial), câmeras com 4 itens, `ingame_c`, resoluções diferentes de 1920x1080.
 
 ## Visuais
@@ -37,7 +38,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - `tools/pixel_art.py` tem os ícones e o logo SCRIM, um caractere por pixel. `tools/make_bars.py` os transforma em imagem e desenha as barras; `tools/make_logos.ps1` põe o símbolo no meio delas e monta os quadros
   do evento (175x64). Rodar sempre os dois, nesta ordem.
 - Símbolos oficiais: `referencias/simbolos/<id>.png`, de `static.lolesports.com/leagues/`. Letreiros: recortes das
-  referências, ampliados e com a borda refeita. LCS e LEC: arquivos do autor em `referencias/logos`.
+  referências, ampliados e com a borda refeita; o 7 do ano é desenhado por nós (`Seven` no script). LCS e LEC: arquivos do autor em `referencias/logos`.
 - **Estilo** (pedido do autor em 2026-12-25: identidade pixelada, como a do Champion Panel, sem parecer PNG
   colado): 1 pixel da imagem = 2 da tela, `sample_linear: false`, molduras de 2 px na cor `line` do tema, fundo
   escuro (`panel`) e a cor do time só nas pontas. O logo não tem fundo: é desenhado direto no painel.
