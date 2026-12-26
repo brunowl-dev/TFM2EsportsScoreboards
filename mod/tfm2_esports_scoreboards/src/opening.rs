@@ -29,7 +29,7 @@ pub const COLORS: [&str; 2] = ["#3f6bff", "#f0404f"];
 const TIP_W: f32 = 6.0;
 /// Pedaços do raio, do fundo para a frente: nome, comprimento, quanto têm de branco e transparência. E a grossura:
 /// um pixel a mais que a moldura.
-const LIGHTS: [(&str, f32, f32, &str); 3] = [("haze", 200.0, 0.0, "60"), ("tail", 110.0, 0.0, "ff"), ("head", 30.0, 0.75, "ff")];
+const LIGHTS: [(&str, f32, f32, &str); 3] = [("haze", 200.0, 0.0, "60"), ("tail", 110.0, 0.0, "ff"), ("head", 30.0, 0.35, "ff")];
 const LIGHT_H: f32 = 3.0;
 /// Onde a moldura de baixo fica, e os degraus das pontas: 6, de 4 px de altura e 2 de lado (tools/make_bars.py).
 const FRAME_Y: f32 = theme::HEIGHT - 4.0;

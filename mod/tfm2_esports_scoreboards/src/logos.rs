@@ -135,20 +135,42 @@ pub fn pair(chosen: &str, teams: &[Option<String>; 2], logos: &[Option<String>; 
     choose(found, default)
 }
 
-/// Um logo que não foi lido fica com a cor do lado. Cores parecidas demais: ninguém saberia quem é quem.
+/// Um logo que não foi lido fica com a cor do lado. Cores parecidas demais, e ninguém saberia quem é quem: um dos dois
+/// times fica com a dele, e o outro com a do lado, na combinação mais fácil de distinguir.
 fn choose(found: [Option<Rgb>; 2], default: [Rgb; 2]) -> Option<[Rgb; 2]> {
     if found == [None; 2] {
         return None;
     }
     let [a, b] = [found[0].unwrap_or(default[0]), found[1].unwrap_or(default[1])];
-    (!alike(a, b)).then_some([a, b])
+    if distance(a, b) >= ALIKE {
+        return Some([a, b]);
+    }
+    let (left, right) = ([a, default[1]], [default[0], b]);
+    Some(if distance(right[0], right[1]) > distance(left[0], left[1]) { right } else { left })
 }
 
-fn alike(a: Rgb, b: Rgb) -> bool {
-    let [sa, sb] = [a, b].map(|c| hsv(c).1);
-    let far = (hue(a) - hue(b)).abs();
-    // Branco não tem matiz: só se confunde com outra cor pálida.
-    (sa < 0.4 && sb < 0.4) || (sa.min(sb) >= 0.15 && far.min(360.0 - far) < 35.0)
+/// Abaixo disto as cores se confundem: vermelho e laranja dão 0,11; dourado e laranja, 0,21.
+const ALIKE: f32 = 0.13;
+
+/// Diferença entre duas cores como o olho vê (Oklab).
+fn distance(a: Rgb, b: Rgb) -> f32 {
+    let [a, b] = [a, b].map(oklab);
+    a.iter().zip(b).map(|(x, y)| (x - y) * (x - y)).sum::<f32>().sqrt()
+}
+
+fn oklab(c: Rgb) -> [f32; 3] {
+    let [r, g, b] = c.map(|v| {
+        let v = v as f32 / 255.0;
+        if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+    });
+    let l = (0.41222147 * r + 0.53633254 * g + 0.05144599 * b).cbrt();
+    let m = (0.2119035 * r + 0.6806995 * g + 0.10739696 * b).cbrt();
+    let s = (0.08830246 * r + 0.28171884 * g + 0.6299787 * b).cbrt();
+    [
+        0.21045426 * l + 0.7936178 * m - 0.00407205 * s,
+        1.9779985 * l - 2.4285922 * m + 0.4505937 * s,
+        0.02590404 * l + 0.78277177 * m - 0.80867577 * s,
+    ]
 }
 
 /// O save mais novo do time do jogador. Sem ele (jogo novo ainda não salvo, exibição), a database de onde tudo saiu.
@@ -337,21 +359,22 @@ mod tests {
     }
 
     #[test]
-    fn similar_colors_go_back_to_blue_and_red() {
-        let (gold, orange, red, blue) = ([230, 190, 40], [240, 120, 20], [235, 20, 40], [40, 90, 235]);
-        assert_eq!(choose([Some(gold), Some(red)], SIDES), Some([gold, red]));
-        assert_eq!(choose([Some(red), Some(orange)], SIDES), None);
-        assert_eq!(choose([Some(gold), None], SIDES), Some([gold, SIDES[1]]));
-        // O sem cor ficaria azul contra outro azul.
-        assert_eq!(choose([None, Some(blue)], SIDES), None);
+    fn each_side_keeps_its_color_when_they_differ() {
+        let (red, blue, pale_gold) = ([235, 20, 40], [40, 90, 235], [235, 207, 148]);
         assert_eq!(choose([None, None], SIDES), None);
-        // Branco contra vermelho vale; contra branco ou dourado claro, não.
-        assert_eq!(choose([Some(WHITE), Some(red)], SIDES), Some([WHITE, red]));
-        assert_eq!(choose([Some(WHITE), Some(WHITE)], SIDES), None);
-        let pale_gold = [235, 208, 150];
-        assert_eq!(choose([Some(WHITE), Some(pale_gold)], SIDES), None);
-        assert_eq!(choose([Some(pale_gold), Some([250, 204, 0])], SIDES), None);
-        assert_eq!(choose([Some(pale_gold), Some([240, 45, 75])], SIDES), Some([pale_gold, [240, 45, 75]]));
+        assert_eq!(choose([Some(pale_gold), None], SIDES), Some([pale_gold, SIDES[1]]));
+        for pair in [[WHITE, red], [pale_gold, red], [pale_gold, [243, 115, 33]], [[238, 42, 80], [243, 115, 33]]] {
+            assert_eq!(choose(pair.map(Some), SIDES), Some(pair));
+        }
+        // Parecidas: um dos times fica com a dele.
+        assert_eq!(choose([Some(red), Some([254, 42, 39])], SIDES), Some([SIDES[0], [254, 42, 39]]));
+        assert_eq!(choose([Some(blue), Some([64, 110, 255])], SIDES), Some([blue, SIDES[1]]));
+        for pair in [[WHITE, WHITE], [WHITE, pale_gold], [pale_gold, [255, 212, 0]]] {
+            let [a, b] = choose(pair.map(Some), SIDES).unwrap();
+            assert!((a == pair[0]) != (b == pair[1]) && distance(a, b) >= ALIKE);
+        }
+        // O sem cor ficaria azul contra outro azul.
+        assert_eq!(choose([None, Some(blue)], SIDES), Some(SIDES));
     }
 
     #[test]

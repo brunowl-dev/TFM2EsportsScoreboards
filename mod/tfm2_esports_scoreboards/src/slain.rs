@@ -68,7 +68,7 @@ const ROOM: f32 = W - BAND - 4.0;
 const RAY: f32 = 0.9;
 const RAY_TIME: f32 = 1.4;
 /// Pedaços do raio, do fundo para a frente: nome, comprimento, quanto têm de branco e transparência.
-const LIGHTS: [(&str, f32, f32, &str); 3] = [("haze", 190.0, 0.0, "60"), ("tail", 100.0, 0.0, "ff"), ("head", 30.0, 0.75, "ff")];
+const LIGHTS: [(&str, f32, f32, &str); 3] = [("haze", 190.0, 0.0, "60"), ("tail", 100.0, 0.0, "ff"), ("head", 30.0, 0.35, "ff")];
 /// Cobre a borda preta e a moldura.
 const LIGHT_H: f32 = 4.0;
 

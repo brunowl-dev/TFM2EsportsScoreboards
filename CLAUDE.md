@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.19.1 (2026-12-26): regra nova de cores parecidas, e raios inteiros na cor do time. **Falta ver** no jogo.
+
 v0.19.0 (2026-12-26): raio na linha de baixo do topo, caixas dos objetivos menores e troca lenta para "ALIVE". **Falta ver** no jogo.
 
 v0.18.0 (2026-12-26): entrada e saída novas do Power Play, caixas dos objetivos de tamanho fixo. **Falta ver** no jogo (log: `buff do serpen:`).
@@ -138,7 +140,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   mais novo com o time do jogador no cabeçalho; sem ele, `custom_database.tfm2db`. O formato está nos comentários do `logos.rs`; se mudar, fica azul e vermelho.
 - O jogador troca a cor de um time no seletor (`editor/TeamColors.cs`). O mod grava `teams.tsv` e `teams/<n>.png` ao abrir um save; o
   seletor grava `team_colors.tsv`, pelo **nome** do time, para valer em qualquer database. Relido a cada 0,5 s.
-- Cores parecidas (matiz a menos de 35°, ou branco com outra pálida), mesmo escolhidas = azul e vermelho, para dar para distinguir os lados.
+- Cores parecidas (distância no Oklab abaixo de `ALIKE`), mesmo escolhidas: um dos times fica com a dele e o outro com a do lado. Antes os dois voltavam
+  para azul e vermelho, e pelo matiz Gen.G (dourado) x Hanwha (laranja) caía nisso: o autor estranhou o raio sem as cores dos times.
 - `Theme::dye` troca as cores. A barra dos nossos visuais é sempre a da folha `bars_plain` (sem lados) com o degradê branco de `glow` pintado por cima
   (`draw_dye`), mais fraco nas cores claras, por causa do texto. As duas saem do `make_bars.py`.
 
@@ -193,8 +196,9 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 ## Relógio dos objetivos (`timer.rs`)
 
 - Pedido do autor: no canto de cima à esquerda, quanto falta para o Morgard e o Serpen nascerem. Uma caixa de 136x48 para cada, com o mesmo tamanho e o
-  mesmo ícone (33x27) em todos os estados, como ele pediu: ícone à esquerda e tempo ao lado; ao nascer, a cor enche a caixa e aparece "SERPEN HAS SPAWNED"
-  por 6 s, e então só a linha de baixo muda para "ALIVE", devagar. Morto, a caixa sai por cima e volta com o tempo. Lida a cada quadro: a cada 0,5 s o autor notou o atraso.
+  mesmo ícone (33x27) em todos os estados, como ele pediu: ícone à esquerda e tempo ao lado; ao nascer, o tempo se apaga, o fundo ganha a cor e "SERPEN HAS SPAWNED" acende
+  por 6 s, e então só a linha de baixo muda para "ALIVE", devagar. Sem linha passando por
+  cima do texto: ele achou "overriding". Morto, a caixa sai por cima e volta com o tempo. Lida a cada quadro: a cada 0,5 s o autor notou o atraso.
 - Os tempos vêm de `epic_jungle` e `serpen_jungle` do `GameSetting` (4:00 e depois 3:00). Quem está vivo sai da simulação, por segundo; como ela roda à
   frente, o próximo nascimento costuma ser exato. Lado a lado (pedido do autor). Morto o Morgard, a caixa dele só volta no fim do
   Power Play (pedido do autor), e a do Serpen fica no lugar dela. Com o

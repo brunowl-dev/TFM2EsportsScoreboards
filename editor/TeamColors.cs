@@ -54,10 +54,10 @@ namespace TFM2ScoreboardPicker
                 Text = teams.Length == 0
                     ? PickerForm.L("Abra um save no jogo com o mod ligado: os times dele aparecem aqui.", "Load a save in the game with the mod on: its teams will show up here.",
                         "모드를 켠 상태로 게임에서 세이브를 불러오면 팀이 여기에 표시됩니다.", "启用模组并在游戏中载入存档后，队伍会显示在这里。")
-                    : PickerForm.L("Clique no time para trocar a cor; X volta para a do logo. Se os dois times tiverem cores parecidas, a partida fica em azul e vermelho.",
-                        "Click a team to change its color; X goes back to the logo's color. If both teams have similar colors, the match uses blue and red.",
-                        "팀을 클릭해 색을 바꾸세요. X는 로고 색으로 되돌립니다. 두 팀의 색이 비슷하면 파란색과 빨간색을 사용합니다.",
-                        "点击队伍更换颜色；X 恢复为徽标颜色。若两队颜色相近，比赛将使用蓝色和红色。")
+                    : PickerForm.L("Clique no time para trocar a cor; X volta para a do logo. Se os dois times tiverem cores parecidas, um deles fica com a do lado (azul ou vermelho).",
+                        "Click a team to change its color; X goes back to the logo's color. If both teams have similar colors, one of them gets the color of its side (blue or red).",
+                        "팀을 클릭해 색을 바꾸세요. X는 로고 색으로 되돌립니다. 두 팀의 색이 비슷하면 한 팀은 진영 색(파란색 또는 빨간색)을 사용합니다.",
+                        "点击队伍更换颜色；X 恢复为徽标颜色。若两队颜色相近，其中一队将使用所在方的颜色（蓝色或红色）。")
             });
             // O que ocupa o resto da janela entra primeiro.
             Controls.Add(list);

@@ -1,6 +1,7 @@
 //! Relógio do Morgard e do Serpen, no canto de cima à esquerda: quanto falta para cada um nascer.
-//! Cada um tem a sua caixa, sempre do mesmo tamanho (pedido do autor): o ícone e, ao lado, o tempo. Quando ele nasce, a
-//! cor dele enche a caixa, o ícone dá um pulo e aparece "SERPEN HAS SPAWNED"; depois, a linha de baixo muda para "ALIVE". Quando ele morre, a
+//! Cada um tem a sua caixa, sempre do mesmo tamanho (pedido do autor): o ícone e, ao lado, o tempo. Quando ele nasce, o
+//! tempo se apaga, o fundo ganha a cor dele, o ícone dá um pulo e "SERPEN HAS SPAWNED" acende; depois, a linha de baixo
+//! muda para "ALIVE". Tudo por mudança de cor: a linha de luz que passava por cima do texto o autor achou "overriding". Quando ele morre, a
 //! caixa sai por cima e volta com o tempo.
 //! A do Morgard só volta no fim do Power Play (pedido do autor); até lá, a do Serpen fica no lugar dela.
 
@@ -33,14 +34,14 @@ const EDGE: f32 = 4.0;
 const DELAY: Duration = Duration::from_millis(1700);
 /// Entrada ou saída, em segundos.
 const MOVE: f32 = 0.5;
-/// Ao nascer: a cor enche a caixa, o ícone dá um pulo e o texto aparece. O aviso fica até `UP`.
-const FILL: f32 = 0.35;
+/// Ao nascer: o fundo muda de cor, o ícone dá um pulo e o texto acende. O aviso fica até `UP`.
+const FILL: f32 = 0.6;
 const GROW: f32 = 0.35;
 /// Alargar ou estreitar.
 const OPEN: f32 = 0.35;
-const TELL: f32 = 0.35;
+const TELL: f32 = 0.5;
 /// "HAS SPAWNED" vira "ALIVE" devagar (pedido do autor): cada metade da troca.
-const SWAP: f32 = 0.8;
+const SWAP: f32 = 0.6;
 const UP: f32 = 6.0;
 /// Piscadas da moldura, uma por segundo.
 const PULSES: f32 = 3.0;
@@ -123,19 +124,14 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
   #frame:color {{ x: 2px; y: 2px; height: {fh}px; color: {edge}; ignore_event: true; }}
   #bg:color {{ x: {EDGE}px; y: {EDGE}px; height: {ih}px; color: {back}; ignore_event: true; }}
   #time:label {{ @"asset/base/style/main#bold_label"; x: {EDGE}px; align_x: Center; align_y: Center; color: #f4f4f4ff; text: ""; ignore_event: true; }}
-  #fill:color {{ x: {EDGE}px; height: 0px; color: {dark}; ignore_event: true; }}
-  #rise:color {{ x: {EDGE}px; height: 0px; color: {light}; ignore_event: true; }}
   #icon:image {{ sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/icons"; rect_tag: "{id}"; color: {light}; ignore_event: true; }}
-  {l0} {l1}
-  #cover:color {{ width: 0px; color: {dark}; ignore_event: true; }}
-  #beam:color {{ width: 0px; color: {light}; ignore_event: true; }} }}"##,
+  {l0} {l1} }}"##,
             id = m.id,
             fh = H - 4.0,
             ih = H - 2.0 * EDGE,
             light = m.colors[0],
             edge = m.colors[1],
             back = m.colors[2],
-            dark = m.colors[3],
             l0 = label("l0", m.name),
             l1 = label("l1", "HAS SPAWNED"),
         );
@@ -188,12 +184,12 @@ struct Row {
     shown: f32,
     /// Segundos que ainda espera fora da tela.
     rest: f32,
-    /// De 0 a 1: caixa larga e texto descoberto.
+    /// De 0 a 1: caixa larga e texto aceso.
     open: f32,
     told: f32,
     /// O texto é o de vivo, e não o de quem acabou de nascer.
     alive: bool,
-    /// O nome já está descoberto, e só a linha de baixo muda.
+    /// O nome já está aceso, e só a linha de baixo muda.
     named: bool,
 }
 
@@ -233,7 +229,7 @@ impl Row {
             step_to(&mut self.open, !cramped, dt / OPEN);
             return;
         };
-        // O texto só muda, e a caixa só anda, com ele coberto.
+        // O texto só muda, e a caixa só anda, com ele apagado.
         let alive = up >= UP;
         self.named &= self.open == wide;
         step_to(&mut self.told, up >= FILL && self.alive == alive && self.open == wide, dt / if self.named { SWAP } else { TELL });
@@ -317,19 +313,17 @@ impl Timer {
                     written.insert(path, props);
                 }
             };
-            let (w, inner) = (row.width(), H - 2.0 * EDGE);
+            let w = row.width();
+            let up = row.up.unwrap_or(0.0);
+            let back = blend(m.colors[2], m.colors[3], up / FILL);
             put("", format!("x: {x}px; y: {}px; width: {w}px;", row.y()));
-            put(".bg", format!("width: {}px;", w - 2.0 * EDGE));
+            put(".bg", format!("width: {}px; color: {back};", w - 2.0 * EDGE));
             // Ao lado do ícone, menor na caixa estreita.
             let roomy = row.open > 0.5;
             let (tx, ty, tw, th, size) = if roomy { (42.0, 8.0, W - 46.0, 32.0, 36) } else { (42.0, 12.0, NARROW - 46.0, 24.0, 20) };
-            put(".time", format!("x: {tx}px; y: {ty}px; width: {tw}px; height: {}px; {}", crisp(size, th), font(size)));
-            // A cor sobe com uma luz na frente e cobre o tempo.
-            let up = row.up.unwrap_or(0.0);
-            let full = (inner * smooth(up / FILL)).round();
-            put(".fill", format!("y: {}px; width: {}px; height: {full}px;", H - EDGE - full, w - 2.0 * EDGE));
-            let light = if up > 0.0 && up < FILL { 3.0f32.min(full) } else { 0.0 };
-            put(".rise", format!("y: {}px; width: {}px; height: {light}px;", H - EDGE - full, w - 2.0 * EDGE));
+            // As letras se apagam virando a cor do fundo.
+            let gone = up / (FILL * 0.6);
+            put(".time", format!("color: {}; x: {tx}px; y: {ty}px; width: {tw}px; height: {}px; {}", blend("#f4f4f4ff", &back, gone), crisp(size, th), font(size)));
             let pulse = if up < PULSES { (1.0 - (up * std::f32::consts::TAU).cos()) / 2.0 } else { 0.0 };
             put(".frame", format!("width: {}px; color: {};", w - 4.0, blend(m.colors[1], m.colors[0], pulse)));
             let [ix, iy, iw, ih] = row.icon();
@@ -337,16 +331,12 @@ impl Timer {
             // x, largura e, por linha, y, altura e tamanho.
             let (tx, tw, lines) = if roomy { (44.0, W - 48.0, [(7.0, 21.0, 20), (28.0, 14.0, 12)]) } else { (42.0, NARROW - 46.0, [(9.0, 14.0, 12), (25.0, 12.0, 10)]) };
             for (i, (ty, th, size)) in lines.into_iter().enumerate() {
-                put(&format!(".l{i}"), format!("x: {tx}px; y: {ty}px; width: {tw}px; height: {}px; {}", crisp(size, th), narrow_font(size)));
+                let lit = if i == 0 && row.named { 1.0 } else { row.told };
+                put(&format!(".l{i}"), format!("color: {}; x: {tx}px; y: {ty}px; width: {tw}px; height: {}px; {}", blend(&back, m.colors[0], lit), crisp(size, th), narrow_font(size)));
             }
-            let top = lines[usize::from(row.named)].0;
-            let gone = (tw * smooth(row.told)).round();
-            put(".cover", format!("x: {}px; y: {}px; width: {}px; height: {}px;", tx + gone, top, if row.told > 0.0 { tw - gone } else { 0.0 }, H - EDGE - top));
-            let beam = if row.told > 0.0 && row.told < 1.0 { 2.0 } else { 0.0 };
-            put(".beam", format!("x: {}px; y: {}px; width: {beam}px; height: {}px;", tx + gone, top, H - EDGE - top));
-            // O tempo some enquanto a caixa muda de largura.
+            // O tempo some de vez depois de se apagar, e enquanto a caixa muda de largura.
             let still = row.open == 0.0 || row.open == 1.0;
-            for (line, show) in [("l0", row.told > 0.0 || row.named), ("l1", row.told > 0.0), ("time", still)] {
+            for (line, show) in [("l0", row.told > 0.0 || row.named), ("l1", row.told > 0.0), ("time", still && gone < 1.0)] {
                 if written.insert(format!("{root}.{line} visible"), show.to_string()) != Some(show.to_string()) {
                     ctx.ui_set_visible(&format!("{root}.{line}"), show);
                 }
