@@ -1,5 +1,5 @@
-"""Prévias dos placares para divulgar o mod: previews/<placar>.png, montadas com as imagens, fontes, cores e medidas do mod.
-São montagens, e não prints do jogo. Os logos dos times vêm do save (%APPDATA%/TFM2EsportsScoreboards/teams), e os ícones de
+"""Prévias dos placares para divulgar o mod: previews/workshop/, montadas com as imagens, fontes, cores e medidas do mod.
+Uma por placar, mais a dos avisos de todos e a capa quadrada. São montagens, e não prints do jogo. Os logos dos times vêm do save (%APPDATA%/TFM2EsportsScoreboards/teams), e os ícones de
 habilidade, do bundle do jogo.
 
 Uso: python tools/make_previews.py   (depois de abrir um save com o mod, que grava os logos)
@@ -27,10 +27,15 @@ W, H = 1600, 900
 # Placar, times (nome, sigla), quem matou, monstro, jogador e campeão com as três habilidades, fonte 8-bit.
 SCENES = [
     ("worlds", ("T1", "T1"), ("Bilibili Gaming", "BLG"), 0, "morgard", "Gunner", False),
+    ("msi", ("Gen.G", "GEN"), ("G2 Esports", "G2"), 0, "morgard", "Gunner", False),
     ("lck", ("Gen.G", "GEN"), ("Hanwha Life Esports", "HLE"), 1, "morgard", "Gunner", False),
     ("lpl", ("Bilibili Gaming", "BLG"), ("Top Esports", "TES"), 0, "serpen", "Gunner", False),
     ("cblol", ("paiN Gaming", "PNG"), ("LOUD", "LOUD"), 1, "serpen", "Gunner", False),
     ("lec", ("G2 Esports", "G2"), ("Fnatic", "FNC"), 1, "morgard", "Gunner", False),
+    ("lcs", ("Cloud9", "C9"), ("FlyQuest", "FLY"), 0, "morgard", "Gunner", False),
+    ("lcp", ("CTBC Flying Oyster", "CFO"), ("GAM Esports", "GAM"), 1, "serpen", "Gunner", False),
+    ("chwest", ("Karmine Corp", "KC"), ("RED Canids", "RED"), 1, "morgard", "Gunner", False),
+    ("cheast", ("KT Rolster", "KT"), ("Weibo Gaming", "WBG"), 0, "serpen", "Gunner", False),
     ("scrim", ("FURIA", "FUR"), ("Cloud9", "C9"), 0, "serpen", "Gunner", True),
 ]
 SCALE = {"barlow": .92, "barlow_condensed": 1.05, "bebas_neue": 1.1, "encode_expanded": .7}
@@ -91,7 +96,8 @@ def mix(a, b, k):
     return "#" + "".join(f"{round(x + (y - x) * k):02x}" for x, y in zip(rgb(a), rgb(b)))
 
 
-def scene(theme, blue, red, winner, monster, player, pixel):
+def scene(theme, blue, red, winner, monster, player, pixel, only=""):
+    """A página de um placar; com `only`, só a barra ("bar") ou a barra com o aviso ("notice")."""
     t, col, sides = themes[theme], COLUMN.get(theme, 0), [blue, red]
     say = lambda w: words[w][col] if w in words else w
     color = [teams[s[0]][0] for s in sides]
@@ -170,6 +176,9 @@ def scene(theme, blue, red, winner, monster, player, pixel):
                 out += sprite(name, tag, x, y, w, h) if not tint else f'<div style="left:{x}px;top:{y}px;width:{w}px;height:{h}px;isolation:isolate">{sprite(name, tag, 0, 0, w, h, tint)}</div>'
         return box(0, 40, 1300, 98, inner=out)
 
+    if only:
+        return bar if only == "bar" else notice(1.57) + bar
+
     # ---- Power Play e relógio. Embaixo, a escala das barras deixa cada tira do aviso com um número inteiro de pixels.
     c = color[winner]
     frame = lambda w, h, edge, back: box(0, 0, w, h, "background:#06070b;") + box(2, 2, w - 4, h - 4, f"background:{edge};") + box(4, 4, w - 8, h - 8, f"background:{back};")
@@ -194,7 +203,7 @@ def scene(theme, blue, red, winner, monster, player, pixel):
     top = 0 if brands else 60
     sponsor = big(766, 505, 1.62, sponsor) if len(brands) > 1 else ""
     return f"""<body style="background:radial-gradient(circle at 50% 0,{mix(panel, line, .45)},{panel} 60%,#07080c)">
-{big(0, 0, 32 / 26, notice(4.5) + bar)}{big(40, 210, 1.95, f)}{big(766, 210 + top, 16 / 26, notice(1.4) + bar)}
+{big(0, 0, 32 / 26, notice(4.5) + bar)}{big(40, 210, 1.95, f)}{big(766, 210 + top, 16 / 26, notice(1.57) + bar)}
 {big(766, 385 + top, 1.62, p)}{big(1132, 395 + top, 1.56, clocks)}{sponsor}{tiles}
 <div style="left:0;top:{H - 92}px;width:{W}px;text-align:center;font:600 34px barlow_condensed;color:#fff">ESPORTS SCOREBOARDS &nbsp;·&nbsp; {t['event']}</div>
 <div style="left:0;top:{H - 46}px;width:{W}px;text-align:center;font:18px barlow;color:#ffffff90">Prévia montada com a arte do mod · Mock-up made with the mod's art</div>"""
@@ -209,15 +218,38 @@ FONTS += '@font-face{font-family:sc;src:local("Microsoft YaHei Bold"),local("Mic
 frames = {}
 for pixel in (False, True):
     frames |= dump([(t, w, int(m == "serpen"), (a, b)[w][0], teams[(a, b)[w][0]][0]) for t, a, b, w, m, _, p in SCENES if p == pixel], pixel)
-out = ROOT / "previews"
-out.mkdir(exist_ok=True)
+
+
+def page(w, h, body):
+    return f"<!doctype html><meta charset=utf8><style>{FONTS}body{{margin:0;width:{w}px;height:{h}px;overflow:hidden}}div{{position:absolute}}</style>{body}"
+
+
+def heading(w, y, size, text, font="barlow_condensed", color="#fff"):
+    return f'<div style="left:0;top:{y}px;width:{w}px;text-align:center;font:{400 if font == "pixel12" else 600} {size}px {font};color:{color}">{text}</div>'
+
+
+def pages():
+    back = '<body style="background:radial-gradient(circle at 50% 0,#2a3350,#11141f 60%,#07080c)">'
+    big = lambda x, y, k, inner: f'<div style="left:{x}px;top:{y}px;transform:scale({k});transform-origin:0 0">{inner}</div>'
+    bars = "".join(big(0, 206 + n * 73, 1024 / 1300, scene(*s, "bar")) for n, s in enumerate(SCENES))
+    yield "capa", 1024, 1024, back + heading(1024, 36, 84, "ESPORTS SCOREBOARDS", "pixel12") + heading(1024, 134, 48, "Teamfight Manager 2", "pixel12", "#8ff0d8") + bars
+    # 8/13 = 800 px por coluna, e cada tira do aviso com um número inteiro de pixels.
+    grid = "".join(big(n % 2 * 800 if n < 10 else 400, 84 + n // 2 * 128, 8 / 13, scene(*s, "notice")) for n, s in enumerate(SCENES))
+    note = heading(W, H - 34, 18, "Prévia montada com a arte do mod · Mock-up made with the mod's art", "barlow", "#ffffff90")
+    yield "01_avisos", W, H, back + heading(W, 14, 40, "11 PLACARES, 11 AVISOS &nbsp;·&nbsp; 11 SCOREBOARDS, 11 ALERTS") + grid + note
+    for n, s in enumerate(SCENES, 2):
+        yield f"{n:02}_{s[0]}", W, H, scene(*s)
+
+
+out = ROOT / "previews/workshop"
+out.mkdir(parents=True, exist_ok=True)
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-    def shot(s):
-        page = Path(tmp) / f"{s[0]}.html"
-        page.write_text(f"<!doctype html><meta charset=utf8><style>{FONTS}body{{margin:0;width:{W}px;height:{H}px;overflow:hidden}}div{{position:absolute}}</style>{scene(*s)}", encoding="utf8")
-        png = out / f"{s[0]}.png"
-        subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tmp}/{s[0]}", f"--window-size={W},{H}", f"--screenshot={png}", page.as_uri()], check=True, capture_output=True, timeout=40)
+    def shot(p):
+        name, w, h, body = p
+        html, png = Path(tmp) / f"{name}.html", out / f"{name}.png"
+        html.write_text(page(w, h, body), encoding="utf8")
+        subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tmp}/{name}", f"--window-size={w},{h}", f"--screenshot={png}", html.as_uri()], check=True, capture_output=True, timeout=60)
         print(png.name, png.stat().st_size // 1024, "KB")
 
-    with ThreadPoolExecutor(3) as pool:
-        list(pool.map(shot, SCENES))
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(shot, pages()))

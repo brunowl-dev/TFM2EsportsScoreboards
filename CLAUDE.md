@@ -14,7 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
-v0.23.0 (2026-12-26): textos no idioma do jogador (ou no da liga), WON na LCK, Mastercard no MSI, BYD na LPL e patrocinadores nas duas Challengers e na LCP. **Falta ver** no jogo.
+v0.23.0 (2026-12-26): textos no idioma do jogador (ou no da liga), WON na LCK, Mastercard no MSI, BYD na LPL e patrocinadores nas duas Challengers e na LCP. O autor testou
+no jogo com o placar da LCK: "tudo funcionando muito bem". O log confirmou o idioma lido (inglês) e o mod em 0,15 a 0,5 ms por quadro com o aviso na tela.
 
 v0.22.0 (2026-12-26): avisos limpos (fundo liso, sem máscaras nem enfeites) e com o patrocinador principal da liga. **Falta ver** no jogo.
 
@@ -216,7 +217,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   próxima publicação cria outro item.
 - Depois de publicar e assinar, tirar a cópia local de `mods\` e abrir o seletor da pasta do Workshop, que refaz os `user_*`.
 - `preview.png`: `tools/make_preview.ps1`, a partir dos cartões do seletor.
-- `previews/`: `avisos.html` e as montagens de divulgação de 6 placares, de `tools/make_previews.py` (precisa dos logos que o mod grava ao abrir um save). Não são prints
+- `previews/`: `avisos.html` e, em `workshop/`, as montagens para a página (uma por placar, os avisos de todos e uma capa), de `tools/make_previews.py` (precisa dos logos que o mod grava ao abrir um save). Não são prints
   do jogo, e a imagem diz isso.
 
 ## Jogador em foco
