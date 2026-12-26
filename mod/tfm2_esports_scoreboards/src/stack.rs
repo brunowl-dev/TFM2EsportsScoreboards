@@ -204,6 +204,8 @@ impl Stack {
     pub fn repaint(&mut self, ctx: &mut StableClient<'_>, t: &Theme) {
         self.styled = Default::default();
         self.popups = Default::default();
+        // Os nomes também mudam de fonte.
+        self.texts = Default::default();
         style_tooltips(ctx, t);
     }
 

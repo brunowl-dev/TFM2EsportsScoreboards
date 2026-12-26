@@ -67,6 +67,9 @@ pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
     let x = 960.0 - t.width / 2.0 - W;
     for (s, side) in SIDES.iter().enumerate() {
         place(ctx, &format!("ingame.header.sb_power_{side}"), s, (x, 0.0, W, 62.0), "");
+        for (node, size) in [("gold", 24), ("time", 12), ("strip.title", 12)] {
+            set(ctx, &format!("ingame.header.sb_power_{side}.{node}"), &font(size));
+        }
     }
 }
 

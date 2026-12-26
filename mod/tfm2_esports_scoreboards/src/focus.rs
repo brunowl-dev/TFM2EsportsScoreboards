@@ -312,6 +312,17 @@ pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
     for node in ["f0", "f1"].map(String::from).into_iter().chain(skill_edges) {
         set(ctx, &format!("{ROOT}.{node}"), &format!("color: {};", t.line));
     }
+    // A fonte do nome depende do tamanho dele: ver `update`.
+    for (node, size) in [("hp.value", 20), ("ult.value", 10), ("kda", 20), ("face.level", 20)] {
+        set(ctx, &format!("{ROOT}.{node}"), &font(size));
+    }
+    for i in 0..3 {
+        set(ctx, &format!("{ROOT}.k{i}.letter"), &font(24));
+        set(ctx, &format!("{ROOT}.k{i}.cd"), &font(24));
+    }
+    for i in 0..STAT_ICONS.len() {
+        set(ctx, &format!("{ROOT}.s{i}"), &font(20));
+    }
 }
 
 /// Afasta o bloco `x` pixels do canto da tela.

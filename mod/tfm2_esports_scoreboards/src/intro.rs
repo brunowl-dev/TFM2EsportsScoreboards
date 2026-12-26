@@ -1,16 +1,17 @@
-//! Entrada do placar no começo da partida: a barra desce, o painel das rotas e as câmeras sobem, e o
-//! bloco do jogador em foco vem da esquerda. A parte de baixo só existe na visão ampla: entra na
-//! primeira vez em que ela é aberta.
+//! Entrada do placar no começo da partida: a barra desce, os botões dos jogadores vêm dos lados, um
+//! depois do outro, o painel das rotas e as câmeras sobem, e o bloco do jogador em foco vem da esquerda.
+//! O que só existe na visão ampla entra na primeira vez em que ela é aberta.
 
 use std::time::Instant;
 
 use mod_api_stable::StableClient;
 
 use crate::theme::set;
-use crate::{focus, log_line, Rect, PANEL, SIDES};
+use crate::{focus, log_line, Rect, LANES, PANEL, SIDES};
 
 const HEADER: &str = "ingame.header";
 const WIDE: &str = "ingame.wide_data";
+const NORMAL: &str = "ingame.center_data";
 /// A barra e o Power Play, que são o que há de mais alto no topo.
 const HEADER_H: f32 = 70.0;
 /// Até a entrada, a visão ampla fica fora da tela, para o painel não piscar no lugar final enquanto o
@@ -26,12 +27,18 @@ const GIVE_UP: f32 = 1.0;
 const MOVE: f32 = 0.55;
 const CAM_DELAY: [f32; 2] = [0.2, 0.28];
 const BLOCK_DELAY: f32 = 0.45;
+/// Atraso de cada rota em relação à de cima.
+const STAGGER: f32 = 0.08;
+const BUTTONS_TIME: f32 = MOVE + STAGGER * 4.0;
+/// De onde vêm os botões de cada lado. Na visão normal, as duas colunas ficam na direita da tela.
+const WIDE_FROM: [f32; 2] = [-420.0, 420.0];
+const NORMAL_FROM: [f32; 2] = [930.0, 930.0];
 const BOTTOM_TIME: f32 = BLOCK_DELAY + MOVE;
 
 enum Bottom {
     /// Segundos de visão ampla já aberta.
     Waiting(f32),
-    Moving { t: f32, panel_y: f32, cam_y: f32 },
+    Moving { t: f32, panel_y: f32, cam_y: f32, auto_x: f32 },
     Done,
 }
 
@@ -56,6 +63,16 @@ fn left(t: f32, from: f32) -> f32 {
     (from * (1.0 - t).powi(3)).round()
 }
 
+/// Botões dos jogadores. O `x` deles no jogo é 0: os vermelhos são ancorados na direita.
+fn slide_buttons(ctx: &mut StableClient<'_>, layout: &str, t: f32, from: [f32; 2]) {
+    for (i, lane) in LANES.iter().enumerate() {
+        for (side, from) in SIDES.iter().zip(from) {
+            let x = left(t - STAGGER * i as f32, from);
+            ctx.ui_set_properties(&format!("{layout}.camera_buttons.{lane}.{side}_player"), &format!("x: {x}px;"));
+        }
+    }
+}
+
 fn show_wide(ctx: &mut StableClient<'_>) {
     set(ctx, WIDE, "y: 0px;");
 }
@@ -77,11 +94,12 @@ impl Intro {
         if matches!(self.bottom, Bottom::Waiting(_)) { AWAY } else { 0.0 }
     }
 
-    /// As câmeras acharam o lugar delas: a parte de baixo entra. `panel` = o painel no lugar final.
-    pub fn start_bottom(&mut self, panel: Rect, cams: &[Rect; 2]) {
+    /// As câmeras acharam o lugar delas: a parte de baixo entra. `panel` = o painel no lugar final;
+    /// `auto_x` = o botão da câmera automática.
+    pub fn start_bottom(&mut self, panel: Rect, cams: &[Rect; 2], auto_x: f32) {
         if matches!(self.bottom, Bottom::Waiting(_)) {
             log_line("entrada: parte de baixo");
-            self.bottom = Bottom::Moving { t: 0.0, panel_y: panel.1, cam_y: cams[0].1 };
+            self.bottom = Bottom::Moving { t: 0.0, panel_y: panel.1, cam_y: cams[0].1, auto_x };
         }
     }
 
@@ -96,6 +114,8 @@ impl Intro {
         self.t += dt;
         if !self.decided {
             if self.t < WAIT {
+                // O jogo pode criar os botões depois da tela.
+                slide_buttons(ctx, NORMAL, 0.0, NORMAL_FROM);
                 return;
             }
             self.decided = true;
@@ -104,6 +124,7 @@ impl Intro {
             if clock >= LATE {
                 set(ctx, HEADER, "y: 0px;");
                 show_wide(ctx);
+                slide_buttons(ctx, NORMAL, BUTTONS_TIME, NORMAL_FROM);
                 self.header_done = true;
                 self.bottom = Bottom::Done;
                 return;
@@ -112,7 +133,8 @@ impl Intro {
         if !self.header_done {
             let t = self.t - WAIT;
             ctx.ui_set_properties(HEADER, &format!("y: {}px;", -left(t, HEADER_H)));
-            self.header_done = t >= MOVE;
+            slide_buttons(ctx, NORMAL, t, NORMAL_FROM);
+            self.header_done = t >= BUTTONS_TIME;
         }
         match &mut self.bottom {
             Bottom::Waiting(open) => {
@@ -123,7 +145,7 @@ impl Intro {
                     self.bottom = Bottom::Done;
                 }
             }
-            Bottom::Moving { t, panel_y, cam_y } => {
+            Bottom::Moving { t, panel_y, cam_y, auto_x } => {
                 if *t == 0.0 {
                     show_wide(ctx);
                 }
@@ -136,6 +158,9 @@ impl Intro {
                 for (side, delay) in SIDES.iter().zip(CAM_DELAY) {
                     ctx.ui_set_properties(&format!("ingame.sb_cam_{side}"), &format!("y: {}px;", cam_y + left(*t - delay, drop)));
                 }
+                slide_buttons(ctx, WIDE, *t, WIDE_FROM);
+                let auto_x = *auto_x + left(*t - STAGGER * 5.0, WIDE_FROM[0]);
+                ctx.ui_set_properties(&format!("{WIDE}.auto"), &format!("x: {auto_x}px;"));
                 focus::slide(ctx, -left(*t - BLOCK_DELAY, focus::BLOCK_W + 10.0));
                 if *t >= BOTTOM_TIME {
                     self.bottom = Bottom::Done;
@@ -158,6 +183,10 @@ mod tests {
         assert_eq!((left(-1.0, 239.0), left(0.0, 239.0)), (239.0, 239.0));
         assert_eq!(left(MOVE, 239.0), 0.0);
         assert!(CAM_DELAY.iter().all(|d| left(BOTTOM_TIME - d, 239.0) == 0.0));
+        for from in [WIDE_FROM, NORMAL_FROM].concat() {
+            assert_eq!((left(0.0, from), left(BUTTONS_TIME - STAGGER * 4.0, from)), (from, 0.0));
+        }
+        assert!(BUTTONS_TIME <= BOTTOM_TIME && STAGGER * 5.0 + MOVE <= BOTTOM_TIME);
         assert_eq!(left(BOTTOM_TIME - BLOCK_DELAY, 360.0), 0.0);
     }
 
@@ -167,7 +196,7 @@ mod tests {
         assert!(!intro.can_measure() && intro.away() == AWAY);
         intro.decided = true;
         assert!(intro.can_measure());
-        intro.start_bottom((0.0, 841.0, 1.0, 1.0), &[(0.0, 841.0, 1.0, 1.0); 2]);
+        intro.start_bottom((0.0, 841.0, 1.0, 1.0), &[(0.0, 841.0, 1.0, 1.0); 2], 10.0);
         assert!(!intro.can_measure() && intro.away() == 0.0);
         intro.bottom = Bottom::Done;
         assert!(intro.can_measure() && intro.away() == 0.0);

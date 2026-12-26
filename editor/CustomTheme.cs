@@ -96,8 +96,10 @@ namespace TFM2ScoreboardPicker
             foreach (string line in File.ReadAllLines(TablePath).Skip(1))
             {
                 string[] v = line.Split('\t');
+                // De antes de haver escolha de fonte: as mesmas do theme.rs.
+                if (v.Length == keys.Length - 2) v = v.Concat(new[] { "barlow", "barlow_condensed" }).ToArray();
                 if (v.Length != keys.Length || !Regex.IsMatch(v[0], "^" + Prefix + "[0-9]+$") || v[2] != BarArt.W * 2 + ""
-                    || !v.Skip(3).All(c => Regex.IsMatch(c, "^#[0-9a-fA-F]{8}$"))) continue;
+                    || !v.Skip(3).Take(18).All(c => Regex.IsMatch(c, "^#[0-9a-fA-F]{8}$")) || !v.Skip(21).All(ThemeCard.FontScale.ContainsKey)) continue;
                 all.Add(new CustomTheme
                 {
                     Row = keys.Select((k, n) => n).ToDictionary(n => keys[n], n => v[n]),
@@ -340,6 +342,14 @@ namespace TFM2ScoreboardPicker
             ColorField(ref x, PickerForm.L("Lado direito", "Right side", "오른쪽", "右侧"), "side_r");
             ColorField(ref x, PickerForm.L("Moldura", "Frame", "테두리", "边框"), "line");
             ColorField(ref x, PickerForm.L("Ícones", "Icons", "아이콘", "图标"), "icon_b");
+            string[] files = ThemeCard.FontScale.Keys.ToArray();
+            var font = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Size = new Size(170, 28) };
+            font.Items.AddRange(new object[] { "Barlow", "Barlow Condensed", "Bebas Neue", "Encode Expanded" });
+            font.SelectedIndex = Array.IndexOf(files, theme.Row["title"]);
+            font.SelectedIndexChanged += delegate { Theme.Row["font"] = Theme.Row["title"] = files[font.SelectedIndex]; Redraw(); };
+            // Com a 8-bit ligada, a escolha não apareceria.
+            font.Enabled = !ThemeCard.Pixel;
+            Field(ref x, PickerForm.L("Fonte (sem a 8-bit)", "Font (8-bit off)", "글꼴 (8비트 끔)", "字体（关闭 8 位）"), font);
             LogoField(ref x, PickerForm.L("Logo do topo", "Top logo", "상단 로고", "顶部徽标"), () => Theme.Symbol, b => Theme.Symbol = b);
             LogoField(ref x, PickerForm.L("Logo do bloco do jogador", "Player block logo", "선수 블록 로고", "选手栏徽标"), () => Theme.Logo, b => Theme.Logo = b);
 

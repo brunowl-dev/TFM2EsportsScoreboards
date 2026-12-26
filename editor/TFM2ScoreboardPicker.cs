@@ -1,6 +1,6 @@
 // TFM2 Esports Scoreboards: escolha do placar (pt/en/ko/zh). Código escrito pelo Claude (IA).
 // Compila com o csc do .NET Framework 4 que já vem no Windows (ver build.bat): C# 5, sem $"" nem ?.
-// Grava theme=<id> em %APPDATA%\TFM2EsportsScoreboards\config.ini; o mod relê a cada meio segundo.
+// Grava theme=<id> e pixel=0|1 (fonte 8-bit) em %APPDATA%\TFM2EsportsScoreboards\config.ini; o mod relê a cada meio segundo.
 
 using System;
 using System.Collections.Generic;
@@ -22,20 +22,26 @@ namespace TFM2ScoreboardPicker
         public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TFM2EsportsScoreboards");
         static string FilePath { get { return Path.Combine(Dir, "config.ini"); } }
 
-        public static string Theme
+        static string Read(string key)
         {
-            get
+            if (!File.Exists(FilePath)) return "";
+            foreach (string line in File.ReadAllLines(FilePath))
             {
-                if (!File.Exists(FilePath)) return "";
-                foreach (string line in File.ReadAllLines(FilePath))
-                {
-                    int i = line.IndexOf('=');
-                    if (i > 0 && line.Substring(0, i).Trim() == "theme") return line.Substring(i + 1).Trim();
-                }
-                return "";
+                int i = line.IndexOf('=');
+                if (i > 0 && line.Substring(0, i).Trim() == key) return line.Substring(i + 1).Trim();
             }
-            set { Directory.CreateDirectory(Dir); File.WriteAllText(FilePath, "theme=" + value + "\r\n", new UTF8Encoding(false)); }
+            return "";
         }
+
+        static void Write(string theme, bool pixel)
+        {
+            Directory.CreateDirectory(Dir);
+            File.WriteAllText(FilePath, "theme=" + theme + "\r\npixel=" + (pixel ? "1" : "0") + "\r\n", new UTF8Encoding(false));
+        }
+
+        public static string Theme { get { return Read("theme"); } set { Write(value, Pixel); } }
+        /// Fonte 8-bit por cima de qualquer placar. Ligada para quem nunca escolheu.
+        public static bool Pixel { get { return Read("pixel") != "0"; } set { Write(Theme, value); } }
     }
 
     /// Um placar: a barra real (imagem do mod) com textos de exemplo.
@@ -44,12 +50,17 @@ namespace TFM2ScoreboardPicker
         public readonly Dictionary<string, string> Theme;
         public bool Selected;
         readonly Image bars, logos, icons;
-        readonly FontFamily[] pixel; // desenhos de 10 e de 12 pixels
+        /// Todos os cartões com a fonte 8-bit, e não a de cada placar.
+        public static bool Pixel = true;
+        /// Fontes lisas e o tamanho em relação ao da 8-bit: o mesmo `scale` do theme.rs.
+        public static readonly Dictionary<string, float> FontScale = new Dictionary<string, float>
+            { { "barlow", 0.92f }, { "barlow_condensed", 1.05f }, { "bebas_neue", 1.1f }, { "encode_expanded", 0.7f } };
+        readonly Dictionary<string, FontFamily> fonts;
         readonly Rectangle barRect, logoRect;
 
-        public ThemeCard(Dictionary<string, string> theme, Image bars, Rectangle barRect, Image logos, Rectangle logoRect, Image icons, FontFamily[] pixel)
+        public ThemeCard(Dictionary<string, string> theme, Image bars, Rectangle barRect, Image logos, Rectangle logoRect, Image icons, Dictionary<string, FontFamily> fonts)
         {
-            this.pixel = pixel; Theme = theme; this.bars = bars; this.logos = logos; this.icons = icons; this.barRect = barRect; this.logoRect = logoRect;
+            this.fonts = fonts; Theme = theme; this.bars = bars; this.logos = logos; this.icons = icons; this.barRect = barRect; this.logoRect = logoRect;
             Size = new Size(1510, 78);
             DoubleBuffered = true;
             Cursor = Cursors.Hand;
@@ -75,7 +86,11 @@ namespace TFM2ScoreboardPicker
 
         void Write(Graphics g, string s, float size, Color c, RectangleF r, StringAlignment align)
         {
-            using (var f = new Font(pixel[size % 10 == 0 ? 0 : 1], size, FontStyle.Regular, GraphicsUnit.Pixel))
+            string name = Pixel ? (size % 10 == 0 ? "fusion_pixel_10" : "fusion_pixel_12") : Theme["title"];
+            FontFamily family = fonts[name];
+            FontStyle style = new[] { FontStyle.Regular, FontStyle.Bold }.First(family.IsStyleAvailable);
+            if (!Pixel) size = Math.Max(10, (float)Math.Round(size * FontScale[name]));
+            using (var f = new Font(family, size, style, GraphicsUnit.Pixel))
             using (var b = new SolidBrush(c))
             using (var sf = new StringFormat(StringFormatFlags.NoWrap) { Alignment = align, LineAlignment = StringAlignment.Center })
                 g.DrawString(s, f, b, r, sf);
@@ -97,7 +112,7 @@ namespace TFM2ScoreboardPicker
             var g = e.Graphics;
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
             g.PixelOffsetMode = PixelOffsetMode.Half;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
+            g.TextRenderingHint = Pixel ? TextRenderingHint.SingleBitPerPixelGridFit : TextRenderingHint.AntiAliasGridFit;
             g.Clear(Selected ? Color.FromArgb(44, 74, 60) : Color.FromArgb(38, 48, 40));
 
             // Mesmas medidas do theme.rs.
@@ -158,7 +173,7 @@ namespace TFM2ScoreboardPicker
         readonly string[] keys;
         readonly List<Dictionary<string, string>> builtIn;
         readonly Image bars, logos, icons;
-        readonly FontFamily[] pixel; // desenhos de 10 e de 12 pixels
+        readonly Dictionary<string, FontFamily> families = new Dictionary<string, FontFamily>();
         List<CustomTheme> custom;
         readonly List<PrivateFontCollection> fonts = new List<PrivateFontCollection>(); // vivas enquanto a janela existir
 
@@ -188,13 +203,13 @@ namespace TFM2ScoreboardPicker
 
             string mod = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
             ui = Path.Combine(mod, "aseprite_resources", "ui");
-            pixel = new[] { "10", "12" }.Select(n =>
+            foreach (string n in ThemeCard.FontScale.Keys.Concat(new[] { "fusion_pixel_10", "fusion_pixel_12" }))
             {
                 var c = new PrivateFontCollection();
-                c.AddFontFile(Path.Combine(mod, "font", "fusion_pixel_" + n + ".ttf"));
+                c.AddFontFile(Path.Combine(mod, "font", n + ".ttf"));
                 fonts.Add(c);
-                return c.Families[0];
-            }).ToArray();
+                families[n] = c.Families[0];
+            }
             bars = ReadImage(Path.Combine(ui, "bars#sheet.png"));
             logos = ReadImage(Path.Combine(ui, "logos#sheet.png"));
             icons = ReadImage(Path.Combine(ui, "icons#sheet.png"));
@@ -207,7 +222,7 @@ namespace TFM2ScoreboardPicker
                 .Select(v => keys.Select((k, n) => n).ToDictionary(n => keys[n], n => v[n])).ToList();
 
             var top = new Panel { Dock = DockStyle.Top, Height = 48 };
-            var hint = new Label { AutoSize = true, Location = new Point(436, 14) };
+            var hint = new Label { AutoSize = true, Location = new Point(590, 14) };
             hint.Text = L("Clique em um placar. Ele muda na hora, mesmo com a partida aberta.",
                 "Click a scoreboard. It changes right away, even during a match.",
                 "스코어보드를 클릭하세요. 경기 중에도 바로 바뀝니다.",
@@ -221,7 +236,16 @@ namespace TFM2ScoreboardPicker
             create.Click += delegate { Edit(null); };
             edit.Click += delegate { Edit(SelectedCustom()); };
             delete.Click += delegate { Delete(SelectedCustom()); };
-            top.Controls.AddRange(new Control[] { hint, create, edit, delete });
+            ThemeCard.Pixel = Config.Pixel;
+            var pixel = new CheckBox { AutoSize = true, Location = new Point(436, 13), Text = L("Fonte 8-bit", "8-bit font", "8비트 글꼴", "8 位像素字体"), Checked = ThemeCard.Pixel };
+            pixel.CheckedChanged += delegate
+            {
+                if (pixel.Checked == ThemeCard.Pixel) return;
+                if (Try(() => Config.Pixel = pixel.Checked)) ThemeCard.Pixel = pixel.Checked;
+                else pixel.Checked = ThemeCard.Pixel;
+                foreach (var c in cards) c.Invalidate();
+            };
+            top.Controls.AddRange(new Control[] { hint, create, edit, delete, pixel });
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = 34 };
             status.AutoSize = true;
             status.Location = new Point(12, 7);
@@ -234,7 +258,7 @@ namespace TFM2ScoreboardPicker
             if (custom.Count > 0)
                 Try(() =>
                 {
-                    foreach (var t in custom.Where(t => !t.HasSheet(ui))) t.WriteSheet(ui, pixel[1]);
+                    foreach (var t in custom.Where(t => !t.HasSheet(ui))) t.WriteSheet(ui, families["fusion_pixel_12"]);
                     CustomTheme.SaveTable(custom, keys, ui);
                 });
             Fill();
@@ -251,8 +275,8 @@ namespace TFM2ScoreboardPicker
 
         ThemeCard CustomCard(CustomTheme t)
         {
-            Bitmap sheet = t.Draw(pixel[1]);
-            var card = new ThemeCard(t.Row, sheet, CustomTheme.BarRect, sheet, CustomTheme.LogoRect, icons, pixel);
+            Bitmap sheet = t.Draw(families["fusion_pixel_12"]);
+            var card = new ThemeCard(t.Row, sheet, CustomTheme.BarRect, sheet, CustomTheme.LogoRect, icons, families);
             card.Disposed += delegate { sheet.Dispose(); };
             return card;
         }
@@ -263,7 +287,7 @@ namespace TFM2ScoreboardPicker
             foreach (var c in cards) c.Dispose();
             cards.Clear();
             cards.AddRange(custom.Select(CustomCard));
-            cards.AddRange(builtIn.Select((t, i) => new ThemeCard(t, bars, new Rectangle(0, i * 36, int.Parse(t["width"]) / 2, 33), logos, new Rectangle(0, i * 65, 175, 64), icons, pixel)));
+            cards.AddRange(builtIn.Select((t, i) => new ThemeCard(t, bars, new Rectangle(0, i * 36, int.Parse(t["width"]) / 2, 33), logos, new Rectangle(0, i * 65, 175, 64), icons, families)));
             for (int i = 0; i < cards.Count; i++)
             {
                 ThemeCard card = cards[i];
@@ -319,7 +343,7 @@ namespace TFM2ScoreboardPicker
             {
                 Directory.CreateDirectory(Config.Dir);
                 draft.SaveLogos();
-                draft.WriteSheet(ui, pixel[1]);
+                draft.WriteSheet(ui, families["fusion_pixel_12"]);
                 CustomTheme.SaveTable(next, keys, ui);
                 Config.Theme = draft.Id;
             });

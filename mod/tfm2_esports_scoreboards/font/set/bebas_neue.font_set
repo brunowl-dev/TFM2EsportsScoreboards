@@ -1,0 +1,87 @@
+{
+ "en": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSans/NotoSans-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "haw": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSans/NotoSans-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "ko": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSansKR/NotoSansKR-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "ja": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSansJP/NotoSansJP-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "zh-hans": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSansSC/NotoSansSC-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "zh-hant": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSansTC/NotoSansTC-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "de": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSans/NotoSans-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "vi": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSans/NotoSans-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "pt-BR": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSans/NotoSans-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "tr": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSans/NotoSans-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "nl": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSans/NotoSans-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "ru": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSans/NotoSans-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "es-ES": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSans/NotoSans-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "fr": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSans/NotoSans-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "it": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSans/NotoSans-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "pl": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSans/NotoSans-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ],
+ "th": [
+  "asset/tfm2_esports_scoreboards/font/bebas_neue",
+  "asset/base/font/NotoSansThai/NotoSansThai-SemiBold",
+  "asset/base/font/NotoSansKR/NotoSansKR-Bold"
+ ]
+}

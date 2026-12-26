@@ -74,9 +74,10 @@ fn log_line(msg: &str) {
     }
 }
 
-/// Visual escolhido no exe.
-fn read_theme() -> usize {
-    theme::theme_index(&std::fs::read_to_string(data_dir().join("config.ini")).unwrap_or_default())
+/// Visual escolhido no exe e se a fonte é a 8-bit.
+fn read_config() -> (usize, bool) {
+    let config = std::fs::read_to_string(data_dir().join("config.ini")).unwrap_or_default();
+    (theme::theme_index(&config), theme::wants_pixel(&config))
 }
 
 /// Só para teste: com este arquivo na pasta do log, o lado vermelho finge não ter fotos.
@@ -155,6 +156,7 @@ struct State {
     left_team: Option<usize>,
     series: Option<series::Series>,
     theme: usize,
+    pixel: bool,
     refreshed: Option<Instant>,
     /// Últimos textos escritos no topo (time de cada lado) e quantidade de sets.
     header_text: [String; 2],
@@ -222,7 +224,8 @@ impl StableExtension for Client {
         }
         let mut st = lock(&self.st);
         if !ctx.ui_exists(MARKER) {
-            *st = State { theme: read_theme(), ..State::default() };
+            let (theme, pixel) = read_config();
+            *st = State { theme, pixel, ..State::default() };
             build(ctx);
             intro::Intro::hide(ctx);
             apply_theme(ctx, &mut st);
@@ -330,7 +333,8 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
     st.cams = cam_rects(panel, bar);
     log_line(&format!("painel={panel:?} barra={bar:?} cameras={:?}", st.cams));
     let Some(cams) = st.cams else { return };
-    st.intro.start_bottom(panel, &cams);
+    let auto_x = ctx.ui_node_rect("ingame.wide_data.auto").map_or(10.0, |r| r.0);
+    st.intro.start_bottom(panel, &cams, auto_x);
     for (side, cam) in SIDES.iter().zip(cams) {
         let (x, y, w, h) = cam;
         let (photo, face) = (w.min(h), face_scale(cam) * FACE_PX);
@@ -409,7 +413,8 @@ fn build(ctx: &mut StableClient<'_>) {
 /// Aplica o visual escolhido. Também serve para trocar com a partida aberta.
 fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
     let t = &THEMES[st.theme];
-    log_line(&format!("visual: {} ({})", t.id, t.event));
+    log_line(&format!("visual: {} ({}) 8-bit={}", t.id, t.event, st.pixel));
+    theme::use_fonts(t, st.pixel);
     theme::apply_header(ctx, t, MOD_ID);
     focus::apply_theme(ctx, t);
     powerplay::apply_theme(ctx, t);
@@ -432,6 +437,9 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
     st.set_slots = [0; 2];
     st.series = None;
     st.rows_painted = false;
+    st.rows_pixel = false;
+    // Redesenha as câmeras: o tamanho do nome depende da fonte.
+    st.lane_since = None;
     st.item_slots = Default::default();
     st.block.repaint();
     st.stack.repaint(ctx, t);
@@ -439,9 +447,9 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
 
 /// O que muda devagar: visual escolhido no exe, nomes dos times, vantagem de ouro e sets.
 fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
-    let theme = read_theme();
-    if theme != st.theme {
-        st.theme = theme;
+    let (theme, pixel) = read_config();
+    if (theme, pixel) != (st.theme, st.pixel) {
+        (st.theme, st.pixel) = (theme, pixel);
         apply_theme(ctx, st);
     }
     let t = &THEMES[st.theme];

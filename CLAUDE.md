@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.9.0 (2026-12-26): botões dos jogadores na entrada e fonte por liga ou 8-bit. Instalada; **falta ver no jogo**.
+
 v0.8.0 (2026-12-26): animação de entrada (ver "Entrada"), o autor testou no jogo e aprovou. Pacote pronto; falta ele enviar ao Workshop.
 
 v0.7.1: Power Play sem patrocínio; placares criados pelo jogador no seletor (ver "Placares do jogador"), torre e moeda redesenhadas. O autor testou a
@@ -50,7 +52,11 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   colado): 1 pixel da imagem = 2 da tela, `sample_linear: false`, molduras de 2 px na cor `line` do tema, fundo
   escuro (`panel`) e a cor do time só nas pontas. O logo não tem fundo: é desenhado direto no painel.
 - Fonte Fusion Pixel (OFL, do projeto oficial, só letras latinas, gregas e cirílicas; as outras caem na Noto).
-  Só fica nítida em tamanhos múltiplos de 10 ou 12: usar sempre `theme::font(tamanho)`.
+  Só fica nítida em tamanhos múltiplos de 10 ou 12: usar sempre `theme::font(tamanho)` ou, no topo, `title_font`.
+- **Fonte 8-bit ou da liga** (pedido do autor, 2026-12-26): caixa no seletor, `pixel=0|1` no `config.ini`; sem a chave vale a 8-bit. As lisas
+  são as do EsportsDraft, nas colunas `font` (textos) e `title` (topo) do `themes.tsv`. Os tamanhos no código são sempre os da 8-bit:
+  `Face::scale` os converte para os números caberem nos mesmos espaços. A escala está repetida no seletor (`FontScale`): mudar nos dois.
+  Placares do jogador de antes disso têm 21 colunas e ganham as fontes padrão.
 - **Letra nítida**: o jogo centraliza 20, 24 e 36 meio pixel fora em label de altura par, e 10 e 12 em altura ímpar.
   Usar `theme::crisp(tamanho, altura)`. Na horizontal, largura par quando centralizado.
 - Nomes: `theme::fit` diminui a letra e, no limite, corta com "...". Em copas o jogo escreve
@@ -71,6 +77,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - Pedido do autor (2026-12-26): os elementos entram na tela no começo da partida, como no EsportsDraft.
 - A barra desce (move só o `ingame.header`); o painel das rotas e as câmeras sobem; o bloco do foco vem da esquerda. As câmeras não
   vêm dos lados porque a vermelha passaria por cima do minimapa.
+- Os botões dos jogadores vêm dos lados, uma rota depois da outra (`slide_buttons`). Na visão normal, as duas colunas vêm da direita.
 - A parte de baixo entra na primeira vez em que a visão ampla abre. Até lá o `wide_data` fica 3000 px abaixo da tela, para o painel não piscar
   no lugar final; `place_cams` desconta isso e não mede com o painel andando.
 - Relógio em 15 s ou mais = tela aberta no meio da partida: sem animação. No log: linhas `entrada:`.

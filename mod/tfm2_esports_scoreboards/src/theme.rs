@@ -2,7 +2,7 @@
 //! imagens geradas em tools/. Tudo em pixels fixos: serve igual para `ingame` e `ingame_c`.
 
 use std::path::Path;
-use std::sync::LazyLock;
+use std::sync::{LazyLock, RwLock};
 
 use mod_api_stable::StableClient;
 
@@ -25,12 +25,62 @@ pub struct Theme {
     pub won: [&'static str; 2],
     pub slot: &'static str,
     pub slot_bg: &'static str,
+    /// Fontes dos textos comuns e do topo (siglas, placar e números), sem a 8-bit.
+    pub fonts: [&'static Face; 2],
 }
 
-/// Fonte pixelada para um tamanho. Só fica nítida em múltiplos do desenho dela: 10 ou 12.
+/// Fonte lisa de uma liga. As mesmas do EsportsDraft.
+pub struct Face {
+    pub name: &'static str,
+    /// Tamanho em relação ao da 8-bit, para os números caberem nos mesmos espaços. Repetido no seletor.
+    scale: f32,
+    /// Largura das letras em relação às da 8-bit do mesmo tamanho.
+    wide: f32,
+}
+
+static FACES: [Face; 4] = [
+    Face { name: "barlow", scale: 0.92, wide: 1.06 },
+    Face { name: "barlow_condensed", scale: 1.05, wide: 0.82 },
+    Face { name: "bebas_neue", scale: 1.1, wide: 0.7 },
+    Face { name: "encode_expanded", scale: 0.7, wide: 1.33 },
+];
+/// Fontes dos placares criados antes de haver escolha.
+const DEFAULT_FONTS: [&str; 2] = ["barlow", "barlow_condensed"];
+
+fn face(name: &str) -> Option<&'static Face> {
+    FACES.iter().find(|f| f.name == name)
+}
+
+/// Fontes em uso: textos comuns e topo. None = a 8-bit.
+static CURRENT: RwLock<Option<[&'static Face; 2]>> = RwLock::new(None);
+
+pub fn use_fonts(t: &Theme, pixel: bool) {
+    *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = (!pixel).then_some(t.fonts);
+}
+
+fn current(title: bool) -> Option<&'static Face> {
+    CURRENT.read().unwrap_or_else(|e| e.into_inner()).map(|f| f[usize::from(title)])
+}
+
+/// Tamanho de verdade, em pixels. Menor que 10 não dá para ler.
+fn pixels(face: Option<&Face>, size: u32) -> u32 {
+    face.map_or(size, |f| ((size as f32 * f.scale).round() as u32).max(10))
+}
+
+/// Fonte para um tamanho, sempre dado na medida da 8-bit, que só fica nítida em múltiplos do desenho
+/// dela: 10 ou 12.
 pub fn font(size: u32) -> String {
-    let px = if size % 10 == 0 { 10 } else { 12 };
-    format!(r#"size: {size}; font: "asset/{}/font/set/pixel{px}";"#, crate::MOD_ID)
+    font_of(current(false), size)
+}
+
+/// O mesmo, para o topo.
+pub fn title_font(size: u32) -> String {
+    font_of(current(true), size)
+}
+
+fn font_of(face: Option<&Face>, size: u32) -> String {
+    let name = face.map_or(if size % 10 == 0 { "pixel10" } else { "pixel12" }, |f| f.name);
+    format!(r#"size: {}; font: "asset/{}/font/set/{name}";"#, pixels(face, size), crate::MOD_ID)
 }
 
 /// Altura de label que deixa a letra nítida: o jogo centraliza as fontes grandes meio pixel fora nas
@@ -57,8 +107,12 @@ fn parse(table: &'static str) -> Vec<Theme> {
         .lines()
         .skip(1)
         .filter_map(|l| {
-            let c: [&'static str; 21] = l.split('\t').collect::<Vec<_>>().try_into().ok()?;
-            if !c[3..].iter().all(|c| is_color(c)) {
+            let mut c: Vec<&'static str> = l.split('\t').collect();
+            if c.len() == 21 {
+                c.extend(DEFAULT_FONTS);
+            }
+            let c: [&'static str; 23] = c.try_into().ok()?;
+            if !c[3..21].iter().all(|c| is_color(c)) {
                 return None;
             }
             Some(Theme {
@@ -76,6 +130,7 @@ fn parse(table: &'static str) -> Vec<Theme> {
                 won: [c[17], c[18]],
                 slot: c[19],
                 slot_bg: c[20],
+                fonts: [face(c[21])?, face(c[22])?],
             })
         })
         .collect()
@@ -109,6 +164,11 @@ pub fn theme_index(config: &str) -> usize {
         .find(|(k, _)| k.trim() == "theme")
         .and_then(|(_, v)| THEMES.iter().position(|t| t.id == v.trim()))
         .unwrap_or(0)
+}
+
+/// Fonte 8-bit em qualquer visual, a não ser que o jogador a desligue no exe.
+pub fn wants_pixel(config: &str) -> bool {
+    !config.lines().filter_map(|l| l.trim_start_matches('\u{feff}').split_once('=')).any(|(k, v)| k.trim() == "pixel" && v.trim() == "0")
 }
 
 /// Aplica propriedades e registra no log só o que o jogo recusou.
@@ -194,7 +254,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
     // O jogo volta a mostrar as espadas a cada quadro: ficam fora da tela.
     set(ctx, &format!("{h}.battle"), "y: -300px;");
     set(ctx, &format!("{h}.game_time"), &format!("y: {ROW1}px; width: 90px; height: 25px; color: #00000000;"));
-    set(ctx, &format!("{h}.game_time.value"), &format!("color: {WHITE}; {}", font(20)));
+    set(ctx, &format!("{h}.game_time.value"), &format!("color: {WHITE}; {}", title_font(20)));
 
     for (s, side) in SIDES.iter().enumerate() {
         let (near, far) = if s == 0 { ("Left", "Right") } else { ("Right", "Left") };
@@ -232,7 +292,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
                 &format!("{stat}.{name}.value"),
                 s,
                 (STAT_X, 0.0, w, height),
-                &format!("align_x: {near}; color: {}; {}", t.num[s], font(size)),
+                &format!("align_x: {near}; color: {}; {}", t.num[s], title_font(size)),
             );
         }
         place(
@@ -240,7 +300,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
             &format!("{stat}.kill"),
             s,
             (half - 76.0 - e * 0.1, 3.0, 50.0, 35.0),
-            &format!("align_x: {far}; color: {WHITE}; {}", font(36)),
+            &format!("align_x: {far}; color: {WHITE}; {}", title_font(36)),
         );
 
         // Aviso do Morgard: fora da tela, porque o powerplay.rs mostra o nosso.
@@ -253,7 +313,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
             "",
         );
         set(ctx, &format!("{h}.sb_lead_{side}.bg"), &format!("color: {};", t.lead_bg[s]));
-        set(ctx, &format!("{h}.sb_lead_{side}.t"), &format!("color: {}; {}", t.lead[s], font(10)));
+        set(ctx, &format!("{h}.sb_lead_{side}.t"), &format!("color: {}; {}", t.lead[s], title_font(10)));
     }
 }
 
@@ -264,9 +324,9 @@ pub fn write_name(ctx: &mut StableClient<'_>, t: &Theme, s: usize, name: &str, s
     let side = SIDES[s];
     let align = if s == 0 { "Left" } else { "Right" };
     let (y, h) = if sub.is_empty() { (4.0, 32.0) } else { (1.0, 24.0) };
-    let (size, name) = fit(name, w, 24);
+    let (size, name) = fit_in(current(true), name, w, 24);
     let path = format!("ingame.header.sb_name_{side}");
-    place(ctx, &path, s, (bar_x + NAME_X, y, w, crisp(size, h)), &format!("align_x: {align}; color: {}; {}", t.tag[s], font(size)));
+    place(ctx, &path, s, (bar_x + NAME_X, y, w, crisp(size, h)), &format!("align_x: {align}; color: {}; {}", t.tag[s], title_font(size)));
     ctx.ui_set_text(&path, &name);
     let path = format!("ingame.header.sb_sub_{side}");
     let (size, sub) = fit(sub, w, 12);
@@ -276,20 +336,27 @@ pub fn write_name(ctx: &mut StableClient<'_>, t: &Theme, s: usize, name: &str, s
 
 /// Largura do texto em letras de meia altura, por estimativa: as da fonte pixelada têm metade do
 /// tamanho dela; as largas e as orientais, mais.
-fn text_width(text: &str, size: u32) -> f32 {
-    let em: f32 = text.chars().map(|c| if !c.is_ascii() { 1.0 } else if "MWmw@%".contains(c) { 0.85 } else { 0.55 }).sum();
-    em * size as f32
+fn text_width(face: Option<&Face>, text: &str, size: u32) -> f32 {
+    let wide = face.map_or(1.0, |f| f.wide);
+    // As orientais vêm da Noto em qualquer visual.
+    let em: f32 = text.chars().map(|c| if !c.is_ascii() { wide.max(1.0) } else if "MWmw@%".contains(c) { 0.85 * wide } else { 0.55 * wide }).sum();
+    em * pixels(face, size) as f32
 }
 
 /// Maior tamanho até `max` em que o texto cabe em uma linha. Se nem no menor couber, corta com "...".
 pub fn fit(text: &str, width: f32, max: u32) -> (u32, String) {
-    for size in [24, 20, 12, 10] {
-        if size <= max && text_width(text, size) <= width {
+    fit_in(current(false), text, width, max)
+}
+
+fn fit_in(face: Option<&Face>, text: &str, width: f32, max: u32) -> (u32, String) {
+    // As lisas ficam boas em qualquer tamanho.
+    for size in (10..=max).rev().filter(|s| face.is_some() || [24, 20, 12, 10].contains(s)) {
+        if text_width(face, text, size) <= width {
             return (size, text.to_string());
         }
     }
     let mut cut: Vec<char> = text.chars().collect();
-    while !cut.is_empty() && text_width(&(cut.iter().collect::<String>() + "..."), 10) > width {
+    while !cut.is_empty() && text_width(face, &(cut.iter().collect::<String>() + "..."), 10) > width {
         cut.pop();
     }
     (10, cut.into_iter().collect::<String>().trim_end().to_string() + "...")
@@ -457,6 +524,28 @@ mod tests {
     }
 
     #[test]
+    fn fonts_are_in_the_mod() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("font");
+        for f in FACES.iter().map(|f| f.name).chain(["pixel10", "pixel12"]) {
+            let set = std::fs::read_to_string(root.join(format!("set/{f}.font_set"))).unwrap();
+            let file = f.replace("pixel", "fusion_pixel_");
+            assert!(set.contains(&format!("\"asset/{}/font/{file}\"", crate::MOD_ID)) && root.join(format!("{file}.ttf")).exists(), "{f}");
+        }
+        assert!(font_of(None, 24).contains("size: 24;") && font_of(None, 24).contains("pixel12"));
+        assert!(font_of(face("encode_expanded"), 20).contains("size: 14;"));
+        assert_eq!(pixels(face("encode_expanded"), 10), 10);
+        assert!(wants_pixel("") && wants_pixel("theme=lck\r\npixel=1\r\n") && !wants_pixel("theme=lck\r\npixel=0\r\n"));
+    }
+
+    #[test]
+    fn old_custom_themes_get_default_fonts() {
+        let old: String = include_str!("themes.tsv").lines().take(2).map(|l| l.split('\t').take(21).collect::<Vec<_>>().join("\t") + "\n").collect();
+        let themes = parse(old.leak());
+        assert_eq!(themes[0].fonts.map(|f| f.name), DEFAULT_FONTS);
+        assert!(parse(include_str!("themes.tsv").replace("barlow", "arial").leak()).len() < 11);
+    }
+
+    #[test]
     fn config_picks_theme() {
         assert_eq!(THEMES[theme_index("\u{feff}theme = lck\r\n")].id, "lck");
         assert_eq!(theme_index(""), 0);
@@ -500,7 +589,11 @@ mod tests {
         assert_eq!(fit("LCK #1", w, 12), (12, "LCK #1".into()));
         for name in ["Hanwha Life Esports", "Movistar KOI", "Team Secret Whales", "Anyone's Legend", "MMMMMMMMMMMMMMMMMMMMMMMMM", "Um Time Com Nome Realmente Muito Comprido", "한화생명 이스포츠 챌린저스"] {
             let (size, text) = fit(name, w, 24);
-            assert!(text_width(&text, size) <= w, "{name}: {size} {text}");
+            assert!(text_width(None, &text, size) <= w, "{name}: {size} {text}");
+            for f in &FACES {
+                let (size, text) = fit_in(Some(f), name, w, 24);
+                assert!(text_width(Some(f), &text, size) <= w, "{} {name}: {size} {text}", f.name);
+            }
         }
         assert_eq!(fit("Hanwha Life Esports", w, 24).1, "Hanwha Life Esports");
     }
