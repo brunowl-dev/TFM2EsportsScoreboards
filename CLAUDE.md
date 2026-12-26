@@ -116,7 +116,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   mais novo com o time do jogador no cabeçalho; sem ele, `custom_database.tfm2db`. O formato está nos comentários do `logos.rs`; se mudar, fica azul e vermelho.
 - O jogador troca a cor de um time no seletor (`editor/TeamColors.cs`). O mod grava `teams.tsv` e `teams/<n>.png` ao abrir um save; o
   seletor grava `team_colors.tsv`, pelo **nome** do time, para valer em qualquer database. Relido a cada 0,5 s.
-- Cores parecidas (matiz a menos de 35°, ou duas pálidas), mesmo escolhidas = azul e vermelho, para dar para distinguir os lados.
+- Cores parecidas (matiz a menos de 35°, ou branco com outra pálida), mesmo escolhidas = azul e vermelho, para dar para distinguir os lados.
 - `Theme::dye` troca as cores; a barra passa a ser a da folha `bars_plain` (sem lados) com o degradê branco de `glow` pintado por cima
   (`draw_dye`), mais fraco nas cores claras, por causa do texto. As duas saem do `make_bars.py`.
 
@@ -190,8 +190,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - Logo do time (pedido do autor): quando o monstro se desfaz, uma linha na cor do time atravessa o quadro e o revela (uma tampa
   por cima encolhe, porque o jogo não recorta). Ele não quis o logo viajando nem se montando em blocos: quer limpo.
   Vem do campo `logo` do registro `Team`, por `ui_set_team_logo`. Não sabemos se a `color` vale num nó preenchido assim: os clarões são nós à parte.
-- Caixa do buff (`buff.rs`, pedido do autor, como a dos dragões na LoL; com moldura: as pontas em degradê ele achou feias): sai de trás do aviso com o que o time ganhou, nas cores do monstro. Os valores vêm do
-  `GameSetting`: Serpen = `epic_permanent_stat`, permanente para o time; Morgard = `epic_minion_buff`, só para os minions.
+- Caixa do buff (`buff.rs`, pedido do autor, como a dos dragões na LoL; com moldura e encostada no aviso; as pontas em degradê ele achou feias): desce de trás do aviso com o que o time ganhou, nas cores do monstro. Os valores vêm do
+  `GameSetting`: Serpen = `epic_permanent_stat` ("Serpen Champion Buff" no editor do jogo), permanente para o time; Morgard = `epic_minion_buff`, só para os minions.
 - Gatilhos: Morgard = o aviso de buff apareceu; Serpen = o contador do topo subiu. Nos 3 s depois de a tela abrir, não há aviso.
 - `ui/monsters` é a arte do próprio jogo: `python tools/make_monsters.py` a tira do bundle.
 - Teste com a partida aberta: criar `teste_morgard.txt` ou `teste_serpen.txt` na pasta do log. Apagar depois.

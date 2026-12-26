@@ -10,15 +10,15 @@ use crate::{focus, log_line, timer};
 const ROOT: &str = "ingame.header.blue_bar.sb_buff";
 const W: f32 = 560.0;
 const H: f32 = 34.0;
-/// Vão entre o aviso e a caixa, para ela se destacar.
-const GAP: f32 = 4.0;
+/// Encostada: a borda preta de cima é a de baixo do aviso.
+const JOIN: f32 = 2.0;
 /// Borda preta e moldura, 2 px cada.
 const EDGE: f32 = 4.0;
 const TEXT_W: f32 = 460.0;
 /// Quando sai e quanto leva; depois, o reflexo.
 const OUT: f32 = 0.8;
-const MOVE: f32 = 0.4;
-const SHINE: f32 = 1.3;
+const MOVE: f32 = 0.6;
+const SHINE: f32 = 1.5;
 const SHINE_TIME: f32 = 0.7;
 const SHINE_W: f32 = 40.0;
 
@@ -123,7 +123,7 @@ pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32) {
     if k == 0.0 {
         return;
     }
-    set(ctx, ROOT, &format!("y: {}px;", (bottom - H + (H + GAP) * k).round()));
+    set(ctx, ROOT, &format!("y: {}px;", (bottom - H + (H - JOIN) * k).round()));
     let run = (time - SHINE) / SHINE_TIME;
     let (from, room) = (EDGE, W - 2.0 * EDGE);
     let (a, b) = ((run * (room + SHINE_W) - SHINE_W).clamp(0.0, room).round(), (run * (room + SHINE_W)).clamp(0.0, room).round());

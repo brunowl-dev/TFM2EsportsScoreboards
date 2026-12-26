@@ -145,10 +145,10 @@ fn choose(found: [Option<Rgb>; 2], default: [Rgb; 2]) -> Option<[Rgb; 2]> {
 }
 
 fn alike(a: Rgb, b: Rgb) -> bool {
-    let pale = |c| hsv(c).1 < 0.4;
+    let [sa, sb] = [a, b].map(|c| hsv(c).1);
     let far = (hue(a) - hue(b)).abs();
     // Branco não tem matiz: só se confunde com outra cor pálida.
-    if pale(a) || pale(b) { pale(a) && pale(b) } else { far.min(360.0 - far) < 35.0 }
+    (sa < 0.4 && sb < 0.4) || (sa.min(sb) >= 0.15 && far.min(360.0 - far) < 35.0)
 }
 
 /// O save mais novo do time do jogador. Sem ele (jogo novo ainda não salvo, exibição), a database de onde tudo saiu.
@@ -348,7 +348,10 @@ mod tests {
         // Branco contra vermelho vale; contra branco ou dourado claro, não.
         assert_eq!(choose([Some(WHITE), Some(red)], SIDES), Some([WHITE, red]));
         assert_eq!(choose([Some(WHITE), Some(WHITE)], SIDES), None);
-        assert_eq!(choose([Some(WHITE), Some([235, 208, 150])], SIDES), None);
+        let pale_gold = [235, 208, 150];
+        assert_eq!(choose([Some(WHITE), Some(pale_gold)], SIDES), None);
+        assert_eq!(choose([Some(pale_gold), Some([250, 204, 0])], SIDES), None);
+        assert_eq!(choose([Some(pale_gold), Some([240, 45, 75])], SIDES), Some([pale_gold, [240, 45, 75]]));
     }
 
     #[test]
