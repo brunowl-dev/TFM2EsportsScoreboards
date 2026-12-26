@@ -10,7 +10,7 @@ use mod_api_stable::{RecordKindV1, StableClient, StableSim};
 use crate::theme::{place, set, Theme};
 use crate::{lock, log_line, SIDES};
 
-/// (partida, mapa) na tela. O mapa começa em 0.
+/// (partida, mapas já jogados na série) da tela.
 static CURRENT: Mutex<Option<(usize, usize)>> = Mutex::new(None);
 const MAX: usize = 3;
 const HEIGHT: f32 = 34.0;
@@ -19,12 +19,17 @@ const SPACING: f32 = 2.0;
 pub fn record(sim: &StableSim<'_>) {
     let Some(o) = sim.sim_origin() else { return };
     let none = mod_api_stable::SimOriginV1::NONE;
-    let now = (o.match_id != none && o.set_index != none).then(|| (o.match_id as usize, o.set_index as usize));
+    let now = (o.match_id != none && o.set_index != none).then(|| (o.match_id as usize, played_before(o.set_index)));
     let mut current = lock(&CURRENT);
     if *current != now || sim.tick() == 1 {
         log_line(&format!("origem: partida={} mapa={} -> {now:?}", o.match_id, o.set_index));
     }
     *current = now;
+}
+
+/// O jogo numera os mapas a partir de 1 (visto no log de uma exibição de dois mapas).
+fn played_before(set_index: u64) -> usize {
+    set_index.saturating_sub(1) as usize
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -116,6 +121,11 @@ mod tests {
         let s = tally(3, 1, &[(1, true), (1, false), (0, false)]);
         assert_eq!(s, Series { need: 3, wins: [2, 1] });
         assert_eq!(tally(2, 1, &[]).wins, [0, 0]);
+    }
+
+    #[test]
+    fn the_current_map_never_counts() {
+        assert_eq!((played_before(0), played_before(1), played_before(2)), (0, 0, 1));
     }
 
     #[test]

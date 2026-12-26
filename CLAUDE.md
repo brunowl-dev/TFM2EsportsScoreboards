@@ -12,8 +12,8 @@ for decisão do autor.
 
 ## Estado (2026-12-26)
 
-v0.5.1: letras no pixel inteiro, ícones próprios, botões e janelas do jogo no nosso estilo, visual SCRIM. O autor testou a
-v0.5.0 em partida de exibição: "tudo funcionando perfeitamente". A 0.5.1 só muda logos: ano 27 e LPL sem "ENG". Log de cada passo:
+v0.5.2: letras no pixel inteiro, ícones próprios, botões e janelas do jogo no nosso estilo, visual SCRIM. O autor testou a
+v0.5.0 em partida de exibição: "tudo funcionando perfeitamente". Depois disso: ano 27 nos logos, LPL sem "ENG" e a contagem de mapas da série. Log de cada passo:
 `%APPDATA%\TFM2EsportsScoreboards\mod.log` (linhas `recusado` = propriedade que o jogo não aceitou).
 
 Visto nos prints da v0.2.0 (Worlds, LCK, LEC): barra, câmeras seguindo o foco, troca de visual com a partida
@@ -55,7 +55,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - O `team_name` original vai para fora da tela, mas continua visível: os sets são filhos dele e o
   EsportsNames lê o texto. A sigla do topo sai do label do jogador ("GEN Kiin" menos "Kiin").
 - Quadrados da série (`series.rs`): `need_win` quadrados por lado, preenchidos a cada mapa vencido (brancos; no
-  CBLOL, a cor do lado). `sim_origin` dá a partida e o mapa; os vencedores saem de `replays` da partida e de
+  CBLOL, a cor do lado). `sim_origin` dá a partida e o mapa (contado a partir de 1). Em exibição e treino não há partida: ficam os quadrados do jogo, que o autor aprovou; os vencedores saem de `replays` da partida e de
   `blue_team_id`/`blue_team_win` do `MatchReplay`. Se a conta não fecha, ficam os quadrados do jogo.
 - `config.ini` (`theme=<id>`) é relido a cada 0,5 s: o visual troca com a partida aberta.
 
