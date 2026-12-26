@@ -160,6 +160,9 @@ namespace TFM2ScoreboardPicker
             }
         }
 
+        /// Pela memória: Image.FromFile travaria o arquivo enquanto a janela estivesse aberta.
+        static Image Load(string path) { return Image.FromStream(new MemoryStream(File.ReadAllBytes(path))); }
+
         public PickerForm()
         {
             Text = "TFM2 Esports Scoreboards";
@@ -180,8 +183,8 @@ namespace TFM2ScoreboardPicker
                 fonts.Add(c);
                 return c.Families[0];
             }).ToArray();
-            Image bars = Image.FromFile(Path.Combine(ui, "bars#sheet.png"));
-            Image logos = Image.FromFile(Path.Combine(ui, "logos#sheet.png"));
+            Image bars = Load(Path.Combine(ui, "bars#sheet.png"));
+            Image logos = Load(Path.Combine(ui, "logos#sheet.png"));
             string[] lines;
             using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("themes.tsv")))
                 lines = r.ReadToEnd().Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);

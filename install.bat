@@ -11,6 +11,12 @@ if not exist "%GAME%\TeamfightManager2.exe" (
 set PATH=%USERPROFILE%\.cargo\bin;%PATH%
 cd /d "%~dp0"
 
+rem Abertos, eles travam os arquivos e a instalacao pararia no meio.
+tasklist | findstr /i "TeamfightManager2.exe TFM2ScoreboardPicker.exe" >nul && (
+  echo Feche o jogo e o seletor de placar e rode de novo.
+  exit /b 1
+)
+
 if not exist "mod\mod-api-stable" (
   echo Copiando o SDK do jogo para mod\mod-api-stable...
   xcopy /e /i /q /y "%GAME%\mod-sdk-stable\mod-api-stable" "mod\mod-api-stable" >nul || exit /b 1
