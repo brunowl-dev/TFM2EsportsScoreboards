@@ -12,8 +12,8 @@ for decisão do autor.
 
 ## Estado (2026-12-26)
 
-v0.6.0: letras no pixel inteiro, ícones próprios, botões e janelas do jogo no nosso estilo, visual SCRIM. O autor testou a
-v0.5.0 em partida de exibição: "tudo funcionando perfeitamente". Depois disso, sem teste no jogo: barra do topo de 1300 px, visuais da Challengers Cup, ano 27 nos logos, LPL sem "ENG" e a contagem de mapas da série. Log de cada passo:
+v0.7.0: placares criados pelo jogador no seletor (ver "Placares do jogador"), torre e moeda redesenhadas. O autor testou a
+v0.5.0 em partida de exibição: "tudo funcionando perfeitamente". A v0.6.0 (barra de 1300 px, Challengers Cup, ano 27) ele achou linda. Sem teste no jogo: os placares do jogador e a contagem de mapas da série. Log de cada passo:
 `%APPDATA%\TFM2EsportsScoreboards\mod.log` (linhas `recusado` = propriedade que o jogo não aceitou).
 
 Visto nos prints da v0.2.0 (Worlds, LCK, LEC): barra, câmeras seguindo o foco, troca de visual com a partida
@@ -61,6 +61,18 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   CBLOL, a cor do lado). `sim_origin` dá a partida e o mapa (contado a partir de 1). Em exibição e treino não há partida: ficam os quadrados do jogo, que o autor aprovou; os vencedores saem de `replays` da partida e de
   `blue_team_id`/`blue_team_win` do `MatchReplay`. Se a conta não fecha, ficam os quadrados do jogo.
 - `config.ini` (`theme=<id>`) é relido a cada 0,5 s: o visual troca com a partida aberta.
+
+## Placares do jogador
+
+- Pedido do autor (2026-12-26). O seletor (`editor/CustomTheme.cs`) grava em `%APPDATA%\TFM2EsportsScoreboards\`: `custom.tsv` (pasta das
+  imagens na 1ª linha; depois, linhas no formato do `themes.tsv`, id `user_<n>`) e os logos já sem fundo.
+- A imagem que o jogo lê é `user_<n>#sheet.png` (tags `bar` e `logo`), na pasta do mod. O seletor a refaz ao abrir, se sumir.
+- O jogador escolhe 5 cores; `Derive` calcula o resto. Os textos do jogo são claros: fundo claro é escurecido e a força do
+  degradê diminui nas cores claras.
+- A DLL lê a tabela uma vez, no `init`: não achamos na API como carregar imagem com o jogo aberto. Id desconhecido = SCRIM.
+- A barra é desenhada em dois lugares: `tools/make_bars.py` (os nossos) e `BarArt` (os do jogador). Mudou um, mudar o outro e
+  comparar os pixels. `editor/Art.cs` é usado pelo seletor e pelo `make_logos.ps1`.
+- Publicar no Workshop: conferir antes que não há `user_*` na pasta instalada, porque são placares pessoais do autor.
 
 ## Jogador em foco
 

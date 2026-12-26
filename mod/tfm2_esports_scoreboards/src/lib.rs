@@ -51,7 +51,8 @@ const GAME_SCALE: f32 = 2.0;
 const BOB_TIME: Duration = Duration::from_millis(450);
 
 fn init(_host: &StableHost) -> StableMod {
-    log_line("==== init");
+    // THEMES é lido aqui, e não na primeira partida: ver o comentário dele.
+    log_line(&format!("==== init: {} visuais", THEMES.len()));
     let mut decl = StableMod::new(MOD_ID);
     decl.set_extension(Client::default());
     decl.set_match_hook(ChampionWatcher);
@@ -403,7 +404,7 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
     let t = &THEMES[st.theme];
     log_line(&format!("visual: {} ({})", t.id, t.event));
     theme::apply_header(ctx, t, MOD_ID);
-    focus::apply_theme(ctx, t, MOD_ID);
+    focus::apply_theme(ctx, t);
     powerplay::apply_theme(ctx, t);
     set(ctx, PANEL, &format!("color: {}; rounding: Uniform {{ rounding: 0; }}", t.panel));
     set(ctx, BOTTOM_BAR, &format!("color: {};", t.panel));

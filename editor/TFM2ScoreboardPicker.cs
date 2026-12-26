@@ -19,15 +19,8 @@ namespace TFM2ScoreboardPicker
 {
     static class Config
     {
-        static string FilePath
-        {
-            get
-            {
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TFM2EsportsScoreboards");
-                Directory.CreateDirectory(dir);
-                return Path.Combine(dir, "config.ini");
-            }
-        }
+        public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TFM2EsportsScoreboards");
+        static string FilePath { get { return Path.Combine(Dir, "config.ini"); } }
 
         public static string Theme
         {
@@ -41,7 +34,7 @@ namespace TFM2ScoreboardPicker
                 }
                 return "";
             }
-            set { File.WriteAllText(FilePath, "theme=" + value + "\r\n", new UTF8Encoding(false)); }
+            set { Directory.CreateDirectory(Dir); File.WriteAllText(FilePath, "theme=" + value + "\r\n", new UTF8Encoding(false)); }
         }
     }
 
@@ -52,11 +45,11 @@ namespace TFM2ScoreboardPicker
         public bool Selected;
         readonly Image bars, logos, icons;
         readonly FontFamily[] pixel; // desenhos de 10 e de 12 pixels
-        readonly int index;
+        readonly Rectangle barRect, logoRect;
 
-        public ThemeCard(Dictionary<string, string> theme, int index, Image bars, Image logos, Image icons, FontFamily[] pixel)
+        public ThemeCard(Dictionary<string, string> theme, Image bars, Rectangle barRect, Image logos, Rectangle logoRect, Image icons, FontFamily[] pixel)
         {
-            this.pixel = pixel; Theme = theme; this.index = index; this.bars = bars; this.logos = logos; this.icons = icons;
+            this.pixel = pixel; Theme = theme; this.bars = bars; this.logos = logos; this.icons = icons; this.barRect = barRect; this.logoRect = logoRect;
             Size = new Size(1510, 78);
             DoubleBuffered = true;
             Cursor = Cursors.Hand;
@@ -112,8 +105,8 @@ namespace TFM2ScoreboardPicker
             float half = w / 2f, extra = half - 450f, left = 196 + (1300 - w) / 2f, top = 6;
             var tile = new Rectangle(10, 7, 175, 64);
             using (var back = new SolidBrush(C("panel"))) g.FillRectangle(back, tile);
-            g.DrawImage(logos, tile, new Rectangle(0, index * 65, 175, 64), GraphicsUnit.Pixel);
-            g.DrawImage(bars, new RectangleF(left, top, w, 66), new RectangleF(0, index * 36, w / 2, 33), GraphicsUnit.Pixel);
+            g.DrawImage(logos, tile, logoRect, GraphicsUnit.Pixel);
+            g.DrawImage(bars, new RectangleF(left, top, w, 66), barRect, GraphicsUnit.Pixel);
             string[] tag = { "GEN", "T1" }, gold = { "38.0K", "35.2K" }, kills = { "5", "3" }, towers = { "3", "1" };
             string[] side = { "b", "r" };
             for (int s = 0; s < 2; s++)
@@ -159,9 +152,17 @@ namespace TFM2ScoreboardPicker
     {
         readonly List<ThemeCard> cards = new List<ThemeCard>();
         readonly Label status = new Label();
+        readonly Panel list = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+        readonly Button edit, delete;
+        readonly string ui;
+        readonly string[] keys;
+        readonly List<Dictionary<string, string>> builtIn;
+        readonly Image bars, logos, icons;
+        readonly FontFamily[] pixel; // desenhos de 10 e de 12 pixels
+        List<CustomTheme> custom;
         readonly List<PrivateFontCollection> fonts = new List<PrivateFontCollection>(); // vivas enquanto a janela existir
 
-        static string L(string pt, string en, string ko, string zh)
+        public static string L(string pt, string en, string ko, string zh)
         {
             switch (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName)
             {
@@ -173,7 +174,7 @@ namespace TFM2ScoreboardPicker
         }
 
         /// Pela memória: Image.FromFile travaria o arquivo enquanto a janela estivesse aberta.
-        static Image Load(string path) { return Image.FromStream(new MemoryStream(File.ReadAllBytes(path))); }
+        public static Image ReadImage(string path) { return Image.FromStream(new MemoryStream(File.ReadAllBytes(path))); }
 
         public PickerForm()
         {
@@ -184,64 +185,164 @@ namespace TFM2ScoreboardPicker
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            AutoScroll = true;
 
             string mod = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-            string ui = Path.Combine(mod, "aseprite_resources", "ui");
-            FontFamily[] pixel = new[] { "10", "12" }.Select(n =>
+            ui = Path.Combine(mod, "aseprite_resources", "ui");
+            pixel = new[] { "10", "12" }.Select(n =>
             {
                 var c = new PrivateFontCollection();
                 c.AddFontFile(Path.Combine(mod, "font", "fusion_pixel_" + n + ".ttf"));
                 fonts.Add(c);
                 return c.Families[0];
             }).ToArray();
-            Image bars = Load(Path.Combine(ui, "bars#sheet.png"));
-            Image logos = Load(Path.Combine(ui, "logos#sheet.png"));
-            Image icons = Load(Path.Combine(ui, "icons#sheet.png"));
+            bars = ReadImage(Path.Combine(ui, "bars#sheet.png"));
+            logos = ReadImage(Path.Combine(ui, "logos#sheet.png"));
+            icons = ReadImage(Path.Combine(ui, "icons#sheet.png"));
             string[] lines;
             using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("themes.tsv")))
                 lines = r.ReadToEnd().Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
-            string[] keys = lines[0].Trim().Split('\t');
+            keys = lines[0].Trim().Split('\t');
 
-            var hint = new Label { AutoSize = true, Location = new Point(12, 10) };
+            builtIn = lines.Skip(1).Select(l => l.TrimEnd('\r').Split('\t'))
+                .Select(v => keys.Select((k, n) => n).ToDictionary(n => keys[n], n => v[n])).ToList();
+
+            var top = new Panel { Dock = DockStyle.Top, Height = 48 };
+            var hint = new Label { AutoSize = true, Location = new Point(12, 14) };
             hint.Text = L("Clique em um placar. Ele muda na hora, mesmo com a partida aberta.",
                 "Click a scoreboard. It changes right away, even during a match.",
                 "스코어보드를 클릭하세요. 경기 중에도 바로 바뀝니다.",
                 "点击一个记分牌，比赛进行中也会立即切换。");
-            Controls.Add(hint);
-            for (int i = 1; i < lines.Length; i++)
-            {
-                string[] v = lines[i].TrimEnd('\r').Split('\t');
-                var card = new ThemeCard(keys.Select((k, n) => n).ToDictionary(n => keys[n], n => v[n]), i - 1, bars, logos, icons, pixel);
-                card.Location = new Point(12, 40 + (i - 1) * 84);
-                card.Click += delegate { Pick(card); };
-                cards.Add(card);
-                Controls.Add(card);
-            }
+            Button create = MakeButton(L("Criar placar", "Create scoreboard", "스코어보드 만들기", "创建记分牌"), 170);
+            edit = MakeButton(L("Editar", "Edit", "편집", "编辑"), 110);
+            delete = MakeButton(L("Excluir", "Delete", "삭제", "删除"), 110);
+            create.Location = new Point(1114, 9);
+            edit.Location = new Point(1292, 9);
+            delete.Location = new Point(1410, 9);
+            create.Click += delegate { Edit(null); };
+            edit.Click += delegate { Edit(SelectedCustom()); };
+            delete.Click += delegate { Delete(SelectedCustom()); };
+            top.Controls.AddRange(new Control[] { hint, create, edit, delete });
+            var bottom = new Panel { Dock = DockStyle.Bottom, Height = 34 };
             status.AutoSize = true;
-            status.Location = new Point(12, 44 + cards.Count * 84);
-            Controls.Add(status);
+            status.Location = new Point(12, 7);
+            bottom.Controls.Add(status);
+            // O que ocupa o resto da janela entra primeiro.
+            Controls.AddRange(new Control[] { list, top, bottom });
+
+            custom = CustomTheme.LoadAll(keys);
+            // Uma atualização do mod pode apagar as imagens dos placares do jogador, ou mudar a pasta.
+            if (custom.Count > 0)
+                Try(() =>
+                {
+                    foreach (var t in custom.Where(t => !t.HasSheet(ui))) t.WriteSheet(ui, pixel[1]);
+                    CustomTheme.SaveTable(custom, keys, ui);
+                });
+            Fill();
             ClientSize = new Size(1534 + SystemInformation.VerticalScrollBarWidth,
-                Math.Min(74 + cards.Count * 84, Screen.PrimaryScreen.WorkingArea.Height - 60));
-            // Sem arquivo ou com id desconhecido o mod usa o primeiro.
-            Mark(cards.FirstOrDefault(c => c.Theme["id"] == Config.Theme) ?? cards[0]);
+                Math.Min(88 + cards.Count * 84, Screen.PrimaryScreen.WorkingArea.Height - 60));
+        }
+
+        public static Button MakeButton(string text, int width)
+        {
+            var b = new Button { Text = text, Size = new Size(width, 30), FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(44, 47, 66), ForeColor = Color.White };
+            b.FlatAppearance.BorderColor = Color.FromArgb(96, 100, 128);
+            return b;
+        }
+
+        ThemeCard CustomCard(CustomTheme t)
+        {
+            Bitmap sheet = t.Draw(pixel[1]);
+            var card = new ThemeCard(t.Row, sheet, CustomTheme.BarRect, sheet, CustomTheme.LogoRect, icons, pixel);
+            card.Disposed += delegate { sheet.Dispose(); };
+            return card;
+        }
+
+        /// Os do jogador primeiro. Sem escolha, ou com id desconhecido, o mod usa o primeiro dos dele.
+        void Fill()
+        {
+            foreach (var c in cards) c.Dispose();
+            cards.Clear();
+            cards.AddRange(custom.Select(CustomCard));
+            cards.AddRange(builtIn.Select((t, i) => new ThemeCard(t, bars, new Rectangle(0, i * 36, int.Parse(t["width"]) / 2, 33), logos, new Rectangle(0, i * 65, 175, 64), icons, pixel)));
+            for (int i = 0; i < cards.Count; i++)
+            {
+                ThemeCard card = cards[i];
+                card.Location = new Point(12, i * 84 + list.AutoScrollPosition.Y);
+                card.Click += delegate { Pick(card); };
+                list.Controls.Add(card);
+            }
+            Mark(cards.FirstOrDefault(c => c.Theme["id"] == Config.Theme) ?? cards[custom.Count]);
+        }
+
+        CustomTheme SelectedCustom()
+        {
+            ThemeCard card = cards.First(c => c.Selected);
+            return custom.FirstOrDefault(t => t.Row == card.Theme);
         }
 
         void Mark(ThemeCard picked)
         {
             foreach (var c in cards) { c.Selected = c == picked; c.Invalidate(); }
             status.Text = L("Placar em uso: ", "Current scoreboard: ", "현재 스코어보드: ", "当前记分牌：") + picked.Theme["event"];
+            edit.Enabled = delete.Enabled = SelectedCustom() != null;
         }
+
+        bool Try(Action action)
+        {
+            try { action(); return true; }
+            catch (IOException ex) { Fail(ex); }
+            catch (UnauthorizedAccessException ex) { Fail(ex); }
+            return false;
+        }
+
+        void Fail(Exception ex) { MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error); }
 
         void Pick(ThemeCard card)
         {
-            try { Config.Theme = card.Theme["id"]; }
-            catch (Exception ex)
+            if (Try(() => Config.Theme = card.Theme["id"])) Mark(card);
+        }
+
+        /// null = novo, a partir das cores do placar em uso.
+        void Edit(CustomTheme old)
+        {
+            var row = new Dictionary<string, string>(cards.First(c => c.Selected).Theme);
+            if (old == null) { row["id"] = CustomTheme.NewId(custom); row["event"] = L("MEU PLACAR", "MY SCOREBOARD", "내 스코어보드", "我的记分牌"); }
+            var draft = new CustomTheme { Row = row, Symbol = old == null ? null : old.Symbol, Logo = old == null ? null : old.Logo };
+            using (var f = new ThemeEditor(draft, CustomCard))
+                if (f.ShowDialog(this) == DialogResult.OK) Save(old, draft);
+        }
+
+        void Save(CustomTheme old, CustomTheme draft)
+        {
+            List<CustomTheme> next = old == null ? custom.Concat(new[] { draft }).ToList() : custom.Select(t => t == old ? draft : t).ToList();
+            bool saved = Try(() =>
             {
-                MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-            Mark(card);
+                Directory.CreateDirectory(Config.Dir);
+                draft.SaveLogos();
+                draft.WriteSheet(ui, pixel[1]);
+                CustomTheme.SaveTable(next, keys, ui);
+                Config.Theme = draft.Id;
+            });
+            if (!saved) return;
+            custom = next;
+            Fill();
+            status.Text += L("  |  Reinicie o jogo para ele aparecer.", "  |  Restart the game to see it.", "  |  게임을 다시 시작하면 나타납니다.", "  |  重启游戏后生效。");
+        }
+
+        void Delete(CustomTheme t)
+        {
+            string ask = L("Excluir este placar? Não dá para desfazer.", "Delete this scoreboard? This cannot be undone.", "이 스코어보드를 삭제할까요? 되돌릴 수 없습니다.", "删除该记分牌？此操作无法撤销。");
+            if (MessageBox.Show(this, ask + "\n\n" + t.Row["event"], Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes) Remove(t);
+        }
+
+        void Remove(CustomTheme t)
+        {
+            List<CustomTheme> next = custom.Where(c => c != t).ToList();
+            // A tabela primeiro: se apagar as imagens falhar, sobra só um arquivo sem uso.
+            if (!Try(() => { Config.Theme = builtIn[0]["id"]; CustomTheme.SaveTable(next, keys, ui); })) return;
+            custom = next;
+            Fill();
+            Try(() => t.Delete(ui));
         }
 
         [STAThread]

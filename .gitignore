@@ -7,3 +7,5 @@ mod/mod-api-stable/
 # gerado por uma extensão do VS Code
 .github/modernize/
 __pycache__/
+# placares criados no seletor
+user_*

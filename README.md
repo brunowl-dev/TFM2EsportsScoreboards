@@ -11,10 +11,12 @@
 
 **O placar das transmissões de LoL dentro do Teamfight Manager 2.**
 
-> 🚧 Em desenvolvimento. A versão 0.6.0 funciona em partidas de exibição; faltam testes em séries oficiais e copas.
+> 🚧 Em desenvolvimento. A versão 0.7.0 funciona em partidas de exibição; faltam testes em séries oficiais e copas.
 
 - **11 placares**: um neutro, para treinos (SCRIM), e os de Worlds, MSI, Challengers Cup (West e East), LCK, LPL, LEC, LCS, LCP e CBLOL. Dá para trocar com a partida aberta. O desenho é em
   pixel art, para combinar com o jogo.
+- **Crie o seu placar**: no seletor, escolha as cores do degradê, da moldura e dos ícones e os seus logos. A imagem vira
+  pixel art sozinha.
 - **Câmeras dos jogadores**: a foto do jogador em foco e a do adversário direto da rota. Sem foto na
   database, aparece o campeão.
 - **Jogador em foco**: vida, atributos, KDA e habilidades com a recarga, junto do logo do campeonato.
@@ -29,7 +31,8 @@ As câmeras e o jogador em foco aparecem na partida em tela cheia.
 
 1. Ative o mod no menu Mods do jogo.
 2. Abra `TFM2ScoreboardPicker.exe`, na pasta do mod.
-3. Clique em um placar.
+3. Clique em um placar, ou em **Criar placar** para fazer o seu. O jogo só carrega imagens ao abrir: depois de criar ou
+   editar, reinicie o jogo.
 
 ### Limitações
 
@@ -63,10 +66,12 @@ pasta padrão da Steam, passe o caminho: `install.bat "D:\Jogos\Teamfight Manage
 
 **LoL broadcast scoreboards inside Teamfight Manager 2.**
 
-> 🚧 Work in progress. Version 0.6.0 works in exhibition matches; official series and cups still need testing.
+> 🚧 Work in progress. Version 0.7.0 works in exhibition matches; official series and cups still need testing.
 
 - **11 scoreboards**: a neutral one for scrims (SCRIM), plus Worlds, MSI, Challengers Cup (West and East), LCK, LPL, LEC, LCS, LCP and CBLOL. You can switch during a match.
   Everything is drawn in pixel art to match the game.
+- **Make your own scoreboard**: in the picker, choose the gradient, frame and icon colors and your own logos. Images are
+  turned into pixel art automatically.
 - **Player cams**: the photo of the player in focus and of their direct lane opponent. If the database has
   no photo, the champion is shown instead.
 - **Player in focus**: health, stats, KDA and skills with their cooldowns, with the event logo.
@@ -81,7 +86,8 @@ The cams and the player in focus appear in the fullscreen match view.
 
 1. Enable the mod in the game's Mods menu.
 2. Open `TFM2ScoreboardPicker.exe`, in the mod folder.
-3. Click a scoreboard.
+3. Click a scoreboard, or **Create scoreboard** to make your own. The game only loads images when it starts: after
+   creating or editing one, restart the game.
 
 ### Limitations
 

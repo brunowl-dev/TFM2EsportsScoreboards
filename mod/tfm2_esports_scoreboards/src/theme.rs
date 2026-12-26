@@ -1,6 +1,7 @@
 //! Visuais (themes.tsv) e o topo do placar. As cores saem da tabela; a barra e os logos, das
 //! imagens geradas em tools/. Tudo em pixels fixos: serve igual para `ingame` e `ingame_c`.
 
+use std::path::Path;
 use std::sync::LazyLock;
 
 use mod_api_stable::StableClient;
@@ -39,12 +40,27 @@ pub fn crisp(size: u32, height: f32) -> f32 {
     (if (h % 2 == 1) == (size >= 20) { h } else { h + 1 }) as f32
 }
 
+/// Os do mod, seguidos dos criados pelo jogador no exe. Lidos uma vez, ao abrir o jogo: é quando ele
+/// carrega as imagens, e um visual não pode apontar para uma que ele não conhece.
 pub static THEMES: LazyLock<Vec<Theme>> = LazyLock::new(|| {
-    include_str!("themes.tsv")
+    let mut themes = parse(include_str!("themes.tsv"));
+    if let Ok(text) = std::fs::read_to_string(crate::data_dir().join("custom.tsv")) {
+        themes.extend(parse_custom(text.leak(), |dir, id| Path::new(dir).join(format!("{id}#sheet.png")).exists()));
+    }
+    themes
+});
+
+/// Uma linha por visual, depois do cabeçalho. Pula as que têm coluna faltando ou cor inválida.
+fn parse(table: &'static str) -> Vec<Theme> {
+    let is_color = |c: &str| c.len() == 9 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit());
+    table
         .lines()
         .skip(1)
         .filter_map(|l| {
             let c: [&'static str; 21] = l.split('\t').collect::<Vec<_>>().try_into().ok()?;
+            if !c[3..].iter().all(|c| is_color(c)) {
+                return None;
+            }
             Some(Theme {
                 id: c[0],
                 event: c[1],
@@ -63,7 +79,27 @@ pub static THEMES: LazyLock<Vec<Theme>> = LazyLock::new(|| {
             })
         })
         .collect()
-});
+}
+
+/// custom.tsv: no lugar do cabeçalho, a pasta onde o exe gravou as imagens.
+fn parse_custom(text: &'static str, has_image: impl Fn(&str, &str) -> bool) -> Vec<Theme> {
+    let dir = text.lines().next().unwrap_or_default();
+    let mut themes = parse(text);
+    themes.retain(|t| {
+        let number = t.id.strip_prefix(USER).unwrap_or_default();
+        !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) && t.width == 1300.0 && has_image(dir, t.id)
+    });
+    themes
+}
+
+/// Começo do id dos visuais criados pelo jogador.
+const USER: &str = "user_";
+
+/// Imagem de um visual: `bar` ou `logo`. Os do jogador têm um arquivo cada.
+pub fn image(t: &Theme, kind: &str) -> String {
+    let (file, tag) = if t.id.starts_with(USER) { (t.id.to_string(), kind) } else { (format!("{kind}s"), t.id) };
+    format!(r#"source: "asset/{}/aseprite_resources/ui/{file}"; rect_tag: "{tag}";"#, crate::MOD_ID)
+}
 
 /// `theme=<id>` do config.ini, gravado pelo exe. Sem arquivo ou com id desconhecido: o primeiro.
 pub fn theme_index(config: &str) -> usize {
@@ -150,8 +186,9 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
         ctx,
         &format!("{h}.blue_bar.sb_bar"),
         &format!(
-            r#"x: {bar_x}px; y: 0px; width: {}px; height: {HEIGHT}px; source: "asset/{mod_id}/aseprite_resources/ui/bars"; rect_tag: "{}";"#,
-            t.width, t.id
+            "x: {bar_x}px; y: 0px; width: {}px; height: {HEIGHT}px; {}",
+            t.width,
+            image(t, "bar")
         ),
     );
     // O jogo volta a mostrar as espadas a cada quadro: ficam fora da tela.
@@ -392,17 +429,14 @@ mod tests {
 
     #[test]
     fn every_theme_is_complete() {
-        let rows = include_str!("themes.tsv").lines().count() - 1;
-        assert_eq!((THEMES.len(), rows), (11, 11));
+        let table = include_str!("themes.tsv");
+        let themes = parse(table);
+        assert_eq!((themes.len(), table.lines().count() - 1), (11, 11));
         let bars = include_str!("../aseprite_resources/ui/bars#data.sprite_sheet");
         let logos = include_str!("../aseprite_resources/ui/logos#data.sprite_sheet");
-        for t in THEMES.iter() {
+        for t in &themes {
             let tag = format!("\"{}\"", t.id);
             assert!(bars.contains(&tag) && logos.contains(&tag), "sem imagem: {}", t.id);
-            let pairs = [t.tag, t.num, t.icon, t.side, t.lead, t.lead_bg, [t.panel, t.line], t.won, [t.slot, t.slot_bg]];
-            for c in pairs.iter().flatten() {
-                assert!(c.len() == 9 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit()), "{c}");
-            }
             // Não encosta nos botões de tempo do jogo, que vão até x=301.
             assert!(960.0 - t.width / 2.0 >= 305.0, "{}", t.id);
             // Nome, torres e ouro não se sobrepõem.
@@ -427,6 +461,20 @@ mod tests {
         assert_eq!(THEMES[theme_index("\u{feff}theme = lck\r\n")].id, "lck");
         assert_eq!(theme_index(""), 0);
         assert_eq!(theme_index("theme=nada"), 0);
+    }
+
+    #[test]
+    fn custom_themes_need_valid_colors_and_image() {
+        let row = include_str!("themes.tsv").lines().nth(1).unwrap().strip_prefix("scrim").unwrap();
+        let text = format!(
+            "C:\\ui\r\nuser_1{row}\r\nuser_2{}\r\nuser_3{row}\r\nuser_x{row}\r\nworlds{row}\r\nuser_4\tcurta\r\n",
+            row.replace("#5b73ffff", "#5bé3fff")
+        );
+        let themes = parse_custom(text.leak(), |dir, id| dir == "C:\\ui" && id != "user_3");
+        assert_eq!(themes.iter().map(|t| t.id).collect::<Vec<_>>(), ["user_1"]);
+        assert!(image(&themes[0], "bar").ends_with(r#"ui/user_1"; rect_tag: "bar";"#));
+        assert!(image(&parse(include_str!("themes.tsv"))[0], "logo").ends_with(r#"ui/logos"; rect_tag: "scrim";"#));
+        assert!(parse_custom("", |_, _| true).is_empty());
     }
 
     #[test]
