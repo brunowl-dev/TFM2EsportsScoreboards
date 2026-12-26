@@ -11,7 +11,7 @@ use crate::focus::screen_second;
 use crate::theme::{crisp, font, narrow_font, set};
 use crate::{lock, log_line};
 
-/// Cabem entre a borda da tela e o Power Play do azul, com a mesma altura dele somadas.
+/// Lado a lado. Com o Power Play do azul, que ocupa o mesmo lugar, uma embaixo da outra: cabem entre ele e a borda da tela.
 const X: f32 = 8.0;
 const W: f32 = 88.0;
 const H: f32 = 30.0;
@@ -25,6 +25,8 @@ const DELAY: Duration = Duration::from_millis(1400);
 const MOVE: f32 = 0.5;
 const SWEEP: f32 = 0.5;
 const UP: f32 = 6.0;
+/// Troca entre lado a lado e uma embaixo da outra.
+const SHIFT: f32 = 0.8;
 
 struct Monster {
     id: &'static str,
@@ -146,6 +148,16 @@ fn births(alive: &[[bool; 2]], m: usize, t: usize) -> usize {
     (0..seen.len()).filter(|&i| seen[i][m] && (i == 0 || !seen[i - 1][m])).count()
 }
 
+/// Lugar da caixa do Serpen, de lado a lado (0) a embaixo da do Morgard (1): desce e depois vai para a esquerda, sem
+/// passar por cima dela.
+fn serpen_home(stacked: f32) -> (f32, f32) {
+    let ease = |k: f32| {
+        let k = k.clamp(0.0, 1.0);
+        k * k * (3.0 - 2.0 * k)
+    };
+    ((X + (W + GAP) * (1.0 - ease(stacked * 2.0 - 1.0))).round(), ((H + GAP) * ease(stacked * 2.0)).round())
+}
+
 /// Uma caixa.
 #[derive(Default)]
 struct Row {
@@ -194,6 +206,8 @@ pub struct Timer {
     /// Tempos de nascimento da partida, que o jogador pode mudar no editor do jogo.
     rules: Option<[[usize; 2]; 2]>,
     rows: [Row; 2],
+    /// 0 = lado a lado, 1 = uma embaixo da outra.
+    stacked: f32,
     opened: Option<Instant>,
     last: Option<Instant>,
 }
@@ -220,17 +234,19 @@ impl Timer {
         }
     }
 
-    /// Um quadro.
-    pub fn step(&mut self, ctx: &mut StableClient<'_>) {
+    /// Um quadro. `crowded` = o Power Play do azul está ou vai entrar ao lado.
+    pub fn step(&mut self, ctx: &mut StableClient<'_>, crowded: bool) {
         if self.opened.get_or_insert_with(Instant::now).elapsed() < DELAY {
             return;
         }
         let dt = self.last.map_or(0.0, |l| l.elapsed().as_secs_f32()).min(0.05);
         self.last = Some(Instant::now());
+        self.stacked = (self.stacked + if crowded { dt } else { -dt } / SHIFT).clamp(0.0, 1.0);
+        let homes = [(X, 0.0), serpen_home(self.stacked)];
         for (i, (m, row)) in MONSTERS.iter().zip(&mut self.rows).enumerate() {
             row.step(dt);
             let root = root(m);
-            set(ctx, &root, &format!("y: {}px;", row.y((H + GAP) * i as f32)));
+            set(ctx, &root, &format!("x: {}px; y: {}px;", homes[i].0, row.y(homes[i].1)));
             // A linha atravessa a caixa e cobre o tempo.
             let up = row.up.unwrap_or(0.0);
             let k = (up / SWEEP).min(1.0);
@@ -264,6 +280,15 @@ mod tests {
         alive.push([true; 2]);
         assert_eq!((wait(&alive, 0, 250, rules), wait(&alive, 0, 200, rules)), (Some(150), Some(40)));
         assert_eq!((births(&alive, 0, 100), births(&alive, 0, 260), births(&alive, 0, 400), births(&alive, 1, 9999)), (0, 1, 2, 1));
+    }
+
+    #[test]
+    fn serpen_makes_room_for_the_power_play() {
+        assert_eq!((serpen_home(0.0), serpen_home(1.0)), ((98.0, 0.0), (8.0, 32.0)));
+        for i in 0..=100 {
+            let (x, y) = serpen_home(i as f32 / 100.0);
+            assert!(x >= X + W || y >= H, "{x} {y}");
+        }
     }
 
     #[test]

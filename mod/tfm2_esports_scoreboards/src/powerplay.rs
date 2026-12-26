@@ -209,6 +209,11 @@ fn is_new(active: &Option<Active>, real: bool) -> bool {
 }
 
 impl PowerPlay {
+    /// O quadro do azul está na tela, ou o aviso que vem antes dele.
+    pub fn blue(&self) -> bool {
+        self.active[0].is_some()
+    }
+
     /// Mostra o quadro, com a entrada.
     fn enter(&mut self, ctx: &mut StableClient<'_>, t: &Theme, s: usize) {
         draw_entry(ctx, t, s, 0.0);
