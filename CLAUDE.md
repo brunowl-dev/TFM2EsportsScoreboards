@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.8.0 (2026-12-26): animação de entrada (ver "Entrada"), instalada na pasta `mods\` e **ainda não vista no jogo nem publicada**.
+
 v0.7.1: Power Play sem patrocínio; placares criados pelo jogador no seletor (ver "Placares do jogador"), torre e moeda redesenhadas. O autor testou a
 v0.5.0 em partida de exibição: "tudo funcionando perfeitamente". A v0.6.0 (barra de 1300 px, Challengers Cup, ano 27) ele achou linda. Na v0.7.0 ele criou um placar (MWAI) e confirmou a barra e os dois logos. Sem teste no jogo: o Power Play novo e as copas (o save dele ainda não chegou lá). Log de cada passo:
 `%APPDATA%\TFM2EsportsScoreboards\mod.log` (linhas `recusado` = propriedade que o jogo não aceitou).
@@ -63,6 +65,15 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   CBLOL, a cor do lado). `sim_origin` dá a partida e o mapa (contado a partir de 1). Em exibição e treino não há partida: ficam os quadrados do jogo, que o autor aprovou; os vencedores saem de `replays` da partida e de
   `blue_team_id`/`blue_team_win` do `MatchReplay`. Se a conta não fecha, ficam os quadrados do jogo.
 - `config.ini` (`theme=<id>`) é relido a cada 0,5 s: o visual troca com a partida aberta.
+
+## Entrada (`intro.rs`)
+
+- Pedido do autor (2026-12-26): os elementos entram na tela no começo da partida, como no EsportsDraft.
+- A barra desce (move só o `ingame.header`); o painel das rotas e as câmeras sobem; o bloco do foco vem da esquerda. As câmeras não
+  vêm dos lados porque a vermelha passaria por cima do minimapa.
+- A parte de baixo entra na primeira vez em que a visão ampla abre. Até lá o `wide_data` fica 3000 px abaixo da tela, para o painel não piscar
+  no lugar final; `place_cams` desconta isso e não mede com o painel andando.
+- Relógio em 15 s ou mais = tela aberta no meio da partida: sem animação. No log: linhas `entrada:`.
 
 ## Placares do jogador
 

@@ -6,6 +6,7 @@
 //! O que acontece vai para %APPDATA%\TFM2EsportsScoreboards\mod.log.
 
 mod focus;
+mod intro;
 mod powerplay;
 mod series;
 mod stack;
@@ -164,6 +165,7 @@ struct State {
     stack: stack::Stack,
     block: focus::Block,
     power: powerplay::PowerPlay,
+    intro: intro::Intro,
     auto: focus::Auto,
     /// Lado do jogador em foco (a rota é `lane`).
     side: usize,
@@ -222,6 +224,7 @@ impl StableExtension for Client {
         if !ctx.ui_exists(MARKER) {
             *st = State { theme: read_theme(), ..State::default() };
             build(ctx);
+            intro::Intro::hide(ctx);
             apply_theme(ctx, &mut st);
         }
         focus::read_keys(ctx);
@@ -231,9 +234,11 @@ impl StableExtension for Client {
         }
         // As câmeras ficam dos lados do painel de baixo, que só existe na visão ampla.
         let wide = ctx.ui_visible("ingame.wide_data").unwrap_or(false) && ctx.ui_visible(PANEL).unwrap_or(false);
-        if wide {
+        if wide && st.intro.can_measure() {
             place_cams(ctx, &mut st);
         }
+        let wide_open = ctx.ui_visible("ingame.wide_data").unwrap_or(false);
+        st.intro.step(ctx, wide_open);
         let show = wide && st.cams.is_some();
         if st.cams_visible != Some(show) {
             st.cams_visible = Some(show);
@@ -315,7 +320,8 @@ fn cam_source(side: &str, color: &str) -> String {
 
 /// Reposiciona as câmeras quando o painel muda de lugar ou de tamanho.
 fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
-    let (Some(panel), Some(bar)) = (ctx.ui_node_rect(PANEL), ctx.ui_node_rect(BOTTOM_BAR)) else { return };
+    let (Some(mut panel), Some(bar)) = (ctx.ui_node_rect(PANEL), ctx.ui_node_rect(BOTTOM_BAR)) else { return };
+    panel.1 -= st.intro.away();
     // Largura 0 = primeiro quadro depois de aparecer: o jogo ainda não calculou o layout.
     if panel.2 <= 0.0 || bar.2 <= 0.0 || st.measured == Some((panel, bar)) {
         return;
@@ -324,6 +330,7 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
     st.cams = cam_rects(panel, bar);
     log_line(&format!("painel={panel:?} barra={bar:?} cameras={:?}", st.cams));
     let Some(cams) = st.cams else { return };
+    st.intro.start_bottom(panel, &cams);
     for (side, cam) in SIDES.iter().zip(cams) {
         let (x, y, w, h) = cam;
         let (photo, face) = (w.min(h), face_scale(cam) * FACE_PX);

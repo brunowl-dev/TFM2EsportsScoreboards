@@ -314,6 +314,11 @@ pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
     }
 }
 
+/// Afasta o bloco `x` pixels do canto da tela.
+pub fn slide(ctx: &mut StableClient<'_>, x: f32) {
+    ctx.ui_set_properties(ROOT, &format!("x: {x}px;"));
+}
+
 impl Block {
     /// Do canto da tela até a câmera azul (`right`), encostado na barra de baixo.
     pub fn place(&mut self, ctx: &mut StableClient<'_>, right: f32, bottom: f32) {
