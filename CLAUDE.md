@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.14.0 (2026-12-26): relógio do Morgard e do Serpen no canto. **Falta ver** no jogo (log: `nascimentos` e `objetivos em`).
+
 v0.13.3 (2026-12-26): lados sempre azul e vermelho em todos os placares. **Falta ver** no jogo.
 
 v0.13.2 (2026-12-26): uma linha revela o logo do time no lugar do monstro. O autor aprovou; publicação no Workshop com ele.
@@ -146,6 +148,13 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - O patch atual (`Database.version_year/major/minor`) não está na API. Vale o maior `version` ("2026.3.0") entre as últimas partidas de
   `MatchReplay` e `SoloRankMatch`: logo depois de um patch, pode atrasar até a primeira partida jogada nele.
 - A faixa tem 28 px e cobriria o botão da câmera automática: a coluna de botões da visão ampla sobe 29 px (`focus::overlap`), e o chat também.
+
+## Relógio dos objetivos (`timer.rs`)
+
+- Pedido do autor: no canto de cima à esquerda, quanto falta para o Morgard e o Serpen nascerem. Uma caixa para cada: entra por cima,
+  mostra "SERPEN IS UP" por 6 s quando ele nasce (uma linha passa e troca o tempo) e depois só o ícone aceso. Quando ele morre, sai e volta com o tempo.
+- Os tempos vêm de `epic_jungle` e `serpen_jungle` do `GameSetting` (4:00 e depois 3:00). Quem está vivo sai da simulação, por segundo; como ela roda à
+  frente, o próximo nascimento costuma ser exato. Só cabem 88 px: o Power Play do azul começa em x=100 e o `time_control` do jogo, em y=64.
 
 ## Morgard Power Play
 

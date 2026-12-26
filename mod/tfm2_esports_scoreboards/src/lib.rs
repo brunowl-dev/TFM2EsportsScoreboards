@@ -14,6 +14,7 @@ mod series;
 mod slain;
 mod stack;
 mod theme;
+mod timer;
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -114,6 +115,7 @@ impl StableMatchHook for ChampionWatcher {
         if is_screen_sim(sim) {
             *lock(&CHAMPIONS) = Default::default();
             focus::reset();
+            timer::reset();
         }
     }
 
@@ -123,6 +125,7 @@ impl StableMatchHook for ChampionWatcher {
             return;
         }
         focus::record(sim);
+        timer::record(sim);
         series::record(sim);
         let mut champs = lock(&CHAMPIONS);
         if champs.iter().flatten().all(Option::is_some) {
@@ -170,6 +173,7 @@ struct State {
     stack: stack::Stack,
     block: focus::Block,
     power: powerplay::PowerPlay,
+    timer: timer::Timer,
     intro: intro::Intro,
     auto: focus::Auto,
     /// Lado do jogador em foco (a rota é `lane`).
@@ -247,6 +251,7 @@ impl StableExtension for Client {
         let t = &THEMES[st.theme];
         st.intro.step(ctx, t, wide_open);
         st.power.step(ctx, t);
+        st.timer.step(ctx);
         let show = wide && st.cams.is_some();
         if st.cams_visible != Some(show) {
             st.cams_visible = Some(show);
@@ -416,6 +421,7 @@ fn build(ctx: &mut StableClient<'_>) {
     series::spawn(ctx);
     opening::spawn(ctx);
     powerplay::spawn(ctx, MOD_ID);
+    timer::spawn(ctx, MOD_ID);
     for (side, color) in [("blue", "#5b73ffff"), ("red", "#ef6471ff")] {
         log_line(&format!("camera {side}: {}", ctx.ui_spawn_source("ingame", &cam_source(side, color))));
     }
@@ -438,6 +444,7 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
     theme::apply_header(ctx, t, MOD_ID);
     focus::apply_theme(ctx, t);
     powerplay::apply_theme(ctx, t);
+    timer::apply_theme(ctx, t);
     set(ctx, PANEL, &format!("color: {}; rounding: Uniform {{ rounding: 0; }}", t.panel));
     set(ctx, BOTTOM_BAR, &format!("color: {};", t.panel));
     set(ctx, "ingame.player_info", &format!("color: {};", t.panel));
@@ -508,6 +515,7 @@ fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
         }
     }
     st.power.update(ctx, t);
+    st.timer.update(ctx);
     let gold = |side: &str| ctx.ui_text(&format!("ingame.header.{side}_stat.gold.value")).unwrap_or_default();
     let lead = theme::gold_lead(&gold("blue"), &gold("red"));
     for (s, side) in SIDES.iter().enumerate() {
