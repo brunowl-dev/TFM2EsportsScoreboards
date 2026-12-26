@@ -6,22 +6,23 @@ use std::sync::Mutex;
 use mod_api_stable::{BuffV1, SettingTargetV1, StableClient, StableSim};
 
 use crate::slain::{self, Monster, BEAM, SOFT, TRAIL};
-use crate::theme::{self, crisp, font, place, set};
+use crate::theme::{self, crisp, font, put, put_at, set, show};
+use crate::lang::say;
 use crate::{focus, lock, log_line, timer};
 
 const ROOT: &str = "ingame.header.blue_bar.sb_buff";
-const W: f32 = 560.0;
-pub const H: f32 = 34.0;
+const W: f32 = slain::W;
+pub const H: f32 = 30.0;
 /// Encostada: a borda preta de cima é a de baixo do aviso.
 const JOIN: f32 = 2.0;
 /// Borda preta e moldura, 2 px cada.
 const EDGE: f32 = 4.0;
-const TEXT_W: f32 = 508.0;
+const TEXT_W: f32 = W - 44.0;
 /// Quando sai e quanto leva; depois, o reflexo.
-const OUT: f32 = 0.8;
-pub const MOVE: f32 = 0.6;
-const SHINE: f32 = 1.5;
-const SHINE_TIME: f32 = 0.7;
+const OUT: f32 = 0.5;
+pub const MOVE: f32 = 0.4;
+const SHINE: f32 = 1.0;
+const SHINE_TIME: f32 = 0.5;
 const SHINE_W: f32 = 40.0;
 
 /// Campo da regra, nome curto e se é porcentagem.
@@ -67,7 +68,7 @@ pub fn record(sim: &StableSim<'_>) {
         let champion = (0..sim.entity_count()).filter_map(|i| sim.entity_at(i)).find(|e| e.is_champion() && e.team() == team);
         let Some(e) = champion else { continue };
         let all: Vec<String> =
-            (0..e.buff_count()).filter_map(|i| e.buff_at(i)).filter(|b| b.name().contains("serpen")).map(|b| format!("{} {}", b.name(), describe(&values(&b)))).collect();
+            (0..e.buff_count()).filter_map(|i| e.buff_at(i)).filter(|b| b.name().contains("serpen")).map(|b| format!("{} {}", b.name(), describe(&values(&b), |w| w))).collect();
         let now = all.join(" | ");
         if now != *last {
             log_line(&format!("buff do serpen: time {team} aos {}s: {now}", sim.tick() / 60));
@@ -84,7 +85,7 @@ pub fn record(sim: &StableSim<'_>) {
     for (team, now) in found.into_iter().enumerate() {
         let Some(now) = now else { continue };
         if seen.iter().rev().find(|(_, t, _)| *t == team).map(|(_, _, v)| *v) != Some(now) {
-            log_line(&format!("buff nos minions: time {team} aos {}s: {}", sim.tick() / 60, describe(&now)));
+            log_line(&format!("buff nos minions: time {team} aos {}s: {}", sim.tick() / 60, describe(&now, |w| w)));
         }
         seen.push((sim.tick() / 60, team, now));
     }
@@ -95,8 +96,8 @@ fn seen(all: &[(usize, usize, Values)], s: usize, t: usize) -> Option<Values> {
     all.iter().find(|(at, team, _)| *team == s && (t..t + 60).contains(at)).map(|(.., v)| *v)
 }
 
-/// Junta os atributos de mesmo valor: "3% AD/AP, 1% MOVE SPEED".
-fn describe(values: &Values) -> String {
+/// Junta os atributos de mesmo valor: "3% AD/AP, 1% MOVE SPEED". `say` traduz cada nome.
+fn describe(values: &Values, say: impl Fn(&'static str) -> &'static str) -> String {
     let mut groups: Vec<(String, Vec<&str>)> = Vec::new();
     for (value, (_, name, percent)) in values.iter().zip(STATS) {
         if *value <= 0 {
@@ -104,8 +105,8 @@ fn describe(values: &Values) -> String {
         }
         let amount = format!("{value}{}", if percent { "%" } else { "" });
         match groups.iter_mut().find(|(a, _)| *a == amount) {
-            Some((_, names)) => names.push(name),
-            None => groups.push((amount, vec![name])),
+            Some((_, names)) => names.push(say(name)),
+            None => groups.push((amount, vec![say(name)])),
         }
     }
     groups.iter().map(|(a, names)| format!("{a} {}", names.join("/"))).collect::<Vec<_>>().join(", ")
@@ -115,25 +116,31 @@ fn read(ctx: &StableClient<'_>, monster: Monster, s: usize) -> String {
     let rule = |name: &str| STATS.map(|(field, ..)| ctx.setting_get_i64(SettingTargetV1::GameSetting, &format!("{name}.{field}")).unwrap_or(0));
     match monster {
         // Permanente, para o time todo.
-        Monster::Serpen => describe(&rule("epic_permanent_stat")),
+        Monster::Serpen => describe(&rule("epic_permanent_stat"), say),
         // Só para os minions, e mais forte a cada Morgard que nasce.
         Monster::Morgard => {
             let now = focus::screen_second(ctx);
             // O que está mesmo nos minions vale mais que a conta pelas regras.
             if let Some(real) = seen(&lock(&SEEN), s, now) {
-                return minions(describe(&real));
+                return minions(&real, say);
             }
             let (base, more) = (rule("epic_minion_buff"), rule("epic_minion_buff_increase"));
             let again = timer::spawns(0, now).saturating_sub(1) as i64;
-            let text = describe(&std::array::from_fn(|i| base[i] + more[i] * again));
-            minions(text)
+            minions(&std::array::from_fn(|i| base[i] + more[i] * again), say)
         }
     }
 }
 
 /// Com as siglas de sempre, para caber no tamanho grande.
-fn minions(text: String) -> String {
-    if text.is_empty() { text } else { format!("MINIONS: {}", text.replace("ATTACK SPEED", "AS").replace("MOVE SPEED", "MS")) }
+fn minions(values: &Values, say: impl Fn(&'static str) -> &'static str) -> String {
+    let text = describe(values, |w| say(match w { "ATTACK SPEED" => "AS", "MOVE SPEED" => "MS", w => w }));
+    if text.is_empty() {
+        return text;
+    }
+    // "200 HP, 212% HP" = "200+212% HP".
+    let hp = format!(" {}", say("HP"));
+    let text = if text.matches(&hp).count() == 2 { text.replacen(&format!("{hp}, "), "+", 1) } else { text };
+    format!("{}: {text}", say("MINIONS"))
 }
 
 /// Antes do aviso, para ficar atrás dele.
@@ -148,7 +155,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
   #trail:color {{ width: 0px; ignore_event: true; }}
   #beam:color {{ width: 0px; ignore_event: true; }}
   #shine:color {{ y: {EDGE}px; width: 0px; height: {inner}px; color: #ffffff70; ignore_event: true; }}
-  #icon:image {{ y: 8px; width: 22px; height: 18px; sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/icons"; rect_tag: "serpen"; ignore_event: true; }}
+  #icon:image {{ y: 6px; width: 22px; height: 18px; sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/icons"; rect_tag: "serpen"; ignore_event: true; }}
   #text:label {{ @"asset/base/style/main#bold_label"; align_x: Center; align_y: Center; text: ""; ignore_event: true; }}
   {}
 }}"##,
@@ -171,7 +178,7 @@ pub fn start(ctx: &mut StableClient<'_>, monster: Monster, s: usize, id: &str) -
     // O ícone encosta no texto, e os dois juntos ficam no meio.
     let x = (W - TEXT_W - 34.0) / 2.0;
     set(ctx, &node("icon"), &format!(r#"x: {x}px; rect_tag: "{id}";"#));
-    set(ctx, &node("text"), &format!("x: {}px; y: {EDGE}px; width: {TEXT_W}px; height: {}px; {}", x + 30.0, crisp(size, 26.0), font(size)));
+    set(ctx, &node("text"), &format!("x: {}px; y: {EDGE}px; width: {TEXT_W}px; height: {}px; {}", x + 30.0, crisp(size, H - 2.0 * EDGE), font(size)));
     ctx.ui_set_text(&node("text"), &text);
     !text.is_empty()
 }
@@ -184,31 +191,32 @@ fn out(t: f32, leave: f32) -> f32 {
 
 /// Um quadro: `bottom` = onde o aviso termina; `leave` = quando ele começa a sair; `x` = até onde a linha do
 /// aviso pintou, do lado `s`; `ray` = quanto o raio da borda já andou. Cores da moldura, das letras e do fundo,
-/// antes e depois da linha.
-pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32, s: usize, (x, ray): (f32, f32), [old, new]: [&[&str; 3]; 2]) {
+/// antes e depois da linha. Devolve quanto da caixa aparece embaixo do aviso.
+pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32, s: usize, (x, ray): (f32, f32), [old, new]: [&[&str; 3]; 2]) -> f32 {
     let k = out(time, leave);
-    ctx.ui_set_visible(ROOT, k > 0.0);
+    show(ctx, ROOT, k > 0.0);
     if k == 0.0 {
-        return;
+        return 0.0;
     }
-    set(ctx, ROOT, &format!("y: {}px;", (bottom - H + (H - JOIN) * k).round()));
+    put(ctx, ROOT, &format!("y: {}px;", (bottom - H + (H - JOIN) * k).round()));
     // O ícone fica na ponta esquerda, e o texto no meio: mudam quando a linha passa por eles.
     let icon = if s == 0 { x / 40.0 } else { (x - W + 40.0) / 40.0 };
     let (icon, text) = (theme::blend(old[1], new[1], icon), theme::blend(old[1], new[1], (x - W * 0.25) / (W * 0.5)));
     for (node, color) in [("frame", old[0]), ("bg", old[2]), ("icon", &icon), ("text", &text)] {
-        set(ctx, &format!("{ROOT}.{node}"), &format!("color: {color};"));
+        put(ctx, &format!("{ROOT}.{node}"), &format!("color: {color};"));
     }
     let to = (x - EDGE).clamp(0.0, W - 2.0 * EDGE);
     let on = if to < W - 2.0 * EDGE { 1.0 } else { 0.0 };
     slain::draw_ray(ctx, &format!("{ROOT}.painted"), ROOT, s, (W, H), 0.0, ray, new[0]);
     for (node, from, color) in [("team", 0.0, new[2].to_string()), ("trail", to - TRAIL * on, format!("#ffffff{}", SOFT[1])), ("beam", to - BEAM * on, format!("#ffffff{}", SOFT[0]))] {
         let from = from.max(0.0);
-        place(ctx, &format!("{ROOT}.{node}"), s, (EDGE + from, EDGE, to - from, H - 2.0 * EDGE), &format!("color: {color};"));
+        put_at(ctx, &format!("{ROOT}.{node}"), s, (EDGE + from, EDGE, to - from, H - 2.0 * EDGE), &format!("color: {color};"));
     }
     let run = (time - SHINE) / SHINE_TIME;
     let (from, room) = (EDGE, W - 2.0 * EDGE);
     let (a, b) = ((run * (room + SHINE_W) - SHINE_W).clamp(0.0, room).round(), (run * (room + SHINE_W)).clamp(0.0, room).round());
-    set(ctx, &format!("{ROOT}.shine"), &format!("x: {}px; width: {}px;", from + a, b - a));
+    put(ctx, &format!("{ROOT}.shine"), &format!("x: {}px; width: {}px;", from + a, b - a));
+    (H - JOIN) * k
 }
 
 #[cfg(test)]
@@ -221,11 +229,14 @@ mod tests {
 
     #[test]
     fn buffs_are_complete_and_fit_in_the_large_size() {
-        assert_eq!(describe(&[0; 13]), "");
-        assert_eq!(describe(&SERPEN), "3% AD/AP/ARMOR/MR, 1% MOVE SPEED");
-        assert_eq!(minions(describe(&MORGARD)), "MINIONS: 40 AD, 200 HP, 200% HP, 20% AS/MS");
-        for text in [describe(&SERPEN), minions(describe(&MORGARD))] {
-            assert_eq!(theme::fit(&text, TEXT_W, 20), (20, text));
+        assert_eq!(describe(&[0; 13], |w| w), "");
+        assert_eq!(describe(&SERPEN, |w| w), "3% AD/AP/ARMOR/MR, 1% MOVE SPEED");
+        assert_eq!(minions(&MORGARD, |w| w), "MINIONS: 40 AD, 200+200% HP, 20% AS/MS");
+        for column in 0..crate::lang::COLUMNS {
+            let say = |w| crate::lang::word(column, w);
+            for text in [describe(&SERPEN, say), minions(&MORGARD, say)] {
+                assert_eq!(theme::fit(&text, TEXT_W, 20), (20, text));
+            }
         }
     }
 

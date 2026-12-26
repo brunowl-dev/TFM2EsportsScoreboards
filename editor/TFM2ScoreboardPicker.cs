@@ -1,6 +1,6 @@
 // TFM2 Esports Scoreboards: escolha do placar (pt/en/ko/zh). Código escrito pelo Claude (IA).
 // Compila com o csc do .NET Framework 4 que já vem no Windows (ver build.bat): C# 5, sem $"" nem ?.
-// Grava theme=<id> e pixel=0|1 (fonte 8-bit) em %APPDATA%\TFM2EsportsScoreboards\config.ini; o mod relê a cada meio segundo.
+// Grava theme=<id>, pixel=0|1 (fonte 8-bit) e local=0|1 (idioma da liga) em %APPDATA%\TFM2EsportsScoreboards\config.ini; o mod relê a cada meio segundo.
 
 using System;
 using System.Collections.Generic;
@@ -33,15 +33,17 @@ namespace TFM2ScoreboardPicker
             return "";
         }
 
-        static void Write(string theme, bool pixel)
+        static void Write(string theme, bool pixel, bool local)
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllText(FilePath, "theme=" + theme + "\r\npixel=" + (pixel ? "1" : "0") + "\r\n", new UTF8Encoding(false));
+            File.WriteAllText(FilePath, "theme=" + theme + "\r\npixel=" + (pixel ? "1" : "0") + "\r\nlocal=" + (local ? "1" : "0") + "\r\n", new UTF8Encoding(false));
         }
 
-        public static string Theme { get { return Read("theme"); } set { Write(value, Pixel); } }
+        public static string Theme { get { return Read("theme"); } set { Write(value, Pixel, Local); } }
         /// Fonte 8-bit por cima de qualquer placar. Ligada para quem nunca escolheu.
-        public static bool Pixel { get { return Read("pixel") != "0"; } set { Write(Theme, value); } }
+        public static bool Pixel { get { return Read("pixel") != "0"; } set { Write(Theme, value, Local); } }
+        /// Textos em coreano na LCK, chinês na LPL e português no CBLOL; o resto em inglês. A mesma chave do EsportsDraft.
+        public static bool Local { get { return Read("local") == "1"; } set { Write(Theme, Pixel, value); } }
     }
 
     /// Um placar: a barra real (imagem do mod) com textos de exemplo.
@@ -245,7 +247,7 @@ namespace TFM2ScoreboardPicker
                 .Select(v => keys.Select((k, n) => n).ToDictionary(n => keys[n], n => v[n])).ToList();
 
             var top = new Panel { Dock = DockStyle.Top, Height = 48 };
-            var hint = new Label { AutoSize = true, Location = new Point(752, 14) };
+            var hint = new Label { AutoSize = true, Location = new Point(1010, 14) };
             hint.Text = L("Clique em um placar. Ele muda na hora, mesmo com a partida aberta.",
                 "Click a scoreboard. It changes right away, even during a match.",
                 "스코어보드를 클릭하세요. 경기 중에도 바로 바뀝니다.",
@@ -271,7 +273,12 @@ namespace TFM2ScoreboardPicker
             Button teams = MakeButton(L("Cores dos times", "Team colors", "팀 색상", "队伍颜色"), 160);
             teams.Location = new Point(574, 9);
             teams.Click += delegate { Try(() => { using (var f = new TeamColors()) f.ShowDialog(this); }); };
-            top.Controls.AddRange(new Control[] { hint, create, edit, delete, pixel, teams });
+            var local = new CheckBox { AutoSize = true, Location = new Point(752, 13), Text = L("Idioma da liga (LCK, LPL, CBLOL)", "League language (LCK, LPL, CBLOL)", "리그 언어 (LCK, LPL, CBLOL)", "赛区语言（LCK、LPL、CBLOL）"), Checked = Config.Local };
+            local.CheckedChanged += delegate
+            {
+                if (local.Checked != Config.Local && !Try(() => Config.Local = local.Checked)) local.Checked = Config.Local;
+            };
+            top.Controls.AddRange(new Control[] { hint, create, edit, delete, pixel, teams, local });
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = 34 };
             status.AutoSize = true;
             status.Location = new Point(12, 7);

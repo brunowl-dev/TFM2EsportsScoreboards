@@ -43,6 +43,13 @@ public static class Art {
       }
     }
   }
+  // O preto e o quase preto viram branco; as outras cores ficam.
+  public static void Lighten(Bitmap b) {
+    for (int y = 0; y < b.Height; y++) for (int x = 0; x < b.Width; x++) {
+      Color c = b.GetPixel(x, y);
+      if (c.A > 0 && Math.Max(c.R, Math.Max(c.G, c.B)) < 90) b.SetPixel(x, y, Color.FromArgb(c.A, 242, 242, 242));
+    }
+  }
   // Brilho pontilhado na cor da liga, mais forte embaixo.
   public static void Glow(Bitmap dst, Rectangle r, Color c) {
     for (int y = 0; y < r.Height; y++) for (int x = 0; x < r.Width; x++) {

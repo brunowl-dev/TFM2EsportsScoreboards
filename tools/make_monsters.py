@@ -13,9 +13,9 @@ from pathlib import Path
 BUNDLE = r"C:\Program Files (x86)\Steam\steamapps\common\Teamfight Manager2\bundle.game_data"
 OUT = Path(__file__).resolve().parent.parent / "mod/tfm2_esports_scoreboards/aseprite_resources/ui"
 PATH = b"asset/base/aseprite_resources/ingame/"
-W, H = 191, 104
+W, H = 150, 76
 # Nome, arquivo no jogo, ampliação e quanto do quadro fica acima do centro do sprite.
-MONSTERS = [("morgard", b"epic", 1, 68), ("serpen", b"serpen", 2, 84)]
+MONSTERS = [("morgard", b"epic", 1, 67), ("serpen", b"serpen", 2, 74)]
 
 
 def entry(m, name, magic):
@@ -76,7 +76,9 @@ for i, (tag, zoom, up, sheet, r) in enumerate(frames):
         line = bytearray(W * 4)
         if 0 <= row - top < h * zoom:
             source = sheet[y + (row - top) // zoom]
-            line[left * 4:(left + w * zoom) * 4] = b"".join(source[c * 4:c * 4 + 4] * zoom for c in range(x, x + w))
+            art = b"".join(source[c * 4:c * 4 + 4] * zoom for c in range(x, x + w))[max(0, -left) * 4:]
+            art = art[:(W - max(0, left)) * 4]  # os cacos voam para fora do quadro
+            line[max(0, left) * 4:max(0, left) * 4 + len(art)] = art
         out += b"\0" + line
     images[tag] = {"x": 0, "y": i * H / total, "w": 1, "h": H / total}
 png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, total, 8, 6, 0, 0, 0))

@@ -14,6 +14,9 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.20.0 (2026-12-26): aviso menor e mais rápido, menos custo por quadro, siglas próprias, idioma da liga e patrocinadores. **Falta ver** no jogo
+(log: `perf:`, `recusado`).
+
 v0.19.5 (2026-12-26): mapas vencidos também em exibição (lá só há o número do mapa, sem partida). **Falta ver** no jogo (log: `serie:`).
 
 v0.19.4 (2026-12-26): mapa pulado conta na série, pelo placar da tela de resultado (o log do autor confirmou a leitura).
@@ -128,6 +131,30 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   e depois os mapas vistos acabar. Se a conta não fecha, ficam os quadrados do jogo.
 - `config.ini` (`theme=<id>`) é relido a cada 0,5 s: o visual troca com a partida aberta.
 
+## Custo por quadro
+
+- Pedido do autor (2026-12-26): o FPS cai nas teamfights. O log tem uma linha `perf:` a cada 20 s, com e sem o aviso na tela: FPS, tempo médio do
+  mod por quadro e o pior. A 60 FPS o quadro tem 16,7 ms. **Não dizer que melhorou sem comparar essas linhas numa partida.**
+- Animações usam `theme::put`, `put_at` e `show`, que só chamam o jogo quando o valor muda. Só em nós nossos; se outro caminho escrever neles, `theme::forget`.
+- Ler um campo de um registro é caro: o time de cada atleta do save dava 400 ms de tela parada no começo da partida. Filtrar pelo nome antes.
+
+## Siglas (`tags.tsv`)
+
+- Têm que funcionar sem o EsportsNames (pedido do autor). Ordem: a do label (EsportsNames), a da nossa lista, as 4 primeiras letras do nome.
+
+## Idioma da liga (`lang.rs`)
+
+- Pedido do autor: LCK em coreano, LPL em chinês, CBLOL em português; internacionais, LEC, LCS e o resto em inglês. Opcional: caixa no seletor, `local=1` no
+  `config.ini`, desligada por padrão. A mesma chave e as mesmas ligas do EsportsDraft: mudou um, mudar o outro.
+- Texto nosso novo: `say("...")` e uma linha em `WORDS`. A Noto chinesa vem antes da coreana nas listas de `font/set`.
+
+## Patrocinadores (`sponsors.tsv`)
+
+- Pedido do autor: no bloco do foco, o logo do evento se reveza com os patrocinadores reais da liga em 2026, 8 s cada. Imagens: `tools/make_sponsors.ps1`, das
+  bases em `referencias/patrocinadores` (fora do git). Nada de marca no Power Play.
+- Ficaram fora por falta de um logo confiável: Secretlab e HyperX. Na LCP não achamos patrocinador comercial.
+- São marcas de terceiros: se alguma reclamar, apagar da tabela e rodar o script.
+
 ## Entrada (`intro.rs`)
 
 - Pedido do autor (2026-12-26): os elementos entram na tela no começo da partida, como no EsportsDraft.
@@ -227,7 +254,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 ## Morgard e Serpen mortos (`slain.rs`)
 
-- Pedido do autor, como nas transmissões: uma faixa sai de trás da barra com o monstro, que vira pedra, e o nome do time (7,9 s), e volta para
+- Pedido do autor, como nas transmissões: uma faixa sai de trás da barra com o monstro, que vira pedra, e o nome do time (5,7 s), e volta para
   trás da barra. Depois da do Morgard entra o Power Play (`draw_entry`), refeito em 2026-12-26 porque ele achou a entrada mal construída: uma linha
   desce e constrói o quadro, outra o atravessa e revela tudo já no lugar, e o raio do aviso (`slain::draw_ray`) deixa a moldura na cor do time. No fim do
   buff ele sobe para fora da tela. O autor não quis a faixa voando até o canto.
@@ -243,6 +270,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - A linha que revela o logo segue até o fim do aviso e da caixa do buff e pinta só o **interior** na cor do time (`FILL` = quanto escurece, para o nome
   e o logo aparecerem). Fina, de 2 px: a grossa ele achou forte demais. As molduras quem pinta é um raio de luz da cor do time, um em cada caixa
   (`draw_ray`), que sai com a linha no meio do caminho e fecha a volta depois dela ("pra dar um tchan").
+- Menor e mais rápido desde a v0.20.0 (pedido do autor: cobria os abates numa teamfight). A lista de abates do jogo (`ingame.kills`) desce enquanto ele
+  está na tela e volta depois.
 - Gatilhos: Morgard = o aviso de buff apareceu; Serpen = o contador do topo subiu. Nos 3 s depois de a tela abrir, não há aviso.
 - Mortes quase juntas entram numa fila (`queue`), um aviso depois do outro. Antes, a segunda se perdia (o autor viu: Morgard e Serpen com 4 s de diferença). O do Morgard vai para a frente da
   fila (pedido do autor). O aviso usa o nome completo do time, não a sigla (pedido do autor).

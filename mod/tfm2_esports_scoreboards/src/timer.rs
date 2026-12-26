@@ -13,6 +13,7 @@ use mod_api_stable::{EntityKindV1, SettingTargetV1, StableClient, StableSim};
 
 use crate::focus::screen_second;
 use crate::theme::{blend, crisp, font, narrow_font, set};
+use crate::lang::say;
 use crate::{lock, log_line};
 
 /// Lado a lado, vão até onde a barra começa.
@@ -115,8 +116,8 @@ fn root(m: &Monster) -> String {
 pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     // O Serpen primeiro: ele passa por trás da caixa do Morgard ao entrar.
     for m in MONSTERS.iter().rev() {
-        let label = |id: &str, text: &str| {
-            format!(r#"#{id}:label {{ @"asset/base/style/main#bold_label"; align_x: Center; align_y: Center; text: "{text}"; color: {}; visible: false; ignore_event: true; }}"#, m.colors[0])
+        let label = |id: &str| {
+            format!(r#"#{id}:label {{ @"asset/base/style/main#bold_label"; align_x: Center; align_y: Center; text: ""; color: {}; visible: false; ignore_event: true; }}"#, m.colors[0])
         };
         let source = format!(
             r##"sb_timer_{id}:empty {{ x: {X}px; y: {HIDDEN}px; width: {W}px; height: {H}px; ignore_event: true;
@@ -132,8 +133,8 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
             light = m.colors[0],
             edge = m.colors[1],
             back = m.colors[2],
-            l0 = label("l0", m.name),
-            l1 = label("l1", "HAS SPAWNED"),
+            l0 = label("l0"),
+            l1 = label("l1"),
         );
         log_line(&format!("relogio {}: {}", m.id, ctx.ui_spawn_source("ingame.header", &source)));
     }
@@ -330,7 +331,10 @@ impl Timer {
             put(".icon", format!("x: {ix}px; y: {iy}px; width: {iw}px; height: {ih}px;"));
             // x, largura e, por linha, y, altura e tamanho.
             let (tx, tw, lines) = if roomy { (44.0, W - 48.0, [(7.0, 21.0, 20), (28.0, 14.0, 12)]) } else { (42.0, NARROW - 46.0, [(9.0, 14.0, 12), (25.0, 12.0, 10)]) };
+            let texts = [say(m.name), say(if row.alive { "ALIVE" } else if roomy { "HAS SPAWNED" } else { "SPAWNED" })];
             for (i, (ty, th, size)) in lines.into_iter().enumerate() {
+                // Quatro letras orientais não cabem na caixa estreita no tamanho das nossas.
+                let size = if roomy || texts[i].is_ascii() { size } else { 10 };
                 let lit = if i == 0 && row.named { 1.0 } else { row.told };
                 put(&format!(".l{i}"), format!("color: {}; x: {tx}px; y: {ty}px; width: {tw}px; height: {}px; {}", blend(&back, m.colors[0], lit), crisp(size, th), narrow_font(size)));
             }
@@ -341,9 +345,10 @@ impl Timer {
                     ctx.ui_set_visible(&format!("{root}.{line}"), show);
                 }
             }
-            let text = if row.alive { "ALIVE" } else if roomy { "HAS SPAWNED" } else { "SPAWNED" };
-            if written.insert(format!("{root}.l1 text"), text.into()).as_deref() != Some(text) {
-                ctx.ui_set_text(&format!("{root}.l1"), text);
+            for (i, text) in texts.into_iter().enumerate() {
+                if written.insert(format!("{root}.l{i} text"), text.into()).as_deref() != Some(text) {
+                    ctx.ui_set_text(&format!("{root}.l{i}"), text);
+                }
             }
         }
     }

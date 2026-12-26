@@ -20,6 +20,8 @@
 - **Câmeras dos jogadores**: a foto do jogador em foco e a do adversário direto da rota. Sem foto na
   database, aparece o campeão.
 - **Jogador em foco**: vida, atributos, KDA e habilidades com a recarga, junto do logo do campeonato.
+- **Patrocinadores**: o logo do campeonato se reveza com os dos patrocinadores da liga.
+- **Idioma da liga** (opcional): LCK em coreano, LPL em chinês e CBLOL em português.
 - **Morgard Power Play**: enquanto um time tem o buff, mostra o tempo que falta e o ouro que o time fez com ele.
 - **Botões dos jogadores e janelas do mouse**: os do jogo, no mesmo estilo do placar.
 - **Placar da série**: um quadrado por vitória necessária, preenchido a cada mapa vencido.
@@ -40,8 +42,8 @@ As câmeras e o jogador em foco aparecem na partida em tela cheia.
   ação e pode errar. Ao clicar em um jogador ou usar F1 a F10, ele segue a sua escolha.
 - **Outros mods de interface:** não use junto com mods que redesenham o topo da partida, como o Champion
   Panel (interface estilo Dota 2).
-- **Siglas dos times:** vêm do mod [Esports Names](https://github.com/brunowl-dev/EsportsNames). Sem ele, aparece
-  o nome completo.
+- **Siglas dos times:** o mod já traz as de times reais e usa as 4 primeiras letras do nome para os outros. Com o
+  [Esports Names](https://github.com/brunowl-dev/EsportsNames), valem as que você escolher nele.
 
 ### Compilar
 
@@ -75,6 +77,8 @@ pasta padrão da Steam, passe o caminho: `install.bat "D:\Jogos\Teamfight Manage
 - **Player cams**: the photo of the player in focus and of their direct lane opponent. If the database has
   no photo, the champion is shown instead.
 - **Player in focus**: health, stats, KDA and skills with their cooldowns, with the event logo.
+- **Sponsors**: the event logo takes turns with the logos of the league's sponsors.
+- **League language** (optional): LCK in Korean, LPL in Chinese and CBLOL in Portuguese.
 - **Morgard Power Play**: while a team has the buff, shows the time left and the gold the team made with it.
 - **Player buttons and hover windows**: the game's own, restyled to match the scoreboard.
 - **Series score**: one box per win needed, filled in as each game is won.
@@ -95,8 +99,8 @@ The cams and the player in focus appear in the fullscreen match view.
   action and can be wrong. If you click a player or use F1 to F10, it follows your choice.
 - **Other interface mods:** do not use it with mods that redraw the top of the match screen, such as
   Champion Panel (Dota 2 style interface).
-- **Team tags:** they come from the [Esports Names](https://github.com/brunowl-dev/EsportsNames) mod. Without it,
-  the full team name is shown.
+- **Team tags:** the mod ships with tags for real teams and uses the first 4 letters of the name for the others. With
+  [Esports Names](https://github.com/brunowl-dev/EsportsNames), the tags you pick there are used.
 
 ### Building
 

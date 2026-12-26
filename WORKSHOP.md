@@ -11,6 +11,9 @@ O placar das transmissões de LoL dentro do Teamfight Manager 2, em pixel art.
 [*][b]Relógio dos objetivos[/b]: quanto falta para o Morgard e o Serpen nascerem.
 [*][b]Patch[/b]: o patch de balanceamento atual do seu save aparece em cima do jogador em foco.
 [*][b]Fonte à sua escolha[/b]: 8-bit em todos os placares ou uma no estilo de cada liga.
+[*][b]Patrocinadores[/b]: o logo do campeonato se reveza com os dos patrocinadores da liga.
+[*][b]Idioma da liga[/b]: se quiser, LCK em coreano, LPL em chinês e CBLOL em português. É uma caixa no seletor.
+[*][b]Siglas dos times[/b]: já vêm no mod, sem precisar de outro.
 [*][b]Crie o seu[/b]: escolha as cores e os logos, e a imagem vira pixel art. Reinicie o jogo depois de criar ou editar.
 [*][b]Câmeras[/b] com a foto do jogador em foco e do adversário de rota. Sem foto, aparece o campeão.
 [*][b]Jogador em foco[/b]: vida, atributos, KDA e recarga das habilidades.
@@ -34,7 +37,7 @@ O placar das transmissões de LoL dentro do Teamfight Manager 2, em pixel art.
 [/list]
 Se algo ficar torto, desligue um mod por vez e me conte qual foi nos comentários.
 
-[b]Usados junto nos meus testes[/b]: Riot Games Item Expansion Pack (6 itens, as câmeras se ajustam), Esports Names (dá as siglas dos times; sem ele aparece o nome completo), Real Sponsors, Item Scroller, Smarter Combat AI, Lane AI Sync, Lane Lock, Draft Brain, Drafter's Toolbox e Transfer & Salary Rework.
+[b]Usados junto nos meus testes[/b]: Riot Games Item Expansion Pack (6 itens, as câmeras se ajustam), Esports Names (para escolher as siglas dos times), Real Sponsors, Item Scroller, Smarter Combat AI, Lane AI Sync, Lane Lock, Draft Brain, Drafter's Toolbox e Transfer & Salary Rework.
 
 [b]Limitações[/b]
 [list]
@@ -57,6 +60,9 @@ LoL broadcast scoreboards inside Teamfight Manager 2, in pixel art.
 [*][b]Objective timers[/b]: time until Morgard and Serpen spawn.
 [*][b]Patch[/b]: the current balance patch of your save is shown above the focused player.
 [*][b]Pick the font[/b]: 8-bit on every scoreboard, or one in the style of each league.
+[*][b]Sponsors[/b]: the event logo takes turns with the logos of the league's sponsors.
+[*][b]League language[/b]: optionally, LCK in Korean, LPL in Chinese and CBLOL in Portuguese. It is a checkbox in the picker.
+[*][b]Team tags[/b]: included, no other mod needed.
 [*][b]Make your own[/b]: pick colors and logos, and images become pixel art. Restart the game after creating or editing one.
 [*][b]Player cams[/b] with the photo of the player in focus and their lane opponent. Without a photo, the champion is shown.
 [*][b]Player in focus[/b]: health, stats, KDA and skill cooldowns.
@@ -80,7 +86,7 @@ LoL broadcast scoreboards inside Teamfight Manager 2, in pixel art.
 [/list]
 If something looks off, disable one mod at a time and tell me which one in the comments.
 
-[b]Used together in my tests[/b]: Riot Games Item Expansion Pack (6 items, the cams adjust), Esports Names (provides team tags; without it the full name is shown), Real Sponsors, Item Scroller, Smarter Combat AI, Lane AI Sync, Lane Lock, Draft Brain, Drafter's Toolbox and Transfer & Salary Rework.
+[b]Used together in my tests[/b]: Riot Games Item Expansion Pack (6 items, the cams adjust), Esports Names (to pick the team tags), Real Sponsors, Item Scroller, Smarter Combat AI, Lane AI Sync, Lane Lock, Draft Brain, Drafter's Toolbox and Transfer & Salary Rework.
 
 [b]Limitations[/b]
 [list]
@@ -98,5 +104,5 @@ The mod does not change your save: it only reads the team logos in it.
 
 ---
 
-Mod de fã, sem vínculo com a Riot Games, a Team Samoyed ou as ligas; nomes e logos pertencem aos seus donos. / Fan-made mod, not affiliated with Riot Games, Team Samoyed or the leagues; names and logos belong to their owners.
+Mod de fã, sem vínculo com a Riot Games, a Team Samoyed, as ligas ou os patrocinadores; nomes e logos pertencem aos seus donos. / Fan-made mod, not affiliated with Riot Games, Team Samoyed, the leagues or the sponsors; names and logos belong to their owners.
 Código escrito pelo Claude (IA da Anthropic) / Code written by Claude (Anthropic AI): https://github.com/brunowl-dev/TFM2EsportsScoreboards

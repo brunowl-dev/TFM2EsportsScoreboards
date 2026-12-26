@@ -1,0 +1,48 @@
+# Patrocinadores do bloco do jogador em foco: monta aseprite_resources/ui/sponsors e sponsors_hd, um quadro por marca de
+# cada liga (src/sponsors.tsv), do mesmo tamanho e com o mesmo brilho dos logos do evento.
+# Marcas: referencias/patrocinadores/<marca>.png (Wikipedia e Wikimedia Commons, 960 px).
+# Rodar ao mudar a tabela: powershell -ExecutionPolicy Bypass -File tools\make_sponsors.ps1
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+Add-Type -ReferencedAssemblies System.Drawing -Path (Join-Path $PSScriptRoot '..\editor\Art.cs')
+$root = Split-Path $PSScriptRoot -Parent
+$mod = Join-Path $root 'mod\tfm2_esports_scoreboards'
+$ui = Join-Path $mod 'aseprite_resources\ui'
+$line = @{}
+Import-Csv (Join-Path $mod 'src\themes.tsv') -Delimiter "`t" | ForEach-Object { $line[$_.id] = [Drawing.ColorTranslator]::FromHtml($_.line.Substring(0, 7)) }
+# Marcas escuras, que sumiriam no fundo: inteiras em branco, ou so as letras pretas.
+$white = 'kia', 'gillette', 'logitech', 'samsung'
+$light = 'aws', 'operagx'
+
+$cells = foreach ($l in Get-Content (Join-Path $mod 'src\sponsors.tsv')) {
+  $id, $brands = $l.Trim() -split "`t"; $n = 0
+  foreach ($b in $brands -split ',') { [pscustomobject]@{ tag = "${id}_$n"; id = $id; brand = $b }; $n++ }
+}
+$W = 175; $H = 64; $K = 4
+$sheet = New-Object Drawing.Bitmap $W, (($H + 1) * $cells.Count)
+$hd = New-Object Drawing.Bitmap ($W * $K), (($H * $K + 4) * $cells.Count)
+$images = [ordered]@{}; $hdImages = [ordered]@{}
+for ($i = 0; $i -lt $cells.Count; $i++) {
+  $c = $cells[$i]; $y = $i * ($H + 1); $hy = $i * ($H * $K + 4)
+  $src = New-Object Drawing.Bitmap (Join-Path $root "referencias\patrocinadores\$($c.brand).png")
+  if ($c.brand -in $light) { [Art]::Lighten($src) }
+  $color = if ($c.brand -in $white) { [Drawing.ColorTranslator]::FromHtml('#f2f2f2') } else { [Drawing.Color]::Empty }
+  $box = [Art]::Bounds($src, 1)
+  $logo = $src.Clone($box, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  # As marcas compridas ficam mais baixas, para todas terem peso parecido.
+  $scale = [Math]::Min([Math]::Min(500 / $box.Width, 160 / $box.Height), [Math]::Sqrt(48000 / ($box.Width * $box.Height)))
+  $lw = $box.Width * $scale; $lh = $box.Height * $scale
+  [Art]::Glow($sheet, [Drawing.Rectangle]::new(0, $y, $W, $H), $line[$c.id])
+  $pw = [int]($lw / $K); $ph = [int]($lh / $K)
+  [Art]::Stamp($sheet, $logo, [int](($W - $pw) / 2), ($y + [int](($H - $ph) / 2)), $pw, $ph, $color, 110)
+  [Art]::SoftGlow($hd, [Drawing.Rectangle]::new(0, $hy, $W * $K, $H * $K), $line[$c.id])
+  [Art]::Soft($hd, $logo, [Drawing.RectangleF]::new(($W * $K - $lw) / 2, $hy + ($H * $K - $lh) / 2, $lw, $lh), $color, 4)
+  $images[$c.tag] = [ordered]@{ x = 0; y = $y / $sheet.Height; w = 1; h = $H / $sheet.Height }
+  $hdImages[$c.tag] = [ordered]@{ x = 0; y = $hy / $hd.Height; w = 1; h = $H * $K / $hd.Height }
+  $logo.Dispose(); $src.Dispose()
+}
+foreach ($s in @(@('sponsors', $sheet, $images), @('sponsors_hd', $hd, $hdImages))) {
+  $s[1].Save((Join-Path $ui "$($s[0])#sheet.png"))
+  [IO.File]::WriteAllText((Join-Path $ui "$($s[0])#data.sprite_sheet"), (@{ images = $s[2] } | ConvertTo-Json -Depth 4))
+}
+"$($cells.Count) quadros"

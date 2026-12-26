@@ -1,8 +1,9 @@
 //! Visuais (themes.tsv) e o topo do placar. As cores saem da tabela; a barra e os logos, das
 //! imagens geradas em tools/. Tudo em pixels fixos: serve igual para `ingame` e `ingame_c`.
 
+use std::collections::HashMap;
 use std::path::Path;
-use std::sync::{LazyLock, RwLock};
+use std::sync::{LazyLock, Mutex, RwLock};
 
 use mod_api_stable::StableClient;
 
@@ -265,6 +266,19 @@ pub fn logo(t: &Theme) -> String {
     if smooth(t) { hd_image(t, "logo") } else { format!("sample_linear: false; {}", image(t, "logo", "")) }
 }
 
+/// Patrocinadores de cada liga no mundo real, em 2026 (tools/make_sponsors.ps1).
+const SPONSORS: &str = include_str!("sponsors.tsv");
+
+pub fn sponsor_count(t: &Theme) -> usize {
+    SPONSORS.lines().filter_map(|l| l.split_once('\t')).find(|(id, _)| *id == t.id).map_or(0, |(_, brands)| brands.split(',').count())
+}
+
+/// O patrocinador `n` da liga, no lugar do logo do evento.
+pub fn sponsor(t: &Theme, n: usize) -> String {
+    let (linear, file) = if smooth(t) { (true, "sponsors_hd") } else { (false, "sponsors") };
+    format!(r#"sample_linear: {linear}; source: "asset/{}/aseprite_resources/ui/{file}"; rect_tag: "{}_{n}";"#, crate::MOD_ID, t.id)
+}
+
 /// Símbolo liso no meio da barra. Ela já traz o pixelado: um pedaço de placa igual ao dela o cobre.
 /// `reach` = até onde a barra vai, a partir do meio (ver `opening`).
 pub fn draw_symbol(ctx: &mut StableClient<'_>, t: &Theme, reach: f32) {
@@ -332,13 +346,52 @@ pub fn set(ctx: &mut StableClient<'_>, path: &str, props: &str) {
 
 /// Posiciona um nó a `x` pixels da borda de fora do lado dele (espelha o vermelho).
 pub fn place(ctx: &mut StableClient<'_>, path: &str, side: usize, r: (f32, f32, f32, f32), extra: &str) {
-    let (x, y, w, h) = r;
+    set(ctx, path, &rect(side, r, extra));
+}
+
+fn rect(side: usize, (x, y, w, h): (f32, f32, f32, f32), extra: &str) -> String {
     let x = if side == 0 { x.round() } else { -x.round() };
-    set(
-        ctx,
-        path,
-        &format!("anchor_x: {side}; pivot_x: {side}; anchor_y: 0; pivot_y: 0; x: {x}px; y: {y}px; width: {w}px; height: {h}px; {extra}"),
-    );
+    format!("anchor_x: {side}; pivot_x: {side}; anchor_y: 0; pivot_y: 0; x: {x}px; y: {y}px; width: {w}px; height: {h}px; {extra}")
+}
+
+/// O que as animações escreveram por último em cada nó: num quadro em que ele não muda, o jogo não é chamado.
+/// Só para nós nossos, porque o jogo mexe nos dele. `forget` depois de escrever neles por outro caminho.
+static DRAWN: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(Default::default);
+
+pub fn forget() {
+    crate::lock(&DRAWN).clear();
+}
+
+/// true = `value` é diferente do último em `key`.
+fn changed(key: &str, value: &str) -> bool {
+    let mut drawn = crate::lock(&DRAWN);
+    match drawn.get_mut(key) {
+        Some(last) if last == value => return false,
+        Some(last) => *last = value.into(),
+        None => {
+            drawn.insert(key.into(), value.into());
+        }
+    }
+    true
+}
+
+/// `set` para usar a cada quadro.
+pub fn put(ctx: &mut StableClient<'_>, path: &str, props: &str) {
+    if changed(path, props) {
+        set(ctx, path, props);
+    }
+}
+
+/// `place` para usar a cada quadro.
+pub fn put_at(ctx: &mut StableClient<'_>, path: &str, side: usize, r: (f32, f32, f32, f32), extra: &str) {
+    put(ctx, path, &rect(side, r, extra));
+}
+
+/// `ui_set_visible` para usar a cada quadro.
+pub fn show(ctx: &mut StableClient<'_>, path: &str, visible: bool) {
+    if changed(&format!("{path} visible"), if visible { "1" } else { "0" }) {
+        ctx.ui_set_visible(path, visible);
+    }
 }
 
 /// Placar de abates e relógio: brancos em todas as transmissões.
@@ -796,6 +849,17 @@ mod tests {
     }
 
     #[test]
+    fn every_sponsor_has_an_image() {
+        let sheets = [include_str!("../aseprite_resources/ui/sponsors#data.sprite_sheet"), include_str!("../aseprite_resources/ui/sponsors_hd#data.sprite_sheet")];
+        let themes = parse(include_str!("themes.tsv"));
+        for t in &themes {
+            assert!((0..sponsor_count(t)).all(|n| sheets.iter().all(|s| s.contains(&format!("\"{}_{n}\"", t.id)))), "{}", t.id);
+        }
+        let with = themes.iter().filter(|t| sponsor_count(t) > 0).count();
+        assert_eq!((with, sponsor_count(&themes[0])), (SPONSORS.lines().count(), 0));
+    }
+
+    #[test]
     fn each_side_of_the_bar_gets_its_color() {
         assert_eq!((dye_x(0, 650.0, 650.0), dye_x(1, 650.0, 650.0)), (310.0, 960.0));
         // Na abertura, as duas pontas de fora andam juntas.
@@ -807,6 +871,12 @@ mod tests {
         assert_eq!((lead_size(None, "+2.8K"), lead_size(None, "+12.4K")), (20, 12));
         assert!(lead_size(face("bebas_neue"), "+12.4K") >= 18);
         assert_eq!((readable("#f0404f"), readable("#000000")), ("#f0404fff".into(), "#696969ff".into()));
+    }
+
+    #[test]
+    fn still_nodes_are_written_once() {
+        assert!(changed("teste.a", "x: 1px;") && !changed("teste.a", "x: 1px;"));
+        assert!(changed("teste.a", "x: 2px;") && changed("teste.b", "x: 2px;") && changed("teste.a", "x: 1px;"));
     }
 
     #[test]

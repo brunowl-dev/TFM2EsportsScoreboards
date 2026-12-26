@@ -9,9 +9,10 @@ use std::time::{Duration, Instant};
 use mod_api_stable::StableClient;
 
 use crate::focus::{clock_seconds, screen_second, team_gold};
-use crate::theme::{font, narrow_font, place, set, Theme};
+use crate::theme::{self, font, narrow_font, place, put, put_at, set, show, Theme};
+use crate::lang::say;
 use crate::slain::{self, Monster};
-use crate::{data_dir, log_line, SIDES};
+use crate::{data_dir, log_line, REFRESH, SIDES};
 
 const W: f32 = 210.0;
 const H: f32 = 62.0;
@@ -46,6 +47,9 @@ struct Active {
 pub struct PowerPlay {
     active: [Option<Active>; 2],
     since: Option<Instant>,
+    /// Arquivos de teste (Morgard, Serpen) na pasta do log, e quando olhamos: não a cada leitura do topo.
+    tests: [bool; 2],
+    looked: Option<Instant>,
     /// Aviso de monstro morto na tela: qual, lado, segundos e o último quadro.
     slain: Option<(Monster, usize, f32, Instant)>,
     /// Mortes à espera do aviso que está na tela.
@@ -84,19 +88,19 @@ fn draw_entry(ctx: &mut StableClient<'_>, t: &Theme, s: usize, time: f32) {
     let node = |n: &str| format!("{root}.{n}");
     let color = t.accent[s];
     let (h, x) = entry(time);
-    place(ctx, &root, s, (home(t), 0.0, W, h), "");
-    set(ctx, &node("frame"), &format!("height: {}px;", h - 4.0));
-    set(ctx, &node("bg"), &format!("height: {}px;", h - 8.0));
+    put_at(ctx, &root, s, (home(t), 0.0, W, h), "");
+    put(ctx, &node("frame"), &format!("height: {}px;", h - 4.0));
+    put(ctx, &node("bg"), &format!("height: {}px;", h - 8.0));
     // O jogo não recorta: as peças só existem com o quadro pronto, embaixo de uma tampa que encolhe.
     for piece in PIECES {
-        ctx.ui_set_visible(&node(piece), time >= BUILD);
+        show(ctx, &node(piece), time >= BUILD);
     }
     let (tip, beam) = (if time < BUILD { slain::BEAM } else { 0.0 }, if x > 0.0 && x < INNER.0 { slain::BEAM } else { 0.0 });
-    set(ctx, &node("tip"), &format!("y: {}px; height: {tip}px; color: {color}{};", h - 4.0 - tip, slain::SOFT[0]));
-    set(ctx, &node("cover"), &format!("x: {}px; width: {}px;", 4.0 + x, if time < BUILD { 0.0 } else { INNER.0 - x }));
+    put(ctx, &node("tip"), &format!("y: {}px; height: {tip}px; color: {color}{};", h - 4.0 - tip, slain::SOFT[0]));
+    put(ctx, &node("cover"), &format!("x: {}px; width: {}px;", 4.0 + x, if time < BUILD { 0.0 } else { INNER.0 - x }));
     let trail = if beam > 0.0 { slain::TRAIL.min(x) } else { 0.0 };
-    set(ctx, &node("trail"), &format!("x: {}px; width: {trail}px; color: {color}{};", 4.0 + x - trail, slain::SOFT[1]));
-    set(ctx, &node("beam"), &format!("x: {}px; width: {beam}px; color: {color}{};", 4.0 + (x - beam).max(0.0), slain::SOFT[0]));
+    put(ctx, &node("trail"), &format!("x: {}px; width: {trail}px; color: {color}{};", 4.0 + x - trail, slain::SOFT[1]));
+    put(ctx, &node("beam"), &format!("x: {}px; width: {beam}px; color: {color}{};", 4.0 + (x - beam).max(0.0), slain::SOFT[0]));
     slain::draw_ray(ctx, &node("painted"), &root, s, (W, H), RAY_INSET, (time - RAY) / RAY_TIME, color);
 }
 
@@ -142,7 +146,6 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
             title = label("title", 0.0, 0.0, W - 8.0, 20.0, 12, "Center"),
         );
         log_line(&format!("power play {side}: {}", ctx.ui_spawn_source("ingame.header", &source)));
-        ctx.ui_set_text(&format!("ingame.header.sb_power_{side}.strip.title"), "MORGARD POWER PLAY");
     }
 }
 
@@ -152,6 +155,7 @@ pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
     for (s, side) in SIDES.iter().enumerate() {
         place(ctx, &format!("ingame.header.sb_power_{side}"), s, (x, 0.0, W, H), "");
         set(ctx, &format!("ingame.header.sb_power_{side}.painted"), &format!("color: {}ff;", t.accent[s]));
+        ctx.ui_set_text(&format!("ingame.header.sb_power_{side}.strip.title"), say("MORGARD POWER PLAY"));
         for (node, font) in [("gold", font(24)), ("time", font(12)), ("strip.title", narrow_font(12))] {
             set(ctx, &format!("ingame.header.sb_power_{side}.{node}"), &font);
         }
@@ -191,8 +195,14 @@ impl PowerPlay {
         [0, 1].map(|s| self.active[s].is_some() || self.leaving[s].is_some())
     }
 
+    /// Há um aviso de monstro na tela.
+    pub fn announcing(&self) -> bool {
+        self.slain.is_some()
+    }
+
     /// Mostra o quadro, com a entrada.
     fn enter(&mut self, ctx: &mut StableClient<'_>, t: &Theme, s: usize) {
+        theme::forget();
         draw_entry(ctx, t, s, 0.0);
         ctx.ui_set_visible(&format!("ingame.header.sb_power_{}", SIDES[s]), true);
         (self.entering[s], self.leaving[s]) = (Some(Instant::now()), None);
@@ -229,7 +239,7 @@ impl PowerPlay {
         let Some((monster, s, time, last)) = self.slain else { return };
         slain::draw(ctx, t, monster, s, time);
         if time < slain::TIME {
-            self.slain = Some((monster, s, time + last.elapsed().as_secs_f32().clamp(0.001, 0.05), Instant::now()));
+            self.slain = Some((monster, s, time + last.elapsed().as_secs_f32().clamp(0.001, 0.1), Instant::now()));
         } else {
             self.slain = None;
             if monster == Monster::Morgard && self.active[s].is_some() {
@@ -240,12 +250,15 @@ impl PowerPlay {
 
     pub fn update(&mut self, ctx: &mut StableClient<'_>, t: &Theme) {
         let settled = self.since.get_or_insert_with(Instant::now).elapsed() >= SETTLE;
-        // Só para teste: com este arquivo na pasta do log, o azul finge ter o buff.
-        let fake = data_dir().join("teste_morgard.txt").exists();
+        // Só para teste: com o primeiro arquivo na pasta do log, o azul finge ter o buff; o segundo conta como um Serpen dele.
+        if self.looked.map_or(true, |t| t.elapsed() >= REFRESH) {
+            self.looked = Some(Instant::now());
+            self.tests = ["teste_morgard.txt", "teste_serpen.txt"].map(|f| data_dir().join(f).exists());
+        }
+        let [fake, fake_serpen] = self.tests;
         for (s, side) in SIDES.iter().enumerate() {
             let count = ctx.ui_text(&format!("ingame.header.{side}_stat.serpen.value")).and_then(|v| v.trim().parse::<u32>().ok());
-            // Só para teste: criar este arquivo conta como um Serpen a mais do azul.
-            let count = count.map(|n| n + u32::from(s == 0 && data_dir().join("teste_serpen.txt").exists()));
+            let count = count.map(|n| n + u32::from(s == 0 && fake_serpen));
             if settled && killed(self.serpens[s], count) {
                 self.queue.push((Monster::Serpen, s));
             } else if killed(count, self.serpens[s]) {

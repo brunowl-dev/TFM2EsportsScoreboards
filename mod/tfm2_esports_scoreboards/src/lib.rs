@@ -8,6 +8,7 @@
 mod buff;
 mod focus;
 mod intro;
+mod lang;
 mod logos;
 mod opening;
 mod patch;
@@ -79,10 +80,10 @@ fn log_line(msg: &str) {
     }
 }
 
-/// Visual escolhido no exe e se a fonte é a 8-bit.
-fn read_config() -> (usize, bool) {
+/// Visual escolhido no exe, se a fonte é a 8-bit e se os textos vão no idioma da liga.
+fn read_config() -> (usize, bool, bool) {
     let config = std::fs::read_to_string(data_dir().join("config.ini")).unwrap_or_default();
-    (theme::theme_index(&config), theme::wants_pixel(&config))
+    (theme::theme_index(&config), theme::wants_pixel(&config), lang::wants_local(&config))
 }
 
 /// Só para teste: com este arquivo na pasta do log, o lado vermelho finge não ter fotos.
@@ -169,6 +170,9 @@ struct State {
     series: Option<series::Series>,
     theme: usize,
     pixel: bool,
+    local: bool,
+    /// "PATCH 26.3". Vazio = ainda não lido.
+    patch: String,
     refreshed: Option<Instant>,
     watched: Option<Instant>,
     /// Últimos textos escritos no topo (time de cada lado) e quantidade de sets.
@@ -185,6 +189,7 @@ struct State {
     team_colors: String,
     power: powerplay::PowerPlay,
     timer: timer::Timer,
+    perf: Perf,
     intro: intro::Intro,
     auto: focus::Auto,
     /// Lado do jogador em foco (a rota é `lane`).
@@ -236,7 +241,22 @@ struct Client {
 }
 
 impl StableExtension for Client {
-    fn post_update(&self, ctx: &mut StableClient<'_>, _dt_micros: u64) {
+    fn post_update(&self, ctx: &mut StableClient<'_>, dt_micros: u64) {
+        let start = Instant::now();
+        self.step(ctx);
+        if !ctx.ui_exists("ingame.header") {
+            return;
+        }
+        let mut st = lock(&self.st);
+        let slain = st.power.announcing();
+        if let Some(text) = st.perf.add(dt_micros, start.elapsed(), slain) {
+            log_line(&text);
+        }
+    }
+}
+
+impl Client {
+    fn step(&self, ctx: &mut StableClient<'_>) {
         logos::watch(ctx);
         series::watch_result(ctx);
         if !ctx.ui_exists("ingame.header") {
@@ -244,8 +264,8 @@ impl StableExtension for Client {
         }
         let mut st = lock(&self.st);
         if !ctx.ui_exists(MARKER) {
-            let (theme, pixel) = read_config();
-            *st = State { theme, pixel, team_colors: logos::chosen(), ..State::default() };
+            let (theme, pixel, local) = read_config();
+            *st = State { theme, pixel, local, team_colors: logos::chosen(), ..State::default() };
             build(ctx);
             intro::Intro::hide(ctx);
             apply_theme(ctx, &mut st);
@@ -283,6 +303,7 @@ impl StableExtension for Client {
             log_line(&format!("cameras visiveis: {show}"));
         }
         st.block.show(ctx, show);
+        st.block.rotate(ctx, t);
         move_chat(ctx, &mut st, show);
         if st.players.is_none() {
             if st.last_try.is_some_and(|t| t.elapsed() < RETRY) {
@@ -292,8 +313,7 @@ impl StableExtension for Client {
             find_players(ctx, &mut st);
             if st.players.is_some() {
                 focus::listen(ctx);
-                let text = patch::read(ctx);
-                focus::write_patch(ctx, &text);
+                st.patch = patch::read(ctx);
                 st.header_text = Default::default();
                 // Agora se sabe quem joga: as cores dos times.
                 apply_theme(ctx, &mut st);
@@ -311,6 +331,31 @@ impl StableExtension for Client {
             let champ = |s: usize, l: usize| lock(&CHAMPIONS)[s][l].clone();
             block.update(ctx, t, (*side, *lane), name, champ);
         }
+    }
+}
+
+/// Quanto o mod custa por quadro, para saber pelo log se uma queda de FPS é dele.
+#[derive(Default)]
+struct Perf {
+    /// Sem e com o aviso de monstro na tela: quadros, tempo do jogo, tempo do mod e o pior quadro do mod.
+    parts: [(u32, Duration, Duration, Duration); 2],
+}
+
+impl Perf {
+    const EVERY: Duration = Duration::from_secs(20);
+
+    /// Soma um quadro. Devolve o resumo a cada `EVERY` de jogo.
+    fn add(&mut self, dt_micros: u64, cost: Duration, slain: bool) -> Option<String> {
+        let part = &mut self.parts[usize::from(slain)];
+        *part = (part.0 + 1, part.1 + Duration::from_micros(dt_micros), part.2 + cost, part.3.max(cost));
+        if self.parts[0].1 + self.parts[1].1 < Self::EVERY {
+            return None;
+        }
+        let [calm, slain] = std::mem::take(&mut self.parts).map(|(n, time, cost, worst)| {
+            let n = n.max(1) as f32;
+            format!("{:.0} fps, mod {:.2} ms por quadro (pior {:.1} ms)", n / time.as_secs_f32().max(0.001), cost.as_secs_f32() * 1000.0 / n, worst.as_secs_f32() * 1000.0)
+        });
+        Some(format!("perf: {calm}; com aviso: {slain}"))
     }
 }
 
@@ -463,6 +508,7 @@ fn animate_champs(ctx: &mut StableClient<'_>, st: &mut State) {
 /// Cria os nossos nós numa tela de partida recém-montada.
 fn build(ctx: &mut StableClient<'_>) {
     log_line("---- tela de partida nova");
+    theme::forget();
     buff::spawn(ctx, MOD_ID);
     slain::spawn(ctx, MOD_ID);
     theme::spawn_header(ctx, MOD_ID);
@@ -488,11 +534,14 @@ fn build(ctx: &mut StableClient<'_>) {
 fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
     st.dye();
     let t = st.look();
-    log_line(&format!("visual: {} ({}) 8-bit={}", t.id, t.event, st.pixel));
+    log_line(&format!("visual: {} ({}) 8-bit={} idioma da liga={}", t.id, t.event, st.pixel, st.local));
     theme::use_fonts(t, st.pixel);
+    lang::choose(t.id, st.local);
     theme::apply_header(ctx, t, MOD_ID);
     focus::apply_theme(ctx, t);
+    focus::write_patch(ctx, if st.patch.is_empty() { patch::NONE } else { &st.patch });
     powerplay::apply_theme(ctx, t);
+    theme::forget();
     set(ctx, PANEL, &format!("color: {}; rounding: Uniform {{ rounding: 0; }}", t.panel));
     set(ctx, BOTTOM_BAR, &format!("color: {};", t.panel));
     set(ctx, "ingame.player_info", &format!("color: {};", t.panel));
@@ -522,10 +571,10 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
 
 /// O que muda devagar: visual escolhido no exe, nomes dos times, vantagem de ouro e sets.
 fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
-    let (theme, pixel) = read_config();
+    let (theme, pixel, local) = read_config();
     let team_colors = logos::chosen();
-    if (theme, pixel, &team_colors) != (st.theme, st.pixel, &st.team_colors) {
-        (st.theme, st.pixel, st.team_colors) = (theme, pixel, team_colors);
+    if (theme, pixel, local, &team_colors) != (st.theme, st.pixel, st.local, &st.team_colors) {
+        (st.theme, st.pixel, st.local, st.team_colors) = (theme, pixel, local, team_colors);
         apply_theme(ctx, st);
     }
     let t = st.look();
@@ -651,10 +700,15 @@ fn find_players(ctx: &mut StableClient<'_>, st: &mut State) {
     let team_of_side = [side_team(ctx, "blue", &teams), side_team(ctx, "red", &teams)];
     let mut roster: [Vec<(usize, String)>; 2] = Default::default();
     for id in ctx.athlete_ids() {
+        // Pelo nome primeiro: ler o time de cada atleta do save custava 400 ms de tela parada.
+        let name = ctx.athlete_name(id).unwrap_or_default();
+        if name.trim().is_empty() || !labels.iter().flatten().any(|l| l.contains(name.trim())) {
+            continue;
+        }
         let team = ctx.record_get_i64(RecordKindV1::Athlete, id, "contract.InContract.team_id");
         for (s, t) in team_of_side.iter().enumerate() {
             if t.is_some() && team == t.map(|t| t as i64) {
-                roster[s].push((id, ctx.athlete_name(id).unwrap_or_default()));
+                roster[s].push((id, name.clone()));
             }
         }
     }
@@ -681,6 +735,9 @@ fn find_players(ctx: &mut StableClient<'_>, st: &mut State) {
     for (s, team) in team_of_side.iter().enumerate() {
         st.teams[s] = team.and_then(|id| teams.iter().find(|(t, _)| *t == id)).map(|(_, n)| n.clone());
         st.power.names[s] = st.teams[s].clone();
+        if st.tags[s].is_none() {
+            st.tags[s] = st.teams[s].as_deref().map(own_tag);
+        }
         st.power.logos[s] = team.and_then(|id| ctx.record_get_string(RecordKindV1::Team, id, "logo"));
     }
     st.left_team = team_of_side[0];
@@ -692,6 +749,17 @@ fn find_players(ctx: &mut StableClient<'_>, st: &mut State) {
 fn tag_of(label: &str, name: &str) -> Option<String> {
     let tag = label.trim().strip_suffix(name.trim())?.trim();
     (!tag.is_empty()).then(|| tag.to_string())
+}
+
+/// A sigla de um time sem o EsportsNames: a da nossa lista de times reais ou as 4 primeiras letras do nome, como ele faz.
+fn own_tag(team: &str) -> String {
+    let listed = include_str!("tags.tsv").lines().filter_map(|l| l.split_once('\t')).find(|(name, _)| name.to_lowercase() == team.trim().to_lowercase());
+    let tag: String = match listed {
+        Some((_, tag)) => tag.into(),
+        None => team.chars().filter(|c| c.is_alphanumeric()).take(4).collect::<String>().to_uppercase(),
+    };
+    // Nome só de símbolos: melhor ele do que nada.
+    if tag.is_empty() { team.into() } else { tag }
 }
 
 /// Mostra a rota atual nas duas câmeras: a foto do jogador ou, sem foto, o campeão dele.
@@ -756,9 +824,25 @@ mod tests {
     }
 
     #[test]
+    fn perf_sums_up_every_twenty_seconds() {
+        let mut perf = Perf::default();
+        let cost = Duration::from_micros(500);
+        assert!((0..1999).all(|_| perf.add(10_000, cost, false).is_none()));
+        assert!(perf.add(10_000, cost, false).unwrap().starts_with("perf: 100 fps, mod 0.50 ms por quadro (pior 0.5 ms)"));
+        assert_eq!(perf.parts[0].0, 0);
+    }
+
+    #[test]
     fn tag_comes_from_the_label() {
         assert_eq!(tag_of("GEN Kiin", "Kiin "), Some("GEN".into()));
         assert_eq!(tag_of("Kiin", "Kiin"), None);
+    }
+
+    #[test]
+    fn teams_have_tags_without_the_other_mod() {
+        let tags = ["Hanwha Life Esports", "gen.g", "MAWAI Esports", "T1", "한화생명 이스포츠", "!?"].map(own_tag);
+        assert_eq!(tags, ["HLE", "GEN", "MAWA", "T1", "한화생명", "!?"]);
+        assert!(include_str!("tags.tsv").lines().all(|l| l.split_once('\t').is_some_and(|(name, tag)| !name.is_empty() && (1..=4).contains(&tag.chars().count()))));
     }
 
     #[test]

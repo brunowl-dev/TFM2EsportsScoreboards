@@ -5,10 +5,12 @@
 //! mais ação naquele momento (abates e vida perdida).
 
 use std::sync::Mutex;
+use std::time::Instant;
 
 use mod_api_stable::{LaneV1, SkillSlotV1, StableClient, StableSim, UiEventKindV1};
 
-use crate::theme::{crisp, fit, font, logo, parse_gold, set, title_font, Theme};
+use crate::theme::{self, crisp, fit, font, logo, parse_gold, put, set, title_font, Theme};
+use crate::lang::say;
 use crate::{patch, lock, log_line, FACE_PX, GAME_SCALE, LANES, SIDES};
 
 /// [lado, rota] escolhido pelo usuário; None = câmera automática.
@@ -153,6 +155,23 @@ pub struct Block {
     written: Option<(usize, usize, usize)>,
     face: Option<String>,
     bar_w: f32,
+    /// Quando o logo do evento e os patrocinadores começaram a se revezar.
+    since: Option<Instant>,
+}
+
+/// Segundos de cada logo embaixo da ficha, e quanto leva para um se apagar ou acender.
+const TURN: f32 = 8.0;
+const FADE: f32 = 0.3;
+
+/// O logo na tela aos `t` segundos, com `n` patrocinadores: evento, um patrocinador, evento, outro... None = o do evento.
+/// O segundo valor é quanto está aceso.
+fn turn(t: f32, n: usize) -> (Option<usize>, f32) {
+    if n == 0 {
+        return (None, 1.0);
+    }
+    let (i, at) = ((t / TURN) as usize, t % TURN);
+    let lit = ((at / FADE).min((TURN - at) / FADE)).clamp(0.0, 1.0);
+    ((i % 2 == 1).then_some(i / 2 % n), if t < FADE { 1.0 } else { lit })
 }
 
 const ROOT: &str = "ingame.sb_focus";
@@ -337,7 +356,7 @@ pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
 }
 
 pub fn write_patch(ctx: &mut StableClient<'_>, text: &str) {
-    ctx.ui_set_text(&format!("{ROOT}.patch.text"), text);
+    ctx.ui_set_text(&format!("{ROOT}.patch.text"), &text.replace("PATCH", say("PATCH")));
 }
 
 /// Quanto subir algo que termina em `end` para não ficar atrás do bloco, que vai até `bottom`.
@@ -365,6 +384,17 @@ impl Block {
             self.shown = Some(visible);
             ctx.ui_set_visible(ROOT, visible);
         }
+    }
+
+    /// A cada quadro: reveza o logo do evento e os patrocinadores da liga.
+    pub fn rotate(&mut self, ctx: &mut StableClient<'_>, t: &Theme) {
+        if self.shown != Some(true) {
+            return;
+        }
+        let time = self.since.get_or_insert_with(Instant::now).elapsed().as_secs_f32();
+        let (sponsor, lit) = turn(time, theme::sponsor_count(t));
+        let image = sponsor.map_or_else(|| logo(t), |n| theme::sponsor(t, n));
+        put(ctx, &format!("{ROOT}.logo"), &format!("{image} color: #ffffff{:02x};", (lit * 255.0) as u8));
     }
 
     pub fn repaint(&mut self) {
@@ -445,9 +475,9 @@ impl Block {
         // O TFM2 não tem mana: a barra azul é a carga da ultimate.
         let (wait, text) = snap.skills[2].overlay();
         let text = match snap.skills[2] {
-            Skill { unlocked: false, .. } => "ULT LV.5".to_string(),
-            Skill { left: 0, .. } => "ULT READY".to_string(),
-            _ => format!("ULT {text}s"),
+            Skill { unlocked: false, .. } => say("ULT LV.5").to_string(),
+            Skill { left: 0, .. } => say("ULT READY").to_string(),
+            _ => format!("{} {text}s", say("ULT")),
         };
         set(ctx, &format!("{data}.ult.bar"), &format!("width: {}px;", ((1.0 - wait) * HP_W).round()));
         ctx.ui_set_text(&format!("{data}.ult.value"), &text);
@@ -483,6 +513,14 @@ mod tests {
         assert_eq!(auto.step(&snaps, 12), Some((0, 2)), "segura a rota");
         assert_eq!(auto.step(&snaps, 13), Some((1, 3)));
         assert_eq!(auto.step(&snaps, 25), None);
+    }
+
+    #[test]
+    fn sponsors_take_turns_with_the_event() {
+        let shown = |i: usize| turn(TURN * i as f32 + TURN / 2.0, 3);
+        assert_eq!([0, 1, 2, 3, 4, 5, 6, 7].map(|i| shown(i).0), [None, Some(0), None, Some(1), None, Some(2), None, Some(0)]);
+        assert!((0..8).all(|i| shown(i).1 == 1.0) && turn(TURN, 3).1 == 0.0);
+        assert_eq!((turn(0.0, 3), turn(TURN * 1.5, 0)), ((None, 1.0), (None, 1.0)));
     }
 
     #[test]
