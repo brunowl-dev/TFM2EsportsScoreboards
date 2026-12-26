@@ -1,6 +1,6 @@
 //! Aviso de Morgard ou Serpen morto, como o do Barão nas transmissões: uma faixa sai de trás da barra com o
 //! monstro, que vira pedra e se desfaz, e o nome do time. Uma linha revela o logo no quadro dele e segue até o
-//! fim, pintando tudo na cor do time, com duas luzes contornando a borda. No fim a faixa volta para trás da
+//! fim, pintando o interior na cor do time, e um raio de luz corre nas bordas. No fim a faixa volta para trás da
 //! barra; depois da do Morgard, entra o Power Play.
 
 use mod_api_stable::StableClient;
@@ -49,13 +49,13 @@ const TEXT_W: f32 = W - TEXT_X - 14.0;
 /// Fim de cada etapa: desce, o monstro respira, morre, e a faixa vai embora.
 const DROP: f32 = 0.5;
 const IDLE: f32 = 2.4;
-const LEAVE: f32 = 7.1;
-pub const TIME: f32 = 7.6;
+const LEAVE: f32 = 7.4;
+pub const TIME: f32 = 7.9;
 const IDLE_FRAME: f32 = 0.16;
 /// Lado do logo no quadro do monstro.
 const LOGO: f32 = 96.0;
-/// Quanto as luzes levam para dar a volta e sumir, a grossura da linha e o rastro dela.
-const SWEEP: f32 = 2.0;
+/// Quanto a linha leva para atravessar tudo, a grossura dela e o rastro.
+const SWEEP: f32 = 1.5;
 pub const BEAM: f32 = 2.0;
 pub const TRAIL: f32 = 14.0;
 /// Discretos (pedido do autor): quanto a linha e o rastro cobrem.
@@ -64,18 +64,16 @@ pub const SOFT: [&str; 2] = ["b0", "18"];
 const FILL: f32 = 0.6;
 /// Interior da faixa, depois da cor do time.
 const ROOM: f32 = W - BAND - 4.0;
-/// Luzes da borda: nome, comprimento e quanto têm de branco. Finas, em cima da moldura.
-const LIGHTS: [(&str, f32, f32); 2] = [("tail", 90.0, 0.0), ("head", 24.0, 0.45)];
-const LIGHT_H: f32 = 2.0;
-/// A borda preta em volta da moldura.
-const INSET: f32 = 2.0;
+/// O raio da borda sai com a linha no meio do caminho e fecha a volta depois dela.
+const RAY: f32 = 0.9;
+const RAY_TIME: f32 = 1.4;
+/// Pedaços do raio, do fundo para a frente: nome, comprimento, quanto têm de branco e transparência.
+const LIGHTS: [(&str, f32, f32, &str); 3] = [("haze", 190.0, 0.0, "60"), ("tail", 100.0, 0.0, "ff"), ("head", 30.0, 0.75, "ff")];
+/// Cobre a borda preta e a moldura.
+const LIGHT_H: f32 = 4.0;
 
 pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     let label = |id: &str| format!(r#"#{id}:label {{ @"asset/base/style/main#bold_label"; align_y: Center; text: ""; ignore_event: true; }}"#);
-    let lights: String = LIGHTS
-        .iter()
-        .flat_map(|(part, ..)| (0..6).map(move |i| format!("#{part}{i}:color {{ visible: false; width: 0px; height: 0px; ignore_event: true; }} ")))
-        .collect();
     let source = format!(
         r##"sb_slain:empty {{ x: {X}px; width: {W}px; height: {H}px; visible: false; ignore_event: true;
   #edge:color {{ width: 100%; height: 100%; color: #06070bff; ignore_event: true; }}
@@ -94,7 +92,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     #trail:color {{ width: 0px; ignore_event: true; }}
     #beam:color {{ width: 0px; ignore_event: true; }}
     {} {}
-    {lights}
+    {}
   }}
 }}"##,
         W - 4.0,
@@ -103,6 +101,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
         H - 8.0,
         label("name"),
         label("title"),
+        lights(),
     );
     log_line(&format!("aviso de monstro: {}", ctx.ui_spawn_source("ingame.header.blue_bar", &source)));
 }
@@ -123,36 +122,56 @@ fn sweep_start(monster: Monster) -> f32 {
     IDLE + frames as f32 * each
 }
 
-/// Quanto cada luz anda até encontrar a outra.
-fn lap(h: f32) -> f32 {
-    W + h - 4.0 * INSET
+/// Vai de 0 a 1, começando e terminando suave.
+fn ease(t: f32) -> f32 {
+    let k = t.clamp(0.0, 1.0);
+    k * k * (3.0 - 2.0 * k)
 }
 
-/// Quanto as luzes já andaram, `t` segundos depois de sair do meio do lado do time, numa borda de altura `h`:
-/// começa e termina suave, e só acaba quando o rastro inteiro some no ponto de encontro.
-fn front(t: f32, h: f32) -> f32 {
-    let k = (t / SWEEP).clamp(0.0, 1.0);
-    ((lap(h) + LIGHTS[0].1) * k * k * (3.0 - 2.0 * k)).round()
+/// Quanto o raio de uma caixa de altura `h` já andou, com `k` de 0 a 1. Sai do meio do lado do time, por cima e
+/// por baixo, e só acaba quando o rastro inteiro some no ponto de encontro.
+fn front(k: f32, h: f32) -> f32 {
+    ((W + h + LIGHTS[0].1) * ease(k)).round()
 }
 
-/// Até onde a linha pintou, do lado do time para o outro: anda junto com as luzes de cima e de baixo.
-fn reach(front: f32, h: f32) -> f32 {
-    if front <= 0.0 { 0.0 } else { (front - h / 2.0 + 2.0 * INSET).clamp(0.0, W) }
+/// Largura da moldura já pintada: vai atrás do raio, e o outro lado só depois que as duas pontas se encontram.
+fn painted(front: f32, h: f32) -> f32 {
+    if front >= W + h { W - 4.0 } else { (front - h / 2.0 - 2.0).clamp(0.0, W - 6.0) }
 }
 
 /// Os três pedaços da luz de cima: sobe pelo lado do time, atravessa e desce até o meio do outro lado.
 fn light(front: f32, length: f32, h: f32) -> [(f32, f32, f32, f32); 3] {
-    let (half, wide) = (h / 2.0 - INSET, W - 2.0 * INSET);
+    let half = h / 2.0;
     let piece = |start: f32, size: f32| {
         let from = (front - length - start).clamp(0.0, size).round();
         (from, (front - start).clamp(0.0, size).round() - from)
     };
-    let (up, across, down) = (piece(0.0, half), piece(half, wide), piece(half + wide, half));
-    [
-        (INSET, INSET + half - up.0 - up.1, LIGHT_H, up.1),
-        (INSET + across.0, INSET, across.1, LIGHT_H),
-        (W - INSET - LIGHT_H, INSET + down.0, LIGHT_H, down.1),
-    ]
+    let (up, across, down) = (piece(0.0, half), piece(half, W), piece(half + W, half));
+    [(0.0, half - up.0 - up.1, LIGHT_H, up.1), (across.0, 0.0, across.1, LIGHT_H), (W - LIGHT_H, down.0, LIGHT_H, down.1)]
+}
+
+/// Os nós do raio, por cima do resto da caixa.
+pub fn lights() -> String {
+    LIGHTS
+        .iter()
+        .flat_map(|(part, ..)| (0..6).map(move |i| format!("#{part}{i}:color {{ visible: false; width: 0px; height: 0px; ignore_event: true; }} ")))
+        .collect()
+}
+
+/// Um quadro do raio numa caixa de largura `W` e altura `h`: `frame` é a moldura pintada, `parent` tem os `lights`.
+pub fn draw_ray(ctx: &mut StableClient<'_>, frame: &str, parent: &str, s: usize, h: f32, k: f32, color: &str) {
+    let front = front(k, h);
+    place(ctx, frame, s, (2.0, 2.0, painted(front, h), h - 4.0), &format!("color: {color}ff;"));
+    for (part, length, white, alpha) in LIGHTS {
+        let color = theme::blend(color, "#ffffff", white);
+        for (i, (x, y, w, tall)) in light(front, length, h).into_iter().enumerate() {
+            for (n, y) in [(i, y), (i + 3, h - y - tall)] {
+                let node = format!("{parent}.{part}{n}");
+                place(ctx, &node, s, (x, y, w, tall), &format!("color: {}{alpha};", &color[..7]));
+                ctx.ui_set_visible(&node, w > 0.0 && tall > 0.0);
+            }
+        }
+    }
 }
 
 /// `y` da faixa: desce rápido e para suave; na saída, o contrário.
@@ -161,10 +180,10 @@ fn top(t: f32) -> f32 {
     (Y - H * hidden).round()
 }
 
-/// Prepara a faixa do monstro para o time do lado `s`, com o nome que está no topo.
-pub fn start(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, logo: Option<&str>) {
+/// Prepara a faixa do monstro para o time do lado `s`, com o nome completo dele ou, sem ele, o que está no topo.
+pub fn start(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, name: Option<&str>, logo: Option<&str>) {
     let look = monster.look();
-    let name = ctx.ui_text(&format!("ingame.header.sb_name_{}", SIDES[s])).unwrap_or_default();
+    let name = name.map(String::from).or_else(|| ctx.ui_text(&format!("ingame.header.sb_name_{}", SIDES[s]))).unwrap_or_default();
     let align = if s == 0 { "Left" } else { "Right" };
     let inside = |node: &str| format!("{ROOT}.in.{node}");
     // Os logos do jogo são sprites pequenos: só os do save ficam bem suavizados.
@@ -192,15 +211,10 @@ pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, t
     let colors = monster.look().colors;
     let color = t.accent[s];
     let has_buff = ctx.ui_visible(&format!("{ROOT}.has_buff")).unwrap_or(false);
-    // As luzes contornam o aviso e a caixa do buff como uma coisa só.
-    let h = if has_buff { H + buff::BELOW } else { H };
-    let front = front(time - sweep_start(monster), h);
-    let x = reach(front, h);
-    // O outro lado da moldura só fica pintado depois que as luzes se encontram.
-    let closed = front >= lap(h);
-    let painted = (x - 2.0).clamp(0.0, W - if closed { 4.0 } else { 6.0 });
+    let sweep = time - sweep_start(monster);
+    let (x, ray) = ((W * ease(sweep / SWEEP)).round(), (sweep - RAY) / RAY_TIME);
     set(ctx, &format!("{ROOT}.frame"), &format!("color: {};", colors[0]));
-    place(ctx, &format!("{ROOT}.painted"), s, (2.0, 2.0, painted, H - 4.0), &format!("color: {color}ff;"));
+    draw_ray(ctx, &format!("{ROOT}.painted"), &format!("{ROOT}.in"), s, H, ray, color);
     // As letras não têm como mudar pela metade: mudam enquanto a linha passa por elas.
     let title = theme::blend(colors[2], &theme::blend(&theme::readable(color), "#ffffff", 0.6), (x - TEXT_X) / TEXT_W);
     set(ctx, &inside("title"), &format!("color: {title};"));
@@ -215,19 +229,9 @@ pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, t
     strip("cover", x_in.min(FACE.0), FACE.0, colors[1]);
     strip("trail", (x_in - TRAIL * on).max(0.0), x_in, &format!("{color}{}", SOFT[1]));
     strip("beam", (x_in - BEAM * on).max(0.0), x_in, &format!("{color}{}", SOFT[0]));
-    for (part, length, white) in LIGHTS {
-        let color = theme::blend(color, "#ffffff", white);
-        for (i, (x, y, w, tall)) in light(front, length, h).into_iter().enumerate() {
-            for (n, y) in [(i, y), (i + 3, h - y - tall)] {
-                let node = inside(&format!("{part}{n}"));
-                place(ctx, &node, s, (x, y, w, tall), &format!("color: {color};"));
-                ctx.ui_set_visible(&node, w > 0.0 && tall > 0.0);
-            }
-        }
-    }
     set(ctx, ROOT, &format!("y: {}px;", top(time)));
     if has_buff {
-        buff::draw(ctx, time, top(time) + H, LEAVE, s, (x, closed), [&colors, &[color, &theme::shade(color), &theme::readable(color)]]);
+        buff::draw(ctx, time, top(time) + H, LEAVE, s, (x, ray), [&colors, &[color, &theme::shade(color), &theme::readable(color)]]);
     }
     let tag = face(monster, time);
     ctx.ui_set_visible(&format!("{ROOT}.in.face"), tag.is_some());
@@ -248,23 +252,24 @@ mod tests {
     }
 
     #[test]
-    fn lights_go_around_and_meet_as_the_line_ends() {
-        let h = H + buff::BELOW;
-        assert_eq!((front(-1.0, h), reach(front(-1.0, h), h), reach(front(SWEEP, h), h)), (0.0, 0.0, W));
-        // A luz de cima está sempre na ponta da linha, e termina no meio do outro lado.
-        assert_eq!(light(h / 2.0 + 300.0, 34.0, h)[1], (270.0, INSET, 34.0, LIGHT_H));
-        assert_eq!(reach(h / 2.0 + 300.0, h), 270.0 + 34.0);
-        assert_eq!(light(lap(h), 34.0, h)[2], (W - INSET - LIGHT_H, h / 2.0 - 34.0, LIGHT_H, 34.0));
-        // O rastro cobre o outro lado até ele ser pintado, e depois some.
-        assert!(LIGHTS[0].1 >= h / 2.0);
-        assert!(LIGHTS.iter().all(|(_, length, _)| light(front(SWEEP, h), *length, h).iter().all(|(_, _, w, tall)| *w == 0.0 || *tall == 0.0)));
+    fn ray_goes_around_each_box_and_ends() {
+        for h in [H, buff::H] {
+            assert_eq!((painted(front(-1.0, h), h), painted(front(1.0, h), h)), (0.0, W - 4.0));
+            // A moldura vai atrás da ponta do raio, e as duas pontas se encontram no meio do outro lado.
+            assert_eq!(light(h / 2.0 + 300.0, 30.0, h)[1], (270.0, 0.0, 30.0, LIGHT_H));
+            assert_eq!(painted(h / 2.0 + 300.0, h), 300.0 - 2.0);
+            assert_eq!(light(W + h, 15.0, h)[2], (W - LIGHT_H, h / 2.0 - 15.0, LIGHT_H, 15.0));
+            // O rastro opaco cobre o outro lado até ele ser pintado, e no fim não sobra luz.
+            assert!(LIGHTS[1].1 >= h / 2.0);
+            assert!(LIGHTS.iter().all(|(_, length, ..)| light(front(1.0, h), *length, h).iter().all(|(_, _, w, tall)| *w == 0.0 || *tall == 0.0)));
+        }
     }
 
     #[test]
     fn line_passes_after_the_monster_is_gone() {
         for monster in [Monster::Morgard, Monster::Serpen] {
             assert_eq!(face(monster, sweep_start(monster) + 0.001), None);
-            assert!(LEAVE - sweep_start(monster) - SWEEP >= 1.5);
+            assert!(LEAVE - buff::MOVE - sweep_start(monster) - RAY - RAY_TIME >= 0.5 && RAY < SWEEP);
         }
     }
 

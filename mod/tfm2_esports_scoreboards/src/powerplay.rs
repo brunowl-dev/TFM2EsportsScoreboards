@@ -60,6 +60,8 @@ pub struct PowerPlay {
     serpens: [Option<u32>; 2],
     /// Logo de cada time, do save.
     pub logos: [Option<String>; 2],
+    /// Nome completo do time de cada lado.
+    pub names: [Option<String>; 2],
     /// Quando cada quadro começou a entrar.
     entering: [Option<Instant>; 2],
 }
@@ -224,7 +226,7 @@ impl PowerPlay {
     }
 
     fn announce(&mut self, ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize) {
-        slain::start(ctx, t, monster, s, self.logos[s].as_deref());
+        slain::start(ctx, t, monster, s, self.names[s].as_deref(), self.logos[s].as_deref());
         self.slain = Some((monster, s, 0.0, Instant::now()));
     }
 
@@ -287,7 +289,8 @@ impl PowerPlay {
                 self.active[s] = None;
                 log_line(&format!("power play {side}: aviso={text:?} falta={left:?} ouro={now:?}"));
                 if settled {
-                    self.queue.push((Monster::Morgard, s));
+                    // O do Morgard vai para a frente da fila.
+                    self.queue.insert(0, (Monster::Morgard, s));
                 } else {
                     self.enter(ctx, t, s);
                 }

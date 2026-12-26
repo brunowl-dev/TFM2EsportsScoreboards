@@ -5,23 +5,21 @@ use std::sync::Mutex;
 
 use mod_api_stable::{BuffV1, SettingTargetV1, StableClient, StableSim};
 
-use crate::slain::{Monster, BEAM, SOFT, TRAIL};
+use crate::slain::{self, Monster, BEAM, SOFT, TRAIL};
 use crate::theme::{self, crisp, font, place, set};
 use crate::{focus, lock, log_line, timer};
 
 const ROOT: &str = "ingame.header.blue_bar.sb_buff";
 const W: f32 = 560.0;
-const H: f32 = 34.0;
+pub const H: f32 = 34.0;
 /// Encostada: a borda preta de cima é a de baixo do aviso.
 const JOIN: f32 = 2.0;
-/// Quanto passa da borda de baixo do aviso.
-pub const BELOW: f32 = H - JOIN;
 /// Borda preta e moldura, 2 px cada.
 const EDGE: f32 = 4.0;
 const TEXT_W: f32 = 508.0;
 /// Quando sai e quanto leva; depois, o reflexo.
 const OUT: f32 = 0.8;
-const MOVE: f32 = 0.6;
+pub const MOVE: f32 = 0.6;
 const SHINE: f32 = 1.5;
 const SHINE_TIME: f32 = 0.7;
 const SHINE_W: f32 = 40.0;
@@ -138,11 +136,13 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
   #shine:color {{ y: {EDGE}px; width: 0px; height: {inner}px; color: #ffffff70; ignore_event: true; }}
   #icon:image {{ y: 8px; width: 22px; height: 18px; sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/icons"; rect_tag: "serpen"; ignore_event: true; }}
   #text:label {{ @"asset/base/style/main#bold_label"; align_x: Center; align_y: Center; text: ""; ignore_event: true; }}
+  {}
 }}"##,
         960.0 - W / 2.0,
         W - 4.0,
         H - 4.0,
         W - 2.0 * EDGE,
+        slain::lights(),
         inner = H - 2.0 * EDGE,
     );
     log_line(&format!("caixa do buff: {}", ctx.ui_spawn_source("ingame.header.blue_bar", &source)));
@@ -169,9 +169,9 @@ fn out(t: f32, leave: f32) -> f32 {
 }
 
 /// Um quadro: `bottom` = onde o aviso termina; `leave` = quando ele começa a sair; `x` = até onde a linha do
-/// aviso pintou, do lado `s`; `closed` = as luzes já se encontraram. Cores da moldura, das letras e do fundo,
+/// aviso pintou, do lado `s`; `ray` = quanto o raio da borda já andou. Cores da moldura, das letras e do fundo,
 /// antes e depois da linha.
-pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32, s: usize, (x, closed): (f32, bool), [old, new]: [&[&str; 3]; 2]) {
+pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32, s: usize, (x, ray): (f32, f32), [old, new]: [&[&str; 3]; 2]) {
     let k = out(time, leave);
     ctx.ui_set_visible(ROOT, k > 0.0);
     if k == 0.0 {
@@ -186,8 +186,7 @@ pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32, s: u
     }
     let to = (x - EDGE).clamp(0.0, W - 2.0 * EDGE);
     let on = if to < W - 2.0 * EDGE { 1.0 } else { 0.0 };
-    let painted = (x - 2.0).clamp(0.0, W - if closed { 4.0 } else { 6.0 });
-    place(ctx, &format!("{ROOT}.painted"), s, (2.0, 2.0, painted, H - 4.0), &format!("color: {}ff;", &new[0][..7]));
+    slain::draw_ray(ctx, &format!("{ROOT}.painted"), ROOT, s, H, ray, new[0]);
     for (node, from, color) in [("team", 0.0, new[2].to_string()), ("trail", to - TRAIL * on, format!("#ffffff{}", SOFT[1])), ("beam", to - BEAM * on, format!("#ffffff{}", SOFT[0]))] {
         let from = from.max(0.0);
         place(ctx, &format!("{ROOT}.{node}"), s, (EDGE + from, EDGE, to - from, H - 2.0 * EDGE), &format!("color: {color};"));

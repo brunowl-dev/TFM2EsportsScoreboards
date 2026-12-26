@@ -666,6 +666,7 @@ fn find_players(ctx: &mut StableClient<'_>, st: &mut State) {
     }
     for (s, team) in team_of_side.iter().enumerate() {
         st.teams[s] = team.and_then(|id| teams.iter().find(|(t, _)| *t == id)).map(|(_, n)| n.clone());
+        st.power.names[s] = st.teams[s].clone();
         st.power.logos[s] = team.and_then(|id| ctx.record_get_string(RecordKindV1::Team, id, "logo"));
     }
     st.left_team = team_of_side[0];
