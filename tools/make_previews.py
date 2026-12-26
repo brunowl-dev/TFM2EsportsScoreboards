@@ -63,7 +63,7 @@ def skills():
         return load(space["entry"](m, path + b"#sheet", b"\x89PNG"), json.loads(space["entry"](m, path + b"#data", b"{")))
 
 
-sheets = {n: sheet(n) for n in ("bars_plain", "glow", "icons", "logos", "logos_hd", "symbols_hd", "monsters", "notices", "sponsors", "sponsors_hd")}
+sheets = {n: sheet(n) for n in ("bars_plain", "glow", "icons", "logos", "logos_hd", "symbols_hd", "monsters", "notices", "brands", "sponsors", "sponsors_hd")}
 sheets["skills"] = skills()
 
 
@@ -161,6 +161,8 @@ def scene(theme, blue, red, winner, monster, player, pixel):
                 out += box(x, y, w, h, f"font:{size}px/{h}px {name},sc,kr;text-align:{align};color:{c};white-space:nowrap;", s)
             elif node.startswith("logo"):
                 out += logo(winner, x, y, w)
+            elif node == "brand":
+                out += f'<div style="opacity:{int(c[7:] or "ff", 16) / 255}">{sprite("brands", theme + "_0", x, y, w, h, smooth=True)}</div>'
             elif not tag:
                 out += box(x, y, w, h, f"background:{c};")
             else:
@@ -175,6 +177,7 @@ def scene(theme, blue, red, winner, monster, player, pixel):
     p += sprite("icons", "gold", 50, 7, 18, 18, "#ffd35a") + text("+3,400", 74, 4, 128, 25, 24, "left")
     p += box(46, 31, 124, 6, "background:#2a1a3c;") + box(46, 31, 78, 6, "background:#9a3df2;") + text("1:14", 170, 27, 34, 12, 12, "right")
     p += box(4, 38, 202, 20, "background:#2a1a48;") + text(say("MORGARD POWER PLAY"), 4, 38, 202, 20, 12)
+    sponsor = "" if f"{theme}_1" not in sheets["brands"][2] else frame(210, 62, "#7a3fc0", "#14131f") + text(say("POWERED BY"), 4, 7, 202, 14, 12, c="#d8d4e6") + sprite("brands", theme + "_1", 53, 21, 104, 34, smooth=True)
     clocks = ""
     for i, (who, edge, back, light) in enumerate((("morgard", "#7a3fc0", "#17102a", "#c08cff"), ("serpen", "#8fe08a", "#1f4a29", "#8fe08a"))):
         k = frame(136, 48, edge, back) + sprite("icons", who, 8, 10, 33, 27, light)
@@ -186,12 +189,13 @@ def scene(theme, blue, red, winner, monster, player, pixel):
     tiles, wide = "", 794 / max(3, len(brands)) - 10
     tall = wide * 64 / 175
     for i in range(len(brands)):
-        x, y = 766 + i * (wide + 10), 655 - tall / 2
+        x, y = 766 + i * (wide + 10), 665 - tall / 2
         tiles += box(x, y, wide, tall, f"background:{panel};") + sprite("sponsors" + hd, f"{theme}_{i}", x, y, wide, tall, smooth=not pixel) + box(x, y, wide - 4, tall - 4, f"border:2px solid {line};")
     top = 0 if brands else 60
+    sponsor = big(766, 505, 1.62, sponsor) if len(brands) > 1 else ""
     return f"""<body style="background:radial-gradient(circle at 50% 0,{mix(panel, line, .45)},{panel} 60%,#07080c)">
 {big(0, 0, 32 / 26, notice(4.5) + bar)}{big(40, 210, 1.95, f)}{big(766, 210 + top, 16 / 26, notice(1.4) + bar)}
-{big(766, 385 + top, 1.62, p)}{big(1132, 395 + top, 1.56, clocks)}{tiles}
+{big(766, 385 + top, 1.62, p)}{big(1132, 395 + top, 1.56, clocks)}{sponsor}{tiles}
 <div style="left:0;top:{H - 92}px;width:{W}px;text-align:center;font:600 34px barlow_condensed;color:#fff">ESPORTS SCOREBOARDS &nbsp;·&nbsp; {t['event']}</div>
 <div style="left:0;top:{H - 46}px;width:{W}px;text-align:center;font:18px barlow;color:#ffffff90">Prévia montada com a arte do mod · Mock-up made with the mod's art</div>"""
 

@@ -47,4 +47,25 @@ foreach ($s in @(@('sponsors', $sheet, $images), @('sponsors_hd', $hd, $hdImages
   $s[1].Save((Join-Path $ui "$($s[0])#sheet.png"))
   [IO.File]::WriteAllText((Join-Path $ui "$($s[0])#data.sprite_sheet"), (@{ images = $s[2] } | ConvertTo-Json -Depth 4))
 }
-"$($cells.Count) quadros"
+
+# Os dois primeiros de cada liga, em branco e sem fundo: o do aviso de Morgard e Serpen (_0) e o do Power Play (_1). 134x44 na tela, no dobro.
+$main = @($cells | Where-Object { $_.tag -match '_[01]$' })
+$brands = New-Object Drawing.Bitmap 268, (92 * $main.Count)
+$tags = [ordered]@{}
+for ($i = 0; $i -lt $main.Count; $i++) {
+  $b = $main[$i].brand
+  $src = New-Object Drawing.Bitmap (Join-Path $root "referencias\patrocinadores\$b.png")
+  if ($b -in $light) { [Art]::Lighten($src) }
+  $color = [Drawing.Color]::Empty
+  $box = [Art]::Bounds($src, 1)
+  $logo = $src.Clone($box, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  [Art]::Mono($logo)
+  $scale = [Math]::Min(228 / $box.Width, 68 / $box.Height)
+  $lw = $box.Width * $scale; $lh = $box.Height * $scale
+  [Art]::Soft($brands, $logo, [Drawing.RectangleF]::new((268 - $lw) / 2, $i * 92 + (88 - $lh) / 2, $lw, $lh), $color, 0)
+  $tags[$main[$i].tag] = [ordered]@{ x = 0; y = $i * 92 / $brands.Height; w = 1; h = 88 / $brands.Height }
+  $logo.Dispose(); $src.Dispose()
+}
+$brands.Save((Join-Path $ui 'brands#sheet.png'))
+[IO.File]::WriteAllText((Join-Path $ui 'brands#data.sprite_sheet'), (@{ images = $tags } | ConvertTo-Json -Depth 4))
+"$($cells.Count) quadros, $($main.Count) principais"

@@ -11,7 +11,7 @@ O placar das transmissões de LoL dentro do Teamfight Manager 2, em pixel art.
 [*][b]Relógio dos objetivos[/b]: quanto falta para o Morgard e o Serpen nascerem.
 [*][b]Patch[/b]: o patch de balanceamento atual do seu save aparece em cima do jogador em foco.
 [*][b]Fonte à sua escolha[/b]: 8-bit em todos os placares ou uma no estilo de cada liga.
-[*][b]Patrocinadores[/b]: o logo do campeonato se reveza com os dos patrocinadores da liga.
+[*][b]Patrocinadores[/b]: o logo do campeonato se reveza com os dos patrocinadores da liga, que também aparecem no aviso de Morgard e Serpen e na entrada do Power Play.
 [*][b]Idioma da liga[/b]: se quiser, LCK em coreano, LPL em chinês e CBLOL em português. É uma caixa no seletor.
 [*][b]Siglas dos times[/b]: já vêm no mod, sem precisar de outro.
 [*][b]Crie o seu[/b]: escolha as cores e os logos, e a imagem vira pixel art. Reinicie o jogo depois de criar ou editar.
@@ -60,7 +60,7 @@ LoL broadcast scoreboards inside Teamfight Manager 2, in pixel art.
 [*][b]Objective timers[/b]: time until Morgard and Serpen spawn.
 [*][b]Patch[/b]: the current balance patch of your save is shown above the focused player.
 [*][b]Pick the font[/b]: 8-bit on every scoreboard, or one in the style of each league.
-[*][b]Sponsors[/b]: the event logo takes turns with the logos of the league's sponsors.
+[*][b]Sponsors[/b]: the event logo takes turns with the logos of the league's sponsors, which also show up in the Morgard and Serpen alerts and in the Power Play intro.
 [*][b]League language[/b]: optionally, LCK in Korean, LPL in Chinese and CBLOL in Portuguese. It is a checkbox in the picker.
 [*][b]Team tags[/b]: included, no other mod needed.
 [*][b]Make your own[/b]: pick colors and logos, and images become pixel art. Restart the game after creating or editing one.

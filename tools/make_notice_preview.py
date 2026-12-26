@@ -78,8 +78,8 @@ def main():
     pixel = "8bit" in sys.argv
     frames = dump([(i, s, m, (a, b)[s], teams[(a, b)[s]][0]) for i, a, b, s, m in SCENES], pixel)
     sheets = {n: {"src": uri((UI / f"{n}#sheet.png").read_bytes()), "tags": {k: [round(v[c], 7) for c in "xywh"] for k, v in json.loads((UI / f"{n}#data.sprite_sheet").read_text(encoding="utf-8-sig"))["images"].items()
-                                                                           if n in ("notices", "monsters", "icons") or k in themes}}
-              for n in ("notices", "monsters", "icons", "symbols_hd", "bars_plain")}
+                                                                           if n in ("notices", "monsters", "icons") or k in themes or n == "brands"}}
+              for n in ("notices", "monsters", "icons", "symbols_hd", "bars_plain", "brands")}
     faces = "".join(f'@font-face{{font-family:{n};src:url({uri((MOD / "font" / f"{n}.ttf").read_bytes(), "font/ttf")})}}' for n in ("barlow", "barlow_condensed", "bebas_neue", "encode_expanded"))
     faces += "".join(f'@font-face{{font-family:pixel{n};src:url({uri((MOD / "font" / f"fusion_pixel_{n}.ttf").read_bytes(), "font/ttf")})}}' for n in (10, 12))
     faces += '@font-face{font-family:sc;src:local("Microsoft YaHei Bold"),local("Microsoft YaHei")}@font-face{font-family:kr;src:local("Malgun Gothic Bold"),local("Malgun Gothic")}'
@@ -130,6 +130,7 @@ function draw(s,n){
     if(text){g.font=`${size}px ${/[\\uac00-\\ud7a3]/.test(text)?face+',kr':/[\\u4e00-\\u9fff]/.test(text)?face+',sc':face}`;g.fillStyle=color.slice(0,7);g.textBaseline='alphabetic';g.textAlign=align.toLowerCase();g.fillText(text,x+(align=='Left'?0:align=='Right'?w:w/2),top+h/2+size*.33)}
     else if(node.startsWith('logo')){g.imageSmoothingEnabled=true;const k=Math.min(w/s.img.width,h/s.img.height),a=s.img.width*k,b=s.img.height*k;g.drawImage(s.img,x+(w-a)/2,top+(h-b)/2,a,b)}
     else if(node.startsWith('symbol'))g.drawImage(tinted('symbols_hd',s.id,color),x,top,w,h)
+    else if(node=='brand'){g.imageSmoothingEnabled=true;g.drawImage(tinted('brands',s.id+'_0',color),x,top,w,h)}
     else if(tag)g.drawImage(tinted(node=='face'?'monsters':node=='icon'?'icons':'notices',tag,color),x,top,w,h)
     else{g.fillStyle=color.slice(0,7);g.fillRect(x,top,w,h)}}
   g.globalAlpha=1;g.imageSmoothingEnabled=false;g.drawImage(tinted('bars_plain',s.id=='user_1'?'scrim':s.id,'#ffffff'),X,0,1300,66)

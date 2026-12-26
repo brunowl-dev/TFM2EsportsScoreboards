@@ -20,7 +20,7 @@
 - **Câmeras dos jogadores**: a foto do jogador em foco e a do adversário direto da rota. Sem foto na
   database, aparece o campeão.
 - **Jogador em foco**: vida, atributos, KDA e habilidades com a recarga, junto do logo do campeonato.
-- **Patrocinadores**: o logo do campeonato se reveza com os dos patrocinadores da liga.
+- **Patrocinadores**: o logo do campeonato se reveza com os dos patrocinadores da liga, que também aparecem no aviso de Morgard e Serpen e na entrada do Power Play.
 - **Idioma da liga** (opcional): LCK em coreano, LPL em chinês e CBLOL em português.
 - **Morgard e Serpen**: um aviso animado quando um time mata um deles, diferente em cada placar.
 - **Morgard Power Play**: enquanto um time tem o buff, mostra o tempo que falta e o ouro que o time fez com ele.
@@ -78,7 +78,7 @@ pasta padrão da Steam, passe o caminho: `install.bat "D:\Jogos\Teamfight Manage
 - **Player cams**: the photo of the player in focus and of their direct lane opponent. If the database has
   no photo, the champion is shown instead.
 - **Player in focus**: health, stats, KDA and skills with their cooldowns, with the event logo.
-- **Sponsors**: the event logo takes turns with the logos of the league's sponsors.
+- **Sponsors**: the event logo takes turns with the logos of the league's sponsors, which also show up in the Morgard and Serpen alerts and in the Power Play intro.
 - **League language** (optional): LCK in Korean, LPL in Chinese and CBLOL in Portuguese.
 - **Morgard and Serpen**: an animated banner when a team slays one of them, different on every scoreboard.
 - **Morgard Power Play**: while a team has the buff, shows the time left and the gold the team made with it.

@@ -6,10 +6,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// Na ordem das colunas de `WORDS`, depois do inglês.
 const LEAGUES: [&str; 3] = ["lck", "lpl", "cblol"];
 /// Inglês, coreano, chinês e português. Os nomes dos monstros e "abateu" são os do próprio jogo.
-const WORDS: [[&str; 4]; 23] = [
+const WORDS: [[&str; 4]; 24] = [
     ["SLAYED THE MORGARD", "모르가드 처치", "击杀莫尔加德", "ABATEU O MORGARD"],
     ["SLAYED THE SERPEN", "세르펜 처치", "击杀双角巨蛇", "ABATEU O SERPEN"],
     ["MORGARD POWER PLAY", "모르가드 파워 플레이", "莫尔加德增益", "POWER PLAY DO MORGARD"],
+    ["POWERED BY", "제공", "赞助", "OFERECIMENTO"],
     ["MORGARD", "모르가드", "莫尔加德", "MORGARD"],
     ["SERPEN", "세르펜", "双角巨蛇", "SERPEN"],
     ["HAS SPAWNED", "등장", "已刷新", "NASCEU"],

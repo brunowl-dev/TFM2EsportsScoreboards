@@ -44,6 +44,18 @@ public static class Art {
     }
   }
   // O preto e o quase preto viram branco; as outras cores ficam.
+  // Marca em branco, para qualquer cor de fundo: o que era mais escuro nela fica mais transparente, para as partes nao se juntarem.
+  public static void Mono(Bitmap b) {
+    float max = 0;
+    for (int pass = 0; pass < 2; pass++) for (int y = 0; y < b.Height; y++) for (int x = 0; x < b.Width; x++) {
+      var c = b.GetPixel(x, y);
+      if (c.A == 0) continue;
+      float light = 0.3f * c.R + 0.59f * c.G + 0.11f * c.B;
+      if (pass == 0) { if (c.A > 200) max = Math.Max(max, light); }
+      else b.SetPixel(x, y, Color.FromArgb((int)(c.A * (max < 1 ? 1 : 0.6f + 0.4f * Math.Min(1, light / max))), 255, 255, 255));
+    }
+  }
+
   public static void Lighten(Bitmap b) {
     for (int y = 0; y < b.Height; y++) for (int x = 0; x < b.Width; x++) {
       Color c = b.GetPixel(x, y);

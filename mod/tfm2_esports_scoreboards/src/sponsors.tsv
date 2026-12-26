@@ -1,7 +1,7 @@
-worlds	aws,mastercard,operagx
-msi	operagx,coinbase,aws
+worlds	mercedes,aws,mastercard,operagx
+msi	operagx,aws,coinbase
 lck	woori,redbull,logitech,gillette
 lpl	jd,lining,tcl,byd
 lec	kia,redbull
-lcs	hp,samsung,mastercard
-cblol	kia,redbull,sadia
+lcs	mastercard,samsung,hp
+cblol	redbull,kia,sadia

@@ -25,6 +25,8 @@ const RAY_TIME: f32 = 1.2;
 /// Deixa o raio com 3 px, um a mais que a moldura: com os 4 do aviso, o autor achou grosso neste quadro menor.
 const RAY_INSET: f32 = 1.0;
 const ENTER: f32 = RAY + RAY_TIME;
+/// Entre as duas linhas, "POWERED BY" e o segundo patrocinador da liga ocupam o quadro (pedido do autor).
+const SPLASH: f32 = 2.2;
 /// Interior, dentro da borda preta e da moldura.
 const INNER: (f32, f32) = (W - 8.0, H - 8.0);
 /// Fim do buff: sobe para fora da tela.
@@ -77,6 +79,11 @@ fn ease(time: f32, from: f32, length: f32) -> f32 {
     k * k * (3.0 - 2.0 * k)
 }
 
+/// Quanto a entrada espera pelo patrocinador. O primeiro da liga já aparece no aviso.
+fn splash(t: &Theme) -> f32 {
+    if theme::sponsor_count(t) > 1 { SPLASH } else { 0.0 }
+}
+
 /// Um quadro da entrada: altura do quadro e quanto do interior a linha já revelou.
 fn entry(time: f32) -> (f32, f32) {
     ((8.0 + INNER.1 * ease(time, 0.0, BUILD)).round(), (INNER.0 * ease(time, BUILD, REVEAL)).round())
@@ -87,17 +94,26 @@ fn draw_entry(ctx: &mut StableClient<'_>, t: &Theme, s: usize, time: f32) {
     let root = format!("ingame.header.sb_power_{}", SIDES[s]);
     let node = |n: &str| format!("{root}.{n}");
     let color = t.accent[s];
+    // O patrocinador entra com o quadro pronto e sai antes da linha que revela o resto.
+    let wait = splash(t);
+    let lit = if wait > 0.0 { (ease(time, BUILD, 0.3) - ease(time, BUILD + wait - 0.25, 0.25)).max(0.0) } else { 0.0 };
+    for (piece, hex) in [("powered", "#d8d4e6"), ("brand", "#ffffff")] {
+        put(ctx, &node(piece), &format!("color: {hex}{:02x};", (lit * 255.0).round() as u8));
+        show(ctx, &node(piece), lit > 0.0);
+    }
+    let built = time;
+    let time = if time < BUILD { time } else { (time - wait).max(BUILD) };
     let (h, x) = entry(time);
     put_at(ctx, &root, s, (home(t), 0.0, W, h), "");
     put(ctx, &node("frame"), &format!("height: {}px;", h - 4.0));
     put(ctx, &node("bg"), &format!("height: {}px;", h - 8.0));
     // O jogo não recorta: as peças só existem com o quadro pronto, embaixo de uma tampa que encolhe.
     for piece in PIECES {
-        show(ctx, &node(piece), time >= BUILD);
+        show(ctx, &node(piece), built >= BUILD);
     }
-    let (tip, beam) = (if time < BUILD { slain::BEAM } else { 0.0 }, if x > 0.0 && x < INNER.0 { slain::BEAM } else { 0.0 });
+    let (tip, beam) = (if built < BUILD { slain::BEAM } else { 0.0 }, if x > 0.0 && x < INNER.0 { slain::BEAM } else { 0.0 });
     put(ctx, &node("tip"), &format!("y: {}px; height: {tip}px; color: {color}{};", h - 4.0 - tip, slain::SOFT[0]));
-    put(ctx, &node("cover"), &format!("x: {}px; width: {}px;", 4.0 + x, if time < BUILD { 0.0 } else { INNER.0 - x }));
+    put(ctx, &node("cover"), &format!("x: {}px; width: {}px;", 4.0 + x, if built < BUILD { 0.0 } else { INNER.0 - x }));
     let trail = if beam > 0.0 { slain::TRAIL.min(x) } else { 0.0 };
     put(ctx, &node("trail"), &format!("x: {}px; width: {trail}px; color: {color}{};", 4.0 + x - trail, slain::SOFT[1]));
     put(ctx, &node("beam"), &format!("x: {}px; width: {beam}px; color: {color}{};", 4.0 + (x - beam).max(0.0), slain::SOFT[0]));
@@ -130,6 +146,8 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     {title}
   }}
   #cover:color {{ y: 4px; width: 0px; height: {ih}px; color: #14131fff; ignore_event: true; }}
+  {powered}
+  #brand:image {{ x: 53px; y: 21px; width: 104px; height: 34px; sample_linear: true; source: "asset/{mod_id}/aseprite_resources/ui/brands"; rect_tag: "worlds_1"; visible: false; ignore_event: true; }}
   #trail:color {{ y: 4px; width: 0px; height: {ih}px; ignore_event: true; }}
   #beam:color {{ y: 4px; width: 0px; height: {ih}px; ignore_event: true; }}
   #tip:color {{ x: 4px; width: {iw}px; height: 0px; ignore_event: true; }}
@@ -143,6 +161,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
             iw = INNER.0,
             ih = INNER.1,
             rays = slain::lights(),
+            powered = label("powered", 4.0, 7.0, W - 8.0, 14.0, 12, "Center"),
             title = label("title", 0.0, 0.0, W - 8.0, 20.0, 12, "Center"),
         );
         log_line(&format!("power play {side}: {}", ctx.ui_spawn_source("ingame.header", &source)));
@@ -156,7 +175,11 @@ pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
         place(ctx, &format!("ingame.header.sb_power_{side}"), s, (x, 0.0, W, H), "");
         set(ctx, &format!("ingame.header.sb_power_{side}.painted"), &format!("color: {}ff;", t.accent[s]));
         ctx.ui_set_text(&format!("ingame.header.sb_power_{side}.strip.title"), say("MORGARD POWER PLAY"));
-        for (node, font) in [("gold", font(24)), ("time", font(12)), ("strip.title", narrow_font(12))] {
+        ctx.ui_set_text(&format!("ingame.header.sb_power_{side}.powered"), say("POWERED BY"));
+        if splash(t) > 0.0 {
+            set(ctx, &format!("ingame.header.sb_power_{side}.brand"), &format!(r#"rect_tag: "{}_1";"#, t.id));
+        }
+        for (node, font) in [("powered", narrow_font(12)), ("gold", font(24)), ("time", font(12)), ("strip.title", narrow_font(12))] {
             set(ctx, &format!("ingame.header.sb_power_{side}.{node}"), &font);
         }
     }
@@ -228,7 +251,7 @@ impl PowerPlay {
             let Some(start) = self.entering[s] else { continue };
             let time = start.elapsed().as_secs_f32();
             draw_entry(ctx, t, s, time);
-            if time >= ENTER {
+            if time >= ENTER + splash(t) {
                 self.entering[s] = None;
             }
         }

@@ -864,9 +864,11 @@ mod tests {
 
     #[test]
     fn every_sponsor_has_an_image() {
+        let brands = include_str!("../aseprite_resources/ui/brands#data.sprite_sheet");
         let sheets = [include_str!("../aseprite_resources/ui/sponsors#data.sprite_sheet"), include_str!("../aseprite_resources/ui/sponsors_hd#data.sprite_sheet")];
         let themes = parse(include_str!("themes.tsv"));
         for t in &themes {
+            assert_eq!([0, 1].map(|n| brands.contains(&format!("\"{}_{n}\"", t.id))), [0, 1].map(|n| sponsor_count(t) > n));
             assert!((0..sponsor_count(t)).all(|n| sheets.iter().all(|s| s.contains(&format!("\"{}_{n}\"", t.id)))), "{}", t.id);
         }
         let with = themes.iter().filter(|t| sponsor_count(t) > 0).count();

@@ -29,8 +29,8 @@ const STRIPS: usize = 25;
 const PANEL: f32 = STRIP * STRIPS as f32;
 /// Janela do monstro.
 const FACE: f32 = 160.0;
-/// Pedacinhos que cada aviso anima do seu jeito.
-const BITS: usize = 24;
+/// Quadro do logo do patrocinador.
+const SPONSOR: (f32, f32) = (134.0, 44.0);
 
 /// Momentos, em segundos: o monstro aparece, o símbolo da liga dá lugar aos textos, o monstro morre, o buff entra no lugar do
 /// título, e o painel vai embora.
@@ -147,22 +147,24 @@ enum Align {
 type Slot = ((f32, f32, f32, f32), u32, Align);
 
 /// Nome do time, título e as linhas do buff. Quando o buff ocupa o lugar do título, o título sai.
-fn slots(place: Place) -> (Slot, Slot, Vec<Slot>) {
+fn slots(place: Place, sponsored: bool) -> (Slot, Slot, Vec<Slot>) {
     let start = place.window() + FACE + if place == Place::Middle { 8.0 } else { 10.0 };
     match place {
         Place::Side | Place::Middle => {
             let line = ((start, 62.0, 468.0, 25.0), 20, Align::Near);
-            (((start, 27.0, 440.0, 36.0), 36, Align::Near), line, vec![line])
+            // Com patrocinador, os textos param antes dele; o buff entra quando ele sai.
+            let w = if sponsored { 262.0 } else { 440.0 };
+            (((start, 27.0, w, 36.0), 36, Align::Near), ((start, 62.0, w, 25.0), 20, Align::Near), vec![line])
         }
         Place::Core => {
             // 196: o texto acaba antes dos recortes das pontas.
             let (left, right, w) = (PANEL / 2.0 + 38.0, start, 196.0);
-            let half = |x, align| ((x, 61.0, w, 25.0), 20, align);
-            (((left, 28.0, w, 33.0), 36, Align::Far), ((right, 28.0, w, 33.0), 24, Align::Near), vec![half(left, Align::Far), half(right, Align::Near)])
+            let line = ((left, 61.0, w, 25.0), 20, Align::Far);
+            (((left - 20.0, 28.0, w + 20.0, 33.0), 36, Align::Far), line, vec![line, ((right, 45.0, w, 25.0), 20, Align::Near)])
         }
         Place::Box => {
             let x = BOX_X + 118.0;
-            (((x, 4.0, BOX_W - 132.0, 23.0), 24, Align::Near), ((x, 26.0, BOX_W - 132.0, 21.0), 20, Align::Near), vec![((BOX_X + 38.0, 4.0, BOX_W - 48.0, 18.0), 20, Align::Center)])
+            (((x, 4.0, 336.0, 23.0), 24, Align::Near), ((x, 26.0, 336.0, 21.0), 20, Align::Near), vec![((BOX_X + 38.0, 4.0, BOX_W - 48.0, 18.0), 20, Align::Center)])
         }
         Place::Tips => {
             let (x, w) = (W - 300.0, 284.0);
@@ -196,6 +198,8 @@ struct Scene {
     buff: Vec<(u32, String)>,
     logo: bool,
     symbol: bool,
+    /// A liga tem patrocinador: o principal aparece no aviso.
+    sponsored: bool,
     /// Contornos por onde o raio corre, no palco.
     paths: Vec<Vec<(f32, f32)>>,
 }
@@ -203,7 +207,8 @@ struct Scene {
 impl Scene {
     fn new(t: &Theme, monster: Monster, s: usize, name: &str, buff: &str) -> Scene {
         let style = Style::of(t.id);
-        let (a, b, lines) = slots(style.place());
+        let sponsored = theme::sponsor_count(t) > 0;
+        let (a, b, lines) = slots(style.place(), sponsored);
         let title = say(monster.look().title);
         // Nos lugares apertados, sempre a condensada.
         let narrow = style.place() == Place::Core;
@@ -219,6 +224,7 @@ impl Scene {
             title: fit(title, b.0 .2, b.1, true),
             buff: if buff.is_empty() { Vec::new() } else { split(buff, lines.len()).iter().zip(&lines).map(|(text, l)| fit(text, l.0 .2, l.1, false)).collect() },
             logo: false,
+            sponsored,
             symbol: t.hd && style != Style::Worlds,
             paths: paths(style),
         }
@@ -390,83 +396,6 @@ fn sweep_start(monster: Monster) -> f32 {
     DIE + frames as f32 * each
 }
 
-/// Um pedacinho: retângulo, cor e transparência.
-type Bit = ((f32, f32, f32, f32), String, f32);
-
-/// O enfeite de cada liga, atrás dos textos.
-fn bit(scene: &Scene, i: usize, time: f32) -> Option<Bit> {
-    let (n, a, b) = (i as f32, dice(i + 1), dice(i + 50));
-    let stage = scene.style.place();
-    let left = stage.home(0);
-    let glow = part(time, APPEAR, 0.3) * part(LEAVE - time, 0.0, 0.2);
-    let x = left + 8.0 + a * (PANEL - 24.0);
-    // Sobe ou desce sem parar, cada um no seu tempo.
-    let loops = |seconds: f32| ((time + b * seconds) / seconds).fract();
-    let bit: Bit = match scene.style {
-        // Riscos de velocidade.
-        Style::Msi => {
-            let k = loops(0.9 + a * 0.5);
-            ((left + k * (PANEL - 90.0), 30.0 + (n * 11.0) % 62.0, 40.0 + 40.0 * b, 2.0), if i % 3 == 0 { "#ffffff" } else { scene.accent }.into(), (PI * k).sin() * 0.3 * glow)
-        }
-        // Luzes de palco que varrem os dois lados.
-        Style::Lck if i < 8 => {
-            let k = loops(2.4);
-            ((left + 50.0 + (n * 83.0 + k * 60.0) % (PANEL - 120.0), 0.0, 6.0 + 8.0 * a, H - 4.0), "#a58bff".into(), (PI * k).sin() * 0.16 * glow)
-        }
-        // Faíscas vermelhas e douradas caindo das lanternas.
-        Style::Lpl => {
-            let k = loops(1.2 + a);
-            let x = if i % 2 == 0 { a * 310.0 } else { W - 312.0 + a * 296.0 } + 6.0;
-            ((x, 6.0 + k * 80.0, 2.0, 4.0), if i % 3 == 0 { "#ffcf6a" } else { "#ff5a46" }.into(), (1.0 - k) * 0.55 * glow)
-        }
-        // O equalizador continua tocando, baixinho.
-        Style::Lec => {
-            let tall = (6.0 + 34.0 * (time * (3.0 + 2.0 * a) + n * 1.3).sin().abs() * (0.4 + 0.6 * b)).round();
-            ((left + 172.0 + n * 19.0, 88.0 - tall, 11.0, tall), "#2ee0c8".into(), 0.2 * glow)
-        }
-        // Três faixas que atravessam o painel junto com ele e na troca do texto.
-        Style::Lcs if i < 3 => {
-            let k = part(time, 0.3 + n * 0.06, 0.4).max(0.0) + part(time, SWAP - 0.2 + n * 0.06, 0.4);
-            let k = if k > 1.0 { k - 1.0 } else { k };
-            ((left + 6.0 + k * (PANEL - 90.0), 0.0, 26.0, H - 4.0), ["#e23c4c", "#ffffff", "#3f86e8"][i].into(), (PI * k).sin() * 0.5)
-        }
-        // Bolhas.
-        Style::Lcp => {
-            let (k, size) = (loops(1.8 + a), [2.0, 4.0, 6.0][i % 3]);
-            ((x + (k * 7.0 + n).sin() * 8.0, H - 18.0 - k * 72.0, size, size), if i % 4 == 0 { "#ffb27a" } else { "#8fdcff" }.into(), (PI * k).sin() * 0.45 * glow)
-        }
-        // Brasas subindo das labaredas do desenho, e muitas quando pega fogo.
-        Style::Cblol => {
-            let burst = (1.0 - part(time, 0.3, 0.9)).max((PI * part(time, sweep_start(scene.monster), 0.9)).sin());
-            let (k, size) = (loops(0.6 + 0.6 * a), [6.0, 4.0, 4.0, 2.0][i % 4]);
-            let hot = if k < 0.25 { "#fff0a8" } else if k < 0.6 { "#ffa733" } else { "#ff5a1f" };
-            let x = left + 46.0 + (n * 23.6 + a * 14.0) % 548.0 + (k * 8.0 + n).sin() * 5.0;
-            ((x, H - 12.0 - k * (34.0 + 42.0 * b), size, size), hot.into(), (1.0 - k) * (0.5 + 0.5 * burst) * part(time, 0.1, 0.2) * part(LEAVE + 0.3 - time, 0.0, 0.3))
-        }
-        // Faíscas de metal quando o portão bate, e poeira depois.
-        Style::West => {
-            let k = part(time, 0.5, 0.6 + 0.4 * a);
-            let from = if i % 2 == 0 { left + 6.0 } else { left + PANEL - 12.0 };
-            let dir = if i % 2 == 0 { 1.0 } else { -1.0 };
-            ((from + dir * k * (30.0 + 150.0 * b), (50.0 - 26.0 * (PI * k).sin() * a + 40.0 * k * k).min(H - 6.0), 4.0, 2.0), "#ffc36b".into(), if k > 0.0 { 1.0 - k } else { 0.0 })
-        }
-        // Pétalas de cerejeira.
-        Style::East => {
-            let k = loops(2.0 + a);
-            let x = left + (a * PANEL + k * 120.0) % (PANEL - 20.0) + 6.0;
-            ((x, 4.0 + k * 84.0, if (k * 6.0) as i32 % 2 == 0 { 6.0 } else { 4.0 }, 4.0), if i % 3 == 0 { "#ffe3ec" } else { "#ff9dbb" }.into(), (PI * k).sin() * 0.6 * glow)
-        }
-        // Falhas de sinal, na entrada e na troca do texto.
-        Style::Scrim if i < 10 => {
-            let noisy = (0.01..0.6).contains(&time) || (SWAP - 0.05..SWAP + 0.2).contains(&time) || time > LEAVE;
-            let roll = dice(i * 31 + (time * 24.0) as usize);
-            ((left + 6.0 + roll * 560.0, 4.0 + dice(i + (time * 24.0) as usize * 7) * 86.0, 20.0 + 50.0 * b, 4.0), if i % 2 == 0 { "#8ef0da" } else { scene.accent }.into(), if noisy { 0.6 * roll } else { 0.0 })
-        }
-        _ => return None,
-    };
-    (bit.2 > 0.0).then_some(bit)
-}
-
 /// As primeiras letras de um texto sendo digitado.
 fn typed(text: &str, k: f32) -> String {
     text.chars().take((text.chars().count() as f32 * k).ceil() as usize).collect()
@@ -494,7 +423,7 @@ fn frame(scene: &Scene, time: f32) -> Vec<Draw> {
     // A pintura vai logo atrás da linha, que passa das bordas para não parar em cima delas.
     let line = smooth(part(time, start, SWEEP)) * (PANEL + STRIP);
     let turn = part(time, start + RAY, RAY_TIME);
-    let (wild, own) = (theme::darken(look.colors[0], 0.25), theme::darken(scene.accent, 0.42));
+    let (wild, own) = (theme::darken(look.colors[0], 0.5), theme::darken(scene.accent, 0.5));
     let rim = theme::readable(scene.accent);
     for k in 0..style.strips() {
         let (dx, dy, alpha) = strip(style, k, c);
@@ -505,7 +434,7 @@ fn frame(scene: &Scene, time: f32) -> Vec<Draw> {
         }
         let tag = |art: &str| Some(format!("{art}{}_{k}", if s == 1 { "_r" } else { "" }));
         let rect = (x, y, STRIP, H);
-        let paint = part(line, reach(home + if home > W / 2.0 && stage == Place::Core { 0.0 } else { STRIP }) - STRIP, STRIP);
+        let paint = part(line, (reach(home + if home > W / 2.0 && stage == Place::Core { 0.0 } else { STRIP }) - STRIP).max(0.0), STRIP);
         let team = theme::blend(&wild, &own, paint);
         let base = if scene.art == "user" { scene.base[0] } else { "#ffffff" };
         all.push(Draw { tag: tag(scene.art), ..plain(format!("base{k}"), rect, color(base, alpha)) });
@@ -519,16 +448,10 @@ fn frame(scene: &Scene, time: f32) -> Vec<Draw> {
             all.push(Draw { tag: tag(&format!("{}_line", scene.art)), ..plain(format!("line{k}"), rect, color(edge, alpha)) });
         }
     }
-    for i in 0..BITS {
-        if let Some(((x, y, w, h), hex, alpha)) = bit(scene, i, time) {
-            all.push(plain(format!("bit{i}"), (x.round(), y.round(), w.round(), h.round()), color(&hex, alpha)));
-        }
-    }
-
     // Janela: o monstro, e depois o logo do time. Some e aparece num clarão.
     let gone = 1.0 - part(time, LEAVE - 0.15, 0.15);
     if time >= APPEAR && gone > 0.0 {
-        let (y, h) = if stage.low() { (UNDER + 2.0, 68.0) } else { (2.0, 94.0) };
+        let (y, h) = if stage.low() { (UNDER, 68.0) } else { (0.0, 94.0) };
         // Cabe inteiro na janela, sem encostar na moldura.
         let (logo, top) = if stage.low() { (46.0, 32.0) } else { (66.0, 12.0) };
         let shown = part(time, start, 0.15);
@@ -539,17 +462,7 @@ fn frame(scene: &Scene, time: f32) -> Vec<Draw> {
         if let Some(tag) = face(scene.monster, if stage.low() { "_low" } else { "" }, time) {
             // O monstro treme ao morrer.
             let shake = if (DIE..DIE + 0.3).contains(&time) { ((time * 90.0).sin() * 3.0).round() } else { 0.0 };
-            all.push(Draw { tag: Some(tag), ..plain("face".into(), (x + 5.0 + shake, y, 150.0, h), color("#ffffff", gone)) });
-        }
-        let edge = if scene.art == "user" { scene.base[1] } else { "#ffffff" };
-        all.push(Draw { tag: Some(format!("{}_over{}", scene.art, if s == 1 { "_r" } else { "" })), ..plain("over".into(), (x, 0.0, FACE, H), color(edge, gone)) });
-        // O fio da janela muda de cor junto com a moldura.
-        if scene.paths.iter().any(|p| turn > 0.0 && head(turn, p.len(), DOTS / scene.paths.len()) >= if stage == Place::Core { 45.0 } else { 90.0 }) {
-            all.push(Draw { tag: Some(format!("{}_line_over{}", scene.art, if s == 1 { "_r" } else { "" })), ..plain("rim".into(), (x, 0.0, FACE, H), color(&rim, gone)) });
-        }
-        let flash = (1.0 - part(time, APPEAR, 0.25)).max(if time >= start { 1.0 - part(time, start, 0.35) } else { 0.0 });
-        if flash > 0.0 {
-            all.push(plain("flash".into(), (x + 6.0, y + 2.0, FACE - 12.0, h - 6.0), color(if time < DIE { "#ffffff" } else { &bright }, flash * 0.85)));
+            all.push(Draw { tag: Some(tag), ..plain("face".into(), (x + 5.0 + shake, y, 150.0, h), color("#ffffff", gone * part(time, APPEAR, 0.15))) });
         }
     }
 
@@ -562,10 +475,30 @@ fn frame(scene: &Scene, time: f32) -> Vec<Draw> {
         };
         for (i, x) in fronts.iter().enumerate() {
             let Some(low) = scene.paths.iter().flatten().filter(|p| (p.0 - x).abs() <= 1.0).map(|p| p.1).reduce(f32::max) else { continue };
+            // Nas pontas cortadas ela sairia do desenho.
+            let rest = match stage {
+                Place::Core => PANEL / 2.0 - (x - W / 2.0).abs(),
+                Place::Tips => STRIP * 2.0,
+                _ => stage.home(0) + PANEL - x,
+            };
+            if rest < 48.0 {
+                continue;
+            }
             let back = if stage == Place::Core && i == 0 { BEAM } else { -TRAIL };
             all.push(plain(format!("trail{i}"), ((x + back).round().max(0.0), 0.0, TRAIL, low), format!("#ffffff{}", SOFT[1])));
             all.push(plain(format!("beam{i}"), (x.round(), 0.0, BEAM, low), format!("{}{}", &bright[..7], SOFT[0])));
         }
+    }
+
+    if scene.sponsored {
+        // O patrocinador, do lado oposto ao do monstro, até o buff entrar no lugar. No cartão vazio da LPL ele fica até o fim.
+        let (x, y, end) = match stage {
+            Place::Tips => (181.0, 24.0, LEAVE - 0.03),
+            Place::Core => (stage.window() + FACE + 41.0, 38.0, SWAP),
+            _ => (stage.home(0) + 450.0, 38.0, SWAP),
+        };
+        let alpha = part(time, NAMES, 0.25) * part(end - time, 0.0, 0.15);
+        sponsor((x, y), alpha, &mut all);
     }
 
     // O raio passa duas vezes: na cor do monstro, e depois na do time, mudando a moldura.
@@ -573,10 +506,10 @@ fn frame(scene: &Scene, time: f32) -> Vec<Draw> {
     ray(scene, turn, &rim, &mut all);
 
     // O símbolo da liga abre o aviso e dá lugar aos textos.
-    let (name, title, lines) = slots(stage);
+    let (name, title, lines) = slots(stage, scene.sponsored);
     let sting = part(time, APPEAR - 0.1, 0.12) * (1.0 - part(time, NAMES - 0.12, 0.12));
     if scene.symbol && sting > 0.0 {
-        let middle = if stage == Place::Core { [name.0 .0 + 48.0, title.0 .0 + 48.0] } else { [name.0 .0 + name.0 .2 / 2.0 - 60.0; 2] };
+        let middle = if stage == Place::Core { [name.0 .0 + 68.0, stage.window() + FACE + 48.0] } else { [name.0 .0 + name.0 .2 / 2.0 - 60.0; 2] };
         for (i, x) in middle.iter().enumerate().take(if stage == Place::Core { 2 } else { 1 }) {
             let y = if stage == Place::Tips { 20.0 } else { UNDER + 9.0 };
             all.push(plain(format!("symbol{i}"), (*x, y, 120.0, 51.0), color("#ffffff", sting)));
@@ -610,8 +543,7 @@ fn frame(scene: &Scene, time: f32) -> Vec<Draw> {
     let end = LEAVE - 0.03;
     let ink = theme::blend(look.colors[2], &bright, part(time, start + 0.2, 0.4));
     write("name", &name, &scene.name, true, "#f4f4f4", NAMES, end);
-    // Com lugar para os dois, o título fica.
-    let swap = if scene.buff.is_empty() || stage == Place::Core { end } else { SWAP };
+    let swap = if scene.buff.is_empty() { end } else { SWAP };
     write("title", &title, &scene.title, true, &ink, NAMES + 0.12, swap);
     for (i, (slot, text)) in lines.iter().zip(&scene.buff).enumerate() {
         write(&format!("buff{i}"), slot, text, false, &bright, SWAP + 0.1 * i as f32, end);
@@ -630,13 +562,15 @@ fn frame(scene: &Scene, time: f32) -> Vec<Draw> {
             all.push(plain("light0".into(), (x, 0.0, STRIP, H - 2.0), "#ffd0deff".into()));
             all.push(plain("light1".into(), (x + 6.0, 0.0, 4.0, H - 2.0), "#e25c80ff".into()));
         }
-        Style::Scrim if (NAMES..end).contains(&time) && (time * 3.0) as i32 % 2 == 0 => {
-            all.push(plain("light0".into(), (PANEL - 30.0, 34.0, 10.0, 22.0), color(scene.base[1], 1.0)));
-        }
         _ => {}
     }
     all.retain(|d| !d.color.ends_with("00") && d.rect.2 > 0.0);
     all
+}
+
+/// O logo do patrocinador, em branco e direto no painel.
+fn sponsor((x, y): (f32, f32), alpha: f32, all: &mut Vec<Draw>) {
+    all.push(Draw { node: "brand".into(), rect: (x, y, SPONSOR.0, SPONSOR.1), color: color("#ffffff", alpha), tag: None, text: None });
 }
 
 /// Caixa do aviso original, um pouco mais larga: até onde a linha de baixo da barra é reta.
@@ -683,7 +617,7 @@ fn classic(scene: &Scene, time: f32) -> Vec<Draw> {
             all.push(plain(node, (left, y, x - left, h), format!("{}{soft}", &bright[..7])));
         }
     };
-    let (name, title, gains) = slots(Place::Box);
+    let (name, title, gains) = slots(Place::Box, scene.sponsored);
     let mix = |a: &str, b: &str, slot: &Slot| theme::blend(a, b, part(line, slot.0 .0 - BOX_X, slot.0 .2));
 
     // A do buff, atrás.
@@ -718,6 +652,10 @@ fn classic(scene: &Scene, time: f32) -> Vec<Draw> {
     if let Some(tag) = face(scene.monster, "_box", time) {
         all.push(Draw { tag: Some(tag), ..plain("face", (BAND, inside, BOX_FACE.0, tall), "#ffffffff".into()) });
     }
+    if scene.sponsored {
+        // Encostado na ponta, por dentro da moldura.
+        sponsor((BOX_X + BOX_W - 4.0 - SPONSOR.0, y + 3.0), part(time, 0.35, 0.3), &mut all);
+    }
     rays("ray", y, BOX_H, &mut all);
     all.push(text("name", &name, y, &scene.name, true, "#f4f4f4"));
     all.push(text("title", &title, y, &scene.title, true, &mix(colors[2], &bright, &title)));
@@ -741,12 +679,11 @@ fn nodes() -> &'static [(String, &'static str)] {
         for k in 0..STRIPS {
             add("strip", &[&format!("base{k}"), &format!("tint{k}"), &format!("line{k}")]);
         }
-        add("color", &many("bit", BITS).iter().map(String::as_str).collect::<Vec<_>>());
         add("image", &["logo"]);
         add("color", &["cover"]);
         add("face", &["face"]);
-        add("strip", &["over", "rim"]);
-        add("color", &["flash", "trail0", "beam0", "trail1", "beam1"]);
+        add("color", &["trail0", "beam0", "trail1", "beam1"]);
+        add("brand", &["brand"]);
         add("color", &many("ray", DOTS).iter().map(String::as_str).collect::<Vec<_>>());
         add("image", &["symbol0", "symbol1"]);
         add("label", &["name", "title", "buff0", "buff1"]);
@@ -764,6 +701,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
             let (kind, rest) = match *kind {
                 "strip" => ("image", sheet("notices") + r#" rect_tag: "scrim_0";"#),
                 "face" => ("image", sheet("monsters") + r#" rect_tag: "morgard_idle_0";"#),
+                "brand" => ("image", format!(r#"sample_linear: true; source: "asset/{mod_id}/aseprite_resources/ui/brands"; rect_tag: "worlds_0";"#)),
                 "icon" => ("image", sheet("icons") + r#" rect_tag: "morgard";"#),
                 "label" => ("label", r#"@"asset/base/style/main#bold_label"; align_y: Center; text: "";"#.into()),
                 kind => (kind, String::new()),
@@ -793,6 +731,9 @@ pub fn start(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, 
         for i in 0..2 {
             set(ctx, &format!("{ROOT}.symbol{i}"), &theme::hd_image(t, "symbol"));
         }
+    }
+    if scene.sponsored {
+        set(ctx, &format!("{ROOT}.brand"), &format!(r#"rect_tag: "{}_0";"#, t.id));
     }
     log_line(&format!("{} morto por {} ({name}) logo={logo:?} {} aviso={:?}", monster.look().id, SIDES[s], scene.logo, scene.style));
     // O `team_logo` liga o nó.
