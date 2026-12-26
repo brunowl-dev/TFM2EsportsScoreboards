@@ -122,6 +122,9 @@ impl StableMatchHook for ChampionWatcher {
     }
 
     fn on_match_tick(&self, sim: &mut StableSim<'_>, _rng_seed: u64) {
+        if sim.is_end() && is_screen_sim(sim) {
+            series::finish(sim);
+        }
         // Uma vez por segundo de jogo basta.
         if sim.tick() % 60 != 1 || !is_screen_sim(sim) {
             return;

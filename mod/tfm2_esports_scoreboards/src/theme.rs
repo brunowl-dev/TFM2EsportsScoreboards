@@ -280,6 +280,11 @@ pub fn draw_symbol(ctx: &mut StableClient<'_>, t: &Theme, reach: f32) {
     ctx.ui_set_visible(&format!("{root}.img"), reach >= SYMBOL_W / 2.0);
 }
 
+/// `x` da metade da barra do lado `s`, de largura `half`, com a ponta de fora a `reach` do meio da tela.
+fn dye_x(s: usize, reach: f32, half: f32) -> f32 {
+    if s == 0 { 960.0 - reach } else { 960.0 + reach - half }
+}
+
 /// A cor de cada time na barra aberta até `reach` do meio, com força de 0 a 1.
 pub fn draw_dye(ctx: &mut StableClient<'_>, t: &Theme, reach: f32, k: f32) {
     // Nunca entra na placa do meio.
@@ -287,7 +292,7 @@ pub fn draw_dye(ctx: &mut StableClient<'_>, t: &Theme, reach: f32, k: f32) {
     for (s, side) in SIDES.iter().enumerate() {
         let root = format!("ingame.header.blue_bar.sb_dye_{side}");
         ctx.ui_set_visible(&root, reach > 0.0 && k > 0.0);
-        ctx.ui_set_properties(&root, &format!("x: {}px;", if s == 0 { 960.0 - reach } else { reach - 960.0 }));
+        ctx.ui_set_properties(&root, &format!("x: {}px;", dye_x(s, reach, t.width / 2.0)));
         ctx.ui_set_visible(&format!("{root}.body"), reach < t.width / 2.0);
         ctx.ui_set_properties(&format!("{root}.glow"), &format!("width: {glow}px;"));
         ctx.ui_set_properties(&format!("{root}.glow"), &format!("color: {}{:02x};", t.accent[s], (255.0 * k.clamp(0.0, 1.0) * tone(rgb(t.accent[s]))) as u8));
@@ -486,7 +491,8 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
     }
     for (s, side) in SIDES.iter().enumerate() {
         let root = format!("{h}.blue_bar.sb_dye_{side}");
-        place(ctx, &root, s, (bar_x, 0.0, half, ROW1), "");
+        // Sempre a partir da esquerda: o `blue_bar` do jogo tem 4 px, e ancorada à direita dele a cor ia parar no canto da tela.
+        place(ctx, &root, 0, (dye_x(s, half, half), 0.0, half, ROW1), "");
         let tag = if s == 0 { "" } else { "_r" };
         // As mesmas posições do tools/make_bars.py, no dobro.
         let id = if t.dyed { t.id } else { "lec" };
@@ -787,6 +793,13 @@ mod tests {
             assert!(tower_x(t) + STAT_X + 14.0 <= top_gold_x(t) && LEAD_X >= STAT_X + 62.0);
             assert!(top_gold_x(t) + LEAD_X + LEAD_W <= t.width / 2.0 - 88.0, "{}", t.id);
         }
+    }
+
+    #[test]
+    fn each_side_of_the_bar_gets_its_color() {
+        assert_eq!((dye_x(0, 650.0, 650.0), dye_x(1, 650.0, 650.0)), (310.0, 960.0));
+        // Na abertura, as duas pontas de fora andam juntas.
+        assert_eq!((dye_x(0, 100.0, 650.0), dye_x(1, 100.0, 650.0) + 650.0), (860.0, 1060.0));
     }
 
     #[test]

@@ -14,6 +14,9 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.19.3 (2026-12-26): a cor do time do lado direito nunca aparecia na barra (o `blue_bar` do jogo tem 4 px: não ancorar nada à direita dele), e no 2º mapa
+a série não era lida do save (`serie sem os mapas do save:` no log diz por quê); agora valem também os mapas vistos acabar. **Falta ver** no jogo.
+
 v0.19.2 (2026-12-26): mapas vencidos na cor do time. **Falta ver** no jogo, em partida oficial de melhor de 3 ou mais.
 
 v0.19.1 (2026-12-26): regra nova de cores parecidas, e raios inteiros na cor do time. **Falta ver** no jogo.

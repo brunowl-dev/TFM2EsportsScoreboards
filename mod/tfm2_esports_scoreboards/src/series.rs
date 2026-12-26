@@ -1,17 +1,22 @@
 //! Quadrados da série nas pontas do topo: um por vitória necessária, preenchidos a cada mapa vencido.
 //!
-//! A simulação informa a partida e o número do mapa; os mapas anteriores saem do save. Se os dois
-//! não batem (o cliente às vezes atrasa a cópia do save), ficam os quadrados do próprio jogo.
+//! A simulação informa a partida e o número do mapa; os mapas anteriores saem do save. O cliente
+//! às vezes atrasa a cópia do save: aí valem os que vimos acabar na tela. Sem nenhum dos dois, ficam os quadrados do próprio jogo.
 
-use std::sync::Mutex;
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
 
-use mod_api_stable::{RecordKindV1, StableClient, StableSim};
+use mod_api_stable::{EntityKindV1, RecordKindV1, StableClient, StableSim};
 
 use crate::theme::{self, place, set, Theme};
 use crate::{lock, log_line, SIDES};
 
 /// (partida, mapas já jogados na série) da tela.
 static CURRENT: Mutex<Option<(usize, usize)>> = Mutex::new(None);
+/// Por (partida, mapa a partir de 0): o time azul e se o azul venceu.
+static WATCHED: LazyLock<Mutex<HashMap<(usize, usize), (Option<usize>, Option<bool>)>>> = LazyLock::new(Default::default);
+/// Última linha de "sem os mapas" no log, para não repetir.
+static MISSING: Mutex<String> = Mutex::new(String::new());
 const MAX: usize = 3;
 const HEIGHT: f32 = 34.0;
 const SPACING: f32 = 2.0;
@@ -25,6 +30,30 @@ pub fn record(sim: &StableSim<'_>) {
         log_line(&format!("origem: partida={} mapa={} -> {now:?}", o.match_id, o.set_index));
     }
     *current = now;
+}
+
+/// Chamar quando a simulação da tela acaba: guarda quem venceu, que é quem ainda tem nexus.
+pub fn finish(sim: &StableSim<'_>) {
+    record(sim);
+    let Some(map) = *lock(&CURRENT) else { return };
+    let mut standing = [false; 2];
+    for e in (0..sim.entity_count()).filter_map(|i| sim.entity_at(i)).filter(|e| e.kind() == Some(EntityKindV1::Nexus) && e.is_alive()) {
+        if let Some(s) = standing.get_mut(e.team()) {
+            *s = true;
+        }
+    }
+    let won = (standing[0] != standing[1]).then_some(standing[0]);
+    let mut watched = lock(&WATCHED);
+    let entry = watched.entry(map).or_default();
+    if won.is_some() && entry.1 != won {
+        entry.1 = won;
+        log_line(&format!("fim do mapa {map:?}: azul venceu = {won:?}"));
+    }
+}
+
+/// Os `played` primeiros mapas da partida `id`, se vimos todos.
+fn seen(watched: &HashMap<(usize, usize), (Option<usize>, Option<bool>)>, id: usize, played: usize) -> Option<Vec<(usize, bool)>> {
+    (0..played).map(|n| watched.get(&(id, n)).and_then(|(blue, won)| Some(((*blue)?, (*won)?)))).collect()
 }
 
 /// O jogo numera os mapas a partir de 1 (visto no log de uma exibição de dois mapas).
@@ -56,11 +85,13 @@ fn ids(json: &str) -> Vec<usize> {
 /// None = ainda não dá para saber.
 pub fn read(ctx: &StableClient<'_>, left_team: usize) -> Option<Series> {
     let (id, played) = (*lock(&CURRENT))?;
+    lock(&WATCHED).entry((id, played)).or_default().0 = Some(left_team);
     let (kind, need) = [RecordKindV1::MatchNormal, RecordKindV1::MatchPractice]
         .into_iter()
         .find_map(|k| Some((k, ctx.record_get_i64(k, id, "need_win")?)))?;
     // Só os mapas anteriores: o atual já pode ter resultado, porque é simulado antes de ser exibido.
-    let games: Vec<(usize, bool)> = ids(&ctx.record_get_json(kind, id, "replays")?)
+    let replays = ctx.record_get_json(kind, id, "replays").unwrap_or_default();
+    let mut games: Vec<(usize, bool)> = ids(&replays)
         .into_iter()
         .take(played)
         .filter_map(|r| {
@@ -69,8 +100,23 @@ pub fn read(ctx: &StableClient<'_>, left_team: usize) -> Option<Series> {
             Some((blue as usize, won.trim() == "true"))
         })
         .collect();
+    if games.len() != played {
+        let watched = seen(&lock(&WATCHED), id, played);
+        let slot = format!("ingame.header.blue_info.team_name.sets.{}", ctx.ui_child_names("ingame.header.blue_info.team_name.sets").first().cloned().unwrap_or_default());
+        let missing = format!(
+            "serie sem os mapas do save: {kind:?} {id}, jogados={played}, replays={replays:?}, lidos={games:?}, vistos={watched:?}, quadrado={:?} {:?}",
+            ctx.ui_runner_name(&slot),
+            ctx.ui_state_json(&slot)
+        );
+        let mut last = lock(&MISSING);
+        if *last != missing {
+            log_line(&missing);
+            *last = missing;
+        }
+        games = watched?;
+    }
     let need = usize::try_from(need).ok().filter(|n| (1..=MAX).contains(n))?;
-    (games.len() == played).then(|| tally(need, left_team, &games))
+    Some(tally(need, left_team, &games))
 }
 
 /// Distância dos quadrados ao topo da tela.
@@ -127,6 +173,15 @@ mod tests {
         let s = tally(3, 1, &[(1, true), (1, false), (0, false)]);
         assert_eq!(s, Series { need: 3, wins: [2, 1] });
         assert_eq!(tally(2, 1, &[]).wins, [0, 0]);
+    }
+
+    #[test]
+    fn watched_maps_replace_the_save() {
+        let mut watched = HashMap::from([((9, 0), (Some(1), Some(true)))]);
+        assert_eq!((seen(&watched, 9, 0), seen(&watched, 9, 1), seen(&watched, 8, 1)), (Some(vec![]), Some(vec![(1, true)]), None));
+        // Fechado antes do fim: não se sabe quem venceu.
+        watched.insert((9, 1), (Some(2), None));
+        assert_eq!(seen(&watched, 9, 2), None);
     }
 
     #[test]
