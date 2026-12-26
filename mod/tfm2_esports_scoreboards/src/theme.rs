@@ -23,8 +23,7 @@ pub struct Theme {
     pub lead_bg: [&'static str; 2],
     pub panel: &'static str,
     pub line: &'static str,
-    /// Quadrados da série: mapa vencido (por lado), contorno e fundo do vazio.
-    pub won: [&'static str; 2],
+    /// Quadrados da série: contorno e fundo do vazio. O vencido é da cor do time.
     pub slot: &'static str,
     pub slot_bg: &'static str,
     /// Fontes dos textos comuns e do topo (siglas, placar e números), sem a 8-bit.
@@ -55,7 +54,6 @@ impl Theme {
             icon: pick(self.icon, soft),
             lead: [WHITE; 2],
             lead_bg: colors.map(|c| hex(mix(c, DARK, 1.0 - 0.7 * tone(c)))),
-            won: pick(self.won, side),
             dyed: true,
             ..self.clone()
         }
@@ -219,7 +217,7 @@ fn parse(table: &'static str) -> Vec<Theme> {
                 lead_bg: [c[13], c[14]],
                 panel: c[15],
                 line: c[16],
-                won: [c[17], c[18]],
+                // c[17] e c[18], a cor dos mapas vencidos, não valem mais: é a do time.
                 slot: c[19],
                 slot_bg: c[20],
                 fonts: [face(c[21])?, face(c[22])?],

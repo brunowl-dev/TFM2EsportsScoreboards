@@ -163,8 +163,8 @@ namespace TFM2ScoreboardPicker
                 {
                     bool won = i < 2 - s;
                     RectangleF r = at(9, 3 + i * 12, 8, 10);
-                    using (var fill = new SolidBrush(C(won ? "won_" + side[s] : "slotbg"))) g.FillRectangle(fill, r);
-                    using (var line = new Pen(C(won ? "won_" + side[s] : "slot"))) g.DrawRectangle(line, r.X, r.Y, r.Width, r.Height);
+                    using (var fill = new SolidBrush(C(won ? "side_" + side[s] : "slotbg"))) g.FillRectangle(fill, r);
+                    using (var line = new Pen(won ? ControlPaint.Light(C("side_" + side[s])) : C("slot"))) g.DrawRectangle(line, r.X, r.Y, r.Width, r.Height);
                 }
                 Write(g, tag[s], 24, C("tag_" + side[s]), at(64, 4, 138 + extra * 0.7f, 32), near);
                 Write(g, towers[s], 24, num, at(232 + extra * 0.75f, 4, 28, 25), near);

@@ -7,7 +7,7 @@ use std::sync::Mutex;
 
 use mod_api_stable::{RecordKindV1, StableClient, StableSim};
 
-use crate::theme::{place, set, Theme};
+use crate::theme::{self, place, set, Theme};
 use crate::{lock, log_line, SIDES};
 
 /// (partida, mapas já jogados na série) da tela.
@@ -102,9 +102,12 @@ pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, series: Series) {
     for (s, side) in SIDES.iter().enumerate() {
         let root = format!("ingame.header.sb_sets_{side}");
         place(ctx, &root, s, (bar_x + 9.0, TOP, 9.0, HEIGHT), "");
+        // Vencido = a cor do time, com o contorno mais claro para aparecer na ponta da barra, que é da mesma cor.
+        let won = theme::readable(t.accent[s]);
+        let light = theme::blend(&won, "#ffffff", 0.45);
         for i in 0..MAX {
             let path = format!("{root}.b{i}");
-            let (line, fill) = if i < series.wins[s] { (t.won[s], t.won[s]) } else { (t.slot, t.slot_bg) };
+            let (line, fill) = if i < series.wins[s] { (light.as_str(), won.as_str()) } else { (t.slot, t.slot_bg) };
             let y = i as f32 * (h + SPACING);
             set(ctx, &path, &format!("y: {y}px; width: 9px; height: {h}px; color: {line}; back_color: {fill};"));
             ctx.ui_set_visible(&path, i < series.need);

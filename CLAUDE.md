@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.19.2 (2026-12-26): mapas vencidos na cor do time. **Falta ver** no jogo, em partida oficial de melhor de 3 ou mais.
+
 v0.19.1 (2026-12-26): regra nova de cores parecidas, e raios inteiros na cor do time. **Falta ver** no jogo.
 
 v0.19.0 (2026-12-26): raio na linha de baixo do topo, caixas dos objetivos menores e troca lenta para "ALIVE". **Falta ver** no jogo.
@@ -112,8 +114,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - A barra é filha do `ingame.header.blue_bar` (primeiro nó do header) para ficar atrás dos textos.
 - O `team_name` original vai para fora da tela, mas continua visível: os sets são filhos dele e o
   EsportsNames lê o texto. A sigla do topo sai do label do jogador ("GEN Kiin" menos "Kiin").
-- Quadrados da série (`series.rs`): `need_win` quadrados por lado, preenchidos a cada mapa vencido (brancos; no
-  CBLOL, a cor do lado). `sim_origin` dá a partida e o mapa (contado a partir de 1). Em exibição e treino não há partida: ficam os quadrados do jogo, que o autor aprovou; os vencedores saem de `replays` da partida e de
+- Quadrados da série (`series.rs`): `need_win` quadrados por lado, preenchidos com a cor do time a cada mapa vencido (pedido do autor;
+  as colunas `won` do `themes.tsv` não valem mais). `sim_origin` dá a partida e o mapa (contado a partir de 1). Em exibição e treino não há partida: ficam os quadrados do jogo, que o autor aprovou; os vencedores saem de `replays` da partida e de
   `blue_team_id`/`blue_team_win` do `MatchReplay`. Se a conta não fecha, ficam os quadrados do jogo.
 - `config.ini` (`theme=<id>`) é relido a cada 0,5 s: o visual troca com a partida aberta.
 
@@ -228,6 +230,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   no editor do jogo), permanente para o time; Morgard = o buff `epic_minion_buff` que está nos minions da simulação ou, sem ele, a regra: a base mais o
   `_increase` por Morgard já nascido, de qualquer time. Conferido no log: 40, 60 e 80 AD nos três primeiros, igual à regra. O do Serpen vem da regra e
   também bateu (linha `buff do serpen:`): os campeões recebem um `serpen_permanent_buff` igual a cada Serpen.
+- Os números do Morgard ficam (decisão do autor): ele cogitou um texto fixo, mas os valores diferentes eram do patch do save dele.
 - A linha que revela o logo segue até o fim do aviso e da caixa do buff e pinta só o **interior** na cor do time (`FILL` = quanto escurece, para o nome
   e o logo aparecerem). Fina, de 2 px: a grossa ele achou forte demais. As molduras quem pinta é um raio de luz da cor do time, um em cada caixa
   (`draw_ray`), que sai com a linha no meio do caminho e fecha a volta depois dela ("pra dar um tchan").
