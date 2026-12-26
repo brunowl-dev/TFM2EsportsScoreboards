@@ -17,17 +17,24 @@ const LAYOUTS: [(&str, &str); 2] = [
 /// Altura da câmera automática na visão ampla: cabe entre os jogadores e a faixa do patch sem tirar
 /// a coluna do meio da tela. A do jogo tem 50.
 pub const AUTO_H: f32 = 26.0;
+/// O traço do botão passa 1 px para fora: com isto ele encosta na borda da tela sem sair dela.
+pub const EDGE: f32 = 1.0;
 const TEXT: &str = "#eceef5ff";
 const DIM: &str = "#9aa0b4ff";
 
 #[derive(Default)]
 pub struct Stack {
-    /// Por visão: já decorada com o visual atual?
-    styled: [bool; 2],
+    /// Por visão e lado: tamanho dos botões quando foram decorados com o visual atual.
+    styled: [[(f32, f32); 2]; 2],
     /// Último texto lido de cada botão.
     texts: [[[String; 5]; 2]; 2],
     /// Janela de dados do jogador de cada botão, já decorada.
     popups: [[[bool; 5]; 2]; 2],
+}
+
+/// Largura dos botões de cada lado para eles ocuparem `blue` e `red` pixels, com o traço.
+pub fn widths(blue: f32, red: f32) -> [f32; 2] {
+    [blue, red].map(|w| w - 2.0 * EDGE)
 }
 
 /// "Lv.2 T1 Doran (F1)" = ("2", "T1 Doran", "F1").
@@ -58,7 +65,7 @@ fn button(layout: usize, s: usize, l: usize) -> String {
 }
 
 /// `k`: 1 no `ingame`, 1,3 no `ingame_c`.
-fn style_button(ctx: &mut StableClient<'_>, t: &Theme, path: &str, s: usize, w: f32, h: f32) {
+fn style_button(ctx: &mut StableClient<'_>, t: &Theme, path: &str, s: usize, wide: bool, w: f32, h: f32) {
     let k = h / 60.0;
     let p = |v: f32| (v * k).round();
     set(ctx, path, &button_style(t));
@@ -92,6 +99,13 @@ fn style_button(ctx: &mut StableClient<'_>, t: &Theme, path: &str, s: usize, w: 
     set(ctx, &format!("{path}.sb_level.t"), &font(10));
     set(ctx, &format!("{path}.icon.ult_indicator"), "width: 8px; height: 8px; rounding: Uniform { rounding: 0; }");
     set(ctx, &format!("{path}.hp_bg"), "color: #1c2a22ff;");
+    if wide {
+        // O botão ficou mais largo que o do jogo: a vida e o ícone de detalhes vão até o fim dele.
+        set(ctx, &format!("{path}.hp_bg"), &format!("width: {}px;", w.round() - p(70.0)));
+        if let Some(id) = ctx.ui_child_names(path).into_iter().find(|n| n.starts_with("view_detail")) {
+            set(ctx, &format!("{path}.{id}"), &format!("anchor_x: 1; pivot_x: 1; x: -{}px;", p(12.0)));
+        }
+    }
     set(ctx, &format!("{path}.hp_bg.hp_bar"), "color: #3fae55ff;");
 }
 
@@ -224,19 +238,23 @@ impl Stack {
             if !ctx.ui_visible(layout).unwrap_or(false) {
                 continue;
             }
-            // Altura 0 = o jogo ainda não montou os botões.
-            let Some((_, _, w, h)) = ctx.ui_node_rect(&button(i, 1, 4)).filter(|r| r.3 > 0.0) else { continue };
-            let fresh = !self.styled[i];
-            if fresh {
-                self.styled[i] = true;
-                style_auto(ctx, t, auto, i == 0);
-                log_line(&format!("pilha {layout}: tamanho={w}x{h} filhos={:?}", ctx.ui_child_names(&button(i, 0, 0))));
-            }
             for s in 0..2 {
+                // Altura 0 = o jogo ainda não montou os botões.
+                let Some((_, _, w, h)) = ctx.ui_node_rect(&button(i, s, 4)).filter(|r| r.3 > 0.0) else { continue };
+                let fresh = self.styled[i][s] != (w, h);
+                if fresh {
+                    self.styled[i][s] = (w, h);
+                    self.texts[i][s] = Default::default();
+                    if s == 0 {
+                        style_auto(ctx, t, auto, i == 0);
+                    }
+                    let bar = |node: &str| ctx.ui_node_rect(&format!("{}.hp_bg{node}", button(i, s, 0))).map(|r| r.2);
+                    log_line(&format!("pilha {layout} lado {s}: tamanho={w}x{h} vida={:?} de {:?} filhos={:?}", bar(".hp_bar"), bar(""), ctx.ui_child_names(&button(i, s, 0))));
+                }
                 for l in 0..5 {
                     let path = button(i, s, l);
                     if fresh {
-                        style_button(ctx, t, &path, s, w, h);
+                        style_button(ctx, t, &path, s, i == 0, w, h);
                     }
                     if !self.popups[i][s][l] {
                         self.popups[i][s][l] = style_popup(ctx, t, &path);
@@ -264,6 +282,14 @@ mod tests {
         assert_eq!(parse_label("Lv.3 Kiin"), s("3", "Kiin", ""));
         assert_eq!(parse_label("Kiin"), s("", "Kiin", ""));
         assert_eq!(parse_label(""), s("", "", ""));
+    }
+
+    #[test]
+    fn buttons_line_up_with_what_is_below() {
+        // Bloco de 0 a 350 e minimapa de 1560 a 1920; o traço passa 1 px de cada lado.
+        let [blue, red] = widths(350.0, 1920.0 - 1560.0);
+        assert_eq!((EDGE - 1.0, EDGE + blue + 1.0), (0.0, 350.0));
+        assert_eq!((1920.0 - EDGE - red - 1.0, 1920.0 - EDGE + 1.0), (1560.0, 1920.0));
     }
 
     #[test]

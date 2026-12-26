@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.17.3 (2026-12-26): colunas de jogadores alinhadas com o bloco e o minimapa. **Falta ver** no jogo (log: `pilha`, `vida=`).
+
 v0.17.2 (2026-12-26): um raio de luz na borda de cada caixa do aviso. **Falta ver** no jogo.
 
 v0.17.1 (2026-12-26): fila de avisos para mortes quase juntas. **Falta ver** no jogo.
@@ -179,7 +181,9 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - O patch atual (`Database.version_year/major/minor`) não está na API. Vale o maior `version` ("2026.3.0") entre as últimas partidas de
   `MatchReplay` e `SoloRankMatch`: logo depois de um patch, pode atrasar até a primeira partida jogada nele.
 - A faixa tem 28 px e cobriria o botão da câmera automática. Ele tem 26 px (`stack::AUTO_H`; o do jogo, 50), para os jogadores continuarem no meio da
-  tela (y=382 a 706), como o autor pediu. A coluna só sobe se ele não couber (`focus::overlap`, no `ingame_c`). O chat fica logo abaixo dos botões de tempo.
+  tela, como o autor pediu; a coluna sobe só o que falta (3 px; mais no `ingame_c`), com vãos de 4 px. O chat fica logo abaixo dos botões de tempo.
+- Os botões dos jogadores na visão ampla têm a largura do que está embaixo: o bloco (0 a 350) e o minimapa (1560 a 1920). Com os 300 px do jogo e a
+  margem de 10, o autor achou a tabela torta. O traço do botão passa 1 px para fora do retângulo (`stack::EDGE`).
 
 ## Relógio dos objetivos (`timer.rs`)
 

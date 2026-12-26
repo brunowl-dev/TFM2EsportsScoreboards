@@ -381,8 +381,7 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
     log_line(&format!("painel={panel:?} barra={bar:?} cameras={:?}", st.cams));
     let Some(cams) = st.cams else { return };
     let auto = ctx.ui_node_rect("ingame.wide_data.auto");
-    let auto_x = auto.map_or(10.0, |r| r.0);
-    st.intro.start_bottom(panel, &cams, auto_x);
+    st.intro.start_bottom(panel, &cams, stack::EDGE);
     for (side, cam) in SIDES.iter().zip(cams) {
         let (x, y, w, h) = cam;
         let (photo, face) = (w.min(h), face_scale(cam) * FACE_PX);
@@ -396,16 +395,24 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
     }
     let (blue_x, y, _, h) = cams[0];
     st.block.place(ctx, blue_x, y + h);
-    // A câmera automática fica entre os botões dos jogadores e a faixa do patch. Eles só sobem se ela não couber.
+    // Os botões têm a largura do que está embaixo deles, o bloco e o minimapa, e a câmera automática fica
+    // entre eles e a faixa do patch. A coluna sobe o que faltar para ela caber.
     if let Some(buttons) = ctx.ui_node_rect("ingame.wide_data.camera_buttons").filter(|r| r.3 > 0.0) {
         let top = buttons.1 - away;
+        let screen = 2.0 * buttons.0 + buttons.2;
+        let widths = stack::widths(blue_x, screen - cams[1].0 - cams[1].2);
         let auto_y = top + buttons.3 + 2.0;
         let up = focus::overlap(auto_y + stack::AUTO_H, y + h);
-        set(ctx, "ingame.wide_data.auto", &format!("y: {}px;", (auto_y - up).round()));
-        if up > 0.0 {
-            set(ctx, "ingame.wide_data.camera_buttons", &format!("y: {}px;", top - up));
+        set(ctx, "ingame.wide_data.auto", &format!("y: {}px; width: {}px;", (auto_y - up).round(), widths[0]));
+        let wide = screen - 2.0 * stack::EDGE;
+        set(ctx, "ingame.wide_data.camera_buttons", &format!("x: {}px; y: {}px; width: {wide}px;", stack::EDGE, top - up));
+        for lane in LANES {
+            set(ctx, &format!("ingame.wide_data.camera_buttons.{lane}"), &format!("width: {wide}px;"));
+            for (side, w) in SIDES.iter().zip(widths) {
+                set(ctx, &format!("ingame.wide_data.camera_buttons.{lane}.{side}_player"), &format!("width: {w}px;"));
+            }
         }
-        log_line(&format!("botoes: auto={auto:?} coluna={buttons:?} sobem {up}"));
+        log_line(&format!("botoes: auto={auto:?} coluna={buttons:?} larguras={widths:?} sobem {up}"));
     }
     // O painel tem 194 px de altura no `ingame` e é ampliado por igual no `ingame_c`.
     let k = panel.3 / 194.0;

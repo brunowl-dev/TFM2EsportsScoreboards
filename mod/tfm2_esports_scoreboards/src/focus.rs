@@ -342,7 +342,7 @@ pub fn write_patch(ctx: &mut StableClient<'_>, text: &str) {
 
 /// Quanto subir algo que termina em `end` para não ficar atrás do bloco, que vai até `bottom`.
 pub fn overlap(end: f32, bottom: f32) -> f32 {
-    (end + 2.0 - (bottom - BLOCK_H - PATCH_H)).max(0.0).ceil()
+    (end + 5.0 - (bottom - BLOCK_H - PATCH_H)).max(0.0).ceil()
 }
 
 /// Afasta o bloco `x` pixels do canto da tela.
@@ -498,9 +498,9 @@ mod tests {
     #[test]
     fn buttons_make_room_for_the_patch() {
         // Fim da coluna de botões + 2 + a câmera automática.
-        assert_eq!(overlap(710.0 + 2.0 + crate::stack::AUTO_H, 1024.0), 0.0, "os jogadores ficam no meio da tela");
-        assert_eq!(overlap(767.0, 1024.0), 29.0);
-        assert_eq!(overlap(767.0 - 29.0, 1024.0), 0.0, "medir de novo não sobe outra vez");
+        let end = 710.0 + 2.0 + crate::stack::AUTO_H;
+        assert_eq!(overlap(end, 1024.0), 3.0, "os jogadores ficam no meio da tela");
+        assert_eq!(overlap(end - 3.0, 1024.0), 0.0, "medir de novo não sobe outra vez");
     }
 
     #[test]
