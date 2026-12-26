@@ -19,11 +19,13 @@ $cells = foreach ($l in Get-Content (Join-Path $mod 'src\sponsors.tsv')) {
   foreach ($b in $brands -split ',') { [pscustomobject]@{ tag = "${id}_$n"; id = $id; brand = $b }; $n++ }
 }
 $W = 175; $H = 64; $K = 4
-$sheet = New-Object Drawing.Bitmap $W, (($H + 1) * $cells.Count)
-$hd = New-Object Drawing.Bitmap ($W * $K), (($H * $K + 4) * $cells.Count)
+# Duas colunas: numa so, a folha lisa teria 5720 px de altura, bem mais que as outras do mod.
+$rows = [int][Math]::Ceiling($cells.Count / 2)
+$sheet = New-Object Drawing.Bitmap (($W + 1) * 2), (($H + 1) * $rows)
+$hd = New-Object Drawing.Bitmap (($W * $K + 4) * 2), (($H * $K + 4) * $rows)
 $images = [ordered]@{}; $hdImages = [ordered]@{}
 for ($i = 0; $i -lt $cells.Count; $i++) {
-  $c = $cells[$i]; $y = $i * ($H + 1); $hy = $i * ($H * $K + 4)
+  $c = $cells[$i]; $row = [Math]::Floor($i / 2); $y = $row * ($H + 1); $hy = $row * ($H * $K + 4); $x = ($i % 2) * ($W + 1); $hx = ($i % 2) * ($W * $K + 4)
   $src = New-Object Drawing.Bitmap (Join-Path $root "referencias\patrocinadores\$($c.brand).png")
   if ($c.brand -in $light) { [Art]::Lighten($src) }
   $color = if ($c.brand -in $white) { [Drawing.ColorTranslator]::FromHtml('#f2f2f2') } else { [Drawing.Color]::Empty }
@@ -32,13 +34,13 @@ for ($i = 0; $i -lt $cells.Count; $i++) {
   # As marcas compridas ficam mais baixas, para todas terem peso parecido.
   $scale = [Math]::Min([Math]::Min(500 / $box.Width, 160 / $box.Height), [Math]::Sqrt(48000 / ($box.Width * $box.Height)))
   $lw = $box.Width * $scale; $lh = $box.Height * $scale
-  [Art]::Glow($sheet, [Drawing.Rectangle]::new(0, $y, $W, $H), $line[$c.id])
+  [Art]::Glow($sheet, [Drawing.Rectangle]::new($x, $y, $W, $H), $line[$c.id])
   $pw = [int]($lw / $K); $ph = [int]($lh / $K)
-  [Art]::Stamp($sheet, $logo, [int](($W - $pw) / 2), ($y + [int](($H - $ph) / 2)), $pw, $ph, $color, 110)
-  [Art]::SoftGlow($hd, [Drawing.Rectangle]::new(0, $hy, $W * $K, $H * $K), $line[$c.id])
-  [Art]::Soft($hd, $logo, [Drawing.RectangleF]::new(($W * $K - $lw) / 2, $hy + ($H * $K - $lh) / 2, $lw, $lh), $color, 4)
-  $images[$c.tag] = [ordered]@{ x = 0; y = $y / $sheet.Height; w = 1; h = $H / $sheet.Height }
-  $hdImages[$c.tag] = [ordered]@{ x = 0; y = $hy / $hd.Height; w = 1; h = $H * $K / $hd.Height }
+  [Art]::Stamp($sheet, $logo, ($x + [int](($W - $pw) / 2)), ($y + [int](($H - $ph) / 2)), $pw, $ph, $color, 110)
+  [Art]::SoftGlow($hd, [Drawing.Rectangle]::new($hx, $hy, $W * $K, $H * $K), $line[$c.id])
+  [Art]::Soft($hd, $logo, [Drawing.RectangleF]::new($hx + ($W * $K - $lw) / 2, $hy + ($H * $K - $lh) / 2, $lw, $lh), $color, 4)
+  $images[$c.tag] = [ordered]@{ x = $x / $sheet.Width; y = $y / $sheet.Height; w = $W / $sheet.Width; h = $H / $sheet.Height }
+  $hdImages[$c.tag] = [ordered]@{ x = $hx / $hd.Width; y = $hy / $hd.Height; w = $W * $K / $hd.Width; h = $H * $K / $hd.Height }
   $logo.Dispose(); $src.Dispose()
 }
 foreach ($s in @(@('sponsors', $sheet, $images), @('sponsors_hd', $hd, $hdImages))) {
