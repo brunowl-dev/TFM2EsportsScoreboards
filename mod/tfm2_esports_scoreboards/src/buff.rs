@@ -5,8 +5,8 @@ use std::sync::Mutex;
 
 use mod_api_stable::{BuffV1, SettingTargetV1, StableClient, StableSim};
 
-use crate::slain::Monster;
-use crate::theme::{self, crisp, font, set};
+use crate::slain::{Monster, BEAM, SOFT, TRAIL};
+use crate::theme::{self, crisp, font, place, set};
 use crate::{focus, lock, log_line, timer};
 
 const ROOT: &str = "ingame.header.blue_bar.sb_buff";
@@ -14,6 +14,8 @@ const W: f32 = 560.0;
 const H: f32 = 34.0;
 /// Encostada: a borda preta de cima é a de baixo do aviso.
 const JOIN: f32 = 2.0;
+/// Quanto passa da borda de baixo do aviso.
+pub const BELOW: f32 = H - JOIN;
 /// Borda preta e moldura, 2 px cada.
 const EDGE: f32 = 4.0;
 const TEXT_W: f32 = 508.0;
@@ -128,7 +130,11 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
         r##"sb_buff:empty {{ x: {}px; width: {W}px; height: {H}px; visible: false; ignore_event: true;
   #edge:color {{ width: 100%; height: 100%; color: #06070bff; ignore_event: true; }}
   #frame:color {{ x: 2px; y: 2px; width: {}px; height: {}px; ignore_event: true; }}
+  #painted:color {{ width: 0px; ignore_event: true; }}
   #bg:color {{ x: {EDGE}px; y: {EDGE}px; width: {}px; height: {inner}px; ignore_event: true; }}
+  #team:color {{ width: 0px; ignore_event: true; }}
+  #trail:color {{ width: 0px; ignore_event: true; }}
+  #beam:color {{ width: 0px; ignore_event: true; }}
   #shine:color {{ y: {EDGE}px; width: 0px; height: {inner}px; color: #ffffff70; ignore_event: true; }}
   #icon:image {{ y: 8px; width: 22px; height: 18px; sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/icons"; rect_tag: "serpen"; ignore_event: true; }}
   #text:label {{ @"asset/base/style/main#bold_label"; align_x: Center; align_y: Center; text: ""; ignore_event: true; }}
@@ -162,16 +168,29 @@ fn out(t: f32, leave: f32) -> f32 {
     k * k * (3.0 - 2.0 * k)
 }
 
-/// Um quadro: `bottom` = onde o aviso termina; `leave` = quando ele começa a sair; cores da moldura, das letras e do fundo.
-pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32, [frame, dark, light]: &[String; 3]) {
+/// Um quadro: `bottom` = onde o aviso termina; `leave` = quando ele começa a sair; `x` = até onde a linha do
+/// aviso pintou, do lado `s`; `closed` = as luzes já se encontraram. Cores da moldura, das letras e do fundo,
+/// antes e depois da linha.
+pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32, s: usize, (x, closed): (f32, bool), [old, new]: [&[&str; 3]; 2]) {
     let k = out(time, leave);
     ctx.ui_set_visible(ROOT, k > 0.0);
     if k == 0.0 {
         return;
     }
     set(ctx, ROOT, &format!("y: {}px;", (bottom - H + (H - JOIN) * k).round()));
-    for (node, color) in [("frame", frame), ("bg", light), ("icon", dark), ("text", dark)] {
+    // O ícone fica na ponta esquerda, e o texto no meio: mudam quando a linha passa por eles.
+    let icon = if s == 0 { x / 40.0 } else { (x - W + 40.0) / 40.0 };
+    let (icon, text) = (theme::blend(old[1], new[1], icon), theme::blend(old[1], new[1], (x - W * 0.25) / (W * 0.5)));
+    for (node, color) in [("frame", old[0]), ("bg", old[2]), ("icon", &icon), ("text", &text)] {
         set(ctx, &format!("{ROOT}.{node}"), &format!("color: {color};"));
+    }
+    let to = (x - EDGE).clamp(0.0, W - 2.0 * EDGE);
+    let on = if to < W - 2.0 * EDGE { 1.0 } else { 0.0 };
+    let painted = (x - 2.0).clamp(0.0, W - if closed { 4.0 } else { 6.0 });
+    place(ctx, &format!("{ROOT}.painted"), s, (2.0, 2.0, painted, H - 4.0), &format!("color: {}ff;", &new[0][..7]));
+    for (node, from, color) in [("team", 0.0, new[2].to_string()), ("trail", to - TRAIL * on, format!("#ffffff{}", SOFT[1])), ("beam", to - BEAM * on, format!("#ffffff{}", SOFT[0]))] {
+        let from = from.max(0.0);
+        place(ctx, &format!("{ROOT}.{node}"), s, (EDGE + from, EDGE, to - from, H - 2.0 * EDGE), &format!("color: {color};"));
     }
     let run = (time - SHINE) / SHINE_TIME;
     let (from, room) = (EDGE, W - 2.0 * EDGE);

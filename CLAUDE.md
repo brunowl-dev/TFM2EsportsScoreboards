@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.17.0 (2026-12-26): a linha do aviso pinta a caixa inteira na cor do time, com luzes na borda. **Falta ver** no jogo.
+
 v0.16.1 (2026-12-26): chat abaixo dos botões de tempo e Auto Camera fina, com os jogadores no meio da tela. **Falta ver** no jogo.
 
 v0.16.0 (2026-12-26): pedidos do autor depois de um vídeo: abertura em duas etapas, vantagem de ouro numa caixa ao lado do ouro, caixas dos boss
@@ -197,7 +199,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 ## Morgard e Serpen mortos (`slain.rs`)
 
-- Pedido do autor, como nas transmissões: uma faixa sai de trás da barra com o monstro, que vira pedra, e o nome do time (6,7 s), e volta para
+- Pedido do autor, como nas transmissões: uma faixa sai de trás da barra com o monstro, que vira pedra, e o nome do time (7,6 s), e volta para
   trás da barra. Depois da do Morgard, uma linha na cor do time constrói o Power Play de cima para
   baixo e dois rastros de luz contornam a borda e se encontram embaixo, roxos e depois na cor do time (`draw_entry`). O autor não quis a faixa voando até o canto.
 - Logo do time (pedido do autor): quando o monstro se desfaz, uma linha na cor do time atravessa o quadro e o revela (uma tampa
@@ -207,7 +209,9 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   trás do aviso com o que o time ganhou. Os valores mudam com o patch do save: Serpen = `epic_permanent_stat` do `GameSetting` ("Serpen Champion Buff"
   no editor do jogo), permanente para o time; Morgard = o buff `epic_minion_buff` que está nos minions da simulação ou, sem ele, a regra (a base mais o
   `_increase` por renascimento, que é suposição nossa: conferir pelo log).
-- Enquanto a linha revela o logo, **tudo** passa aos poucos para a cor do time: molduras, fundos, letras e a caixa do buff (pedido do autor).
+- A linha que revela o logo segue até o fim do aviso e da caixa do buff, pintando o interior na cor do time (`FILL` = quanto escurece, para o nome e o
+  logo aparecerem), e duas luzes contornam as duas caixas juntas até se encontrarem (pedido do autor). Uma frente só (`front`) comanda tudo. Linha de
+  2 px e luzes em cima da moldura: a versão grossa ele achou forte demais, quer sutil.
 - Gatilhos: Morgard = o aviso de buff apareceu; Serpen = o contador do topo subiu. Nos 3 s depois de a tela abrir, não há aviso.
 - `ui/monsters` é a arte do próprio jogo: `python tools/make_monsters.py` a tira do bundle.
 - Teste com a partida aberta: criar `teste_morgard.txt` ou `teste_serpen.txt` na pasta do log. Apagar depois.
