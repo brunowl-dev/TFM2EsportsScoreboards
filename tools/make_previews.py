@@ -164,7 +164,7 @@ def scene(theme, blue, red, winner, monster, player, pixel):
             elif not tag:
                 out += box(x, y, w, h, f"background:{c};")
             else:
-                name = "monsters" if node == "face" else "notices"
+                name = {"face": "monsters", "icon": "icons"}.get(node, "notices")
                 out += sprite(name, tag, x, y, w, h) if not tint else f'<div style="left:{x}px;top:{y}px;width:{w}px;height:{h}px;isolation:isolate">{sprite(name, tag, 0, 0, w, h, tint)}</div>'
         return box(0, 40, 1300, 98, inner=out)
 

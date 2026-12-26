@@ -50,14 +50,15 @@ $symbolsHd = New-Object Drawing.Bitmap 160, (70 * $themes.Count)
 $symbolImages = [ordered]@{}
 for ($i = 0; $i -lt $themes.Count; $i++) {
   $id = $themes[$i].id
-  $h = switch ($id) { 'lck' { 14 } 'lpl' { 11 } default { 17 } }
+  $h = switch ($id) { 'lck' { 14 } 'lpl' { 11 } { $_ -in 'chwest', 'cheast' } { 14 } default { 17 } }
   $s = Get-Symbol $id ($h * 8) '#ffffff'
   $w = [int]($s.Width / 8)
   $min = if ($id -eq 'lcs') { 165 } else { 110 }  # os vaos do simbolo da LCS sao finos
   # Versao lisa, para quando a fonte 8-bit esta desligada: 80x34 na tela, no dobro.
   $big = if (Test-Path (Join-Path $PSScriptRoot "art\$id.png")) { [Art]::Symbol($id) } else { Get-Symbol $id ($h * 16) '#ffffff' }
-  $bw = $big.Width * $h * 4 / $big.Height
-  [Art]::Soft($symbolsHd, $big, [Drawing.RectangleF]::new((160 - $bw) / 2, $i * 70 + 34 - $h * 2, $bw, $h * 4), (Color '#f0ece4'), 2)
+  $tall = [Math]::Min($h, 15) * 4  # 30 dos 32 pixels entre as linhas da moldura: com 34, pisava nelas
+  $bw = $big.Width * $tall / $big.Height
+  [Art]::Soft($symbolsHd, $big, [Drawing.RectangleF]::new((160 - $bw) / 2, $i * 70 + 36 - $tall / 2, $bw, $tall), (Color '#f0ece4'), 2)
   $symbolImages[$id] = [ordered]@{ x = 0; y = $i * 70 / $symbolsHd.Height; w = 1; h = 68 / $symbolsHd.Height }
   foreach ($sheet in $bars, $plain) { [Art]::Stamp($sheet, $s, [int][Math]::Floor(([int]$themes[$i].width / 2 - $w) / 2), ($i * 36 + [int][Math]::Floor((19 - $h) / 2)), $w, $h, (Color '#f0ece4'), $min) }
 }

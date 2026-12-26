@@ -74,6 +74,24 @@ pub fn lights() -> String {
         .collect()
 }
 
+/// Os 18 pedaços do raio de uma caixa, com a cor de cada um.
+pub fn ray(k: f32, (width, h): (f32, f32), color: &str) -> Vec<((f32, f32, f32, f32), String)> {
+    let front = front(k, width, h);
+    LIGHTS
+        .iter()
+        .flat_map(|(_, length, white, alpha)| {
+            let color = format!("{}{alpha}", &theme::blend(color, "#ffffff", *white)[..7]);
+            let up = light(front, *length, width, h);
+            up.into_iter().chain(up.map(|(x, y, w, tall)| (x, h - y - tall, w, tall))).map(move |r| (r, color.clone()))
+        })
+        .collect()
+}
+
+/// Largura da moldura que esse raio já pintou.
+pub fn painted_at(k: f32, w: f32, h: f32) -> f32 {
+    painted(front(k, w, h), w, h)
+}
+
 /// Um quadro do raio numa caixa de largura e altura `size`: `frame` é a moldura pintada, `parent` tem os `lights`,
 /// e `inset` é quanto tirar da grossura do raio, por fora.
 pub fn draw_ray(ctx: &mut StableClient<'_>, frame: &str, parent: &str, s: usize, (width, h): (f32, f32), inset: f32, k: f32, color: &str) {

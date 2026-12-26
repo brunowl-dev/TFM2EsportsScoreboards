@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.21.1 (2026-12-26): o Worlds volta ao aviso original, e o raio de luz corre no contorno de todos. Encaixes tortos corrigidos. **Falta ver** no jogo.
+
 v0.21.0 (2026-12-26): um aviso de Morgard e Serpen diferente para cada placar (ver "Morgard e Serpen mortos"). **Falta ver** no jogo (log: `aviso de monstro`, `lista de abates:`, `perf:`).
 
 v0.20.1 (2026-12-26): aviso ainda mais baixo, para acabar antes da lista de abates, que fica parada. **Falta ver** no jogo (log: `lista de abates:`).
@@ -260,16 +262,20 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 ## Morgard e Serpen mortos (`notice.rs`)
 
-- Pedido do autor (2026-12-26): **um aviso por placar**, cada um com arte, lugar e entrada próprios. O melhor é o do Worlds, e o segundo, o do MSI. O de
-  50 px, igual para todos, ele achou pequeno demais.
+- Pedido do autor (2026-12-26): **um aviso por placar**, cada um com arte, lugar e entrada próprios. O do MSI é o mais
+  caprichado. **O Worlds fica com o aviso original** (`classic`; pedido dele), alargado de 512 para 600 px.
+- **O traçado é obrigatório** (pedido do autor): uma linha fina atravessa o painel e o pinta na cor do time, e um raio de luz corre no contorno do desenho
+  e muda a cor da moldura. O contorno vem de `src/notices.tsv`, feito pelo `make_notices.py`: mudou um desenho, rodar o script.
 - **Nenhum passa da linha da lista de abates do jogo** (`ingame.kills`, y=141), que não pode ser movida nem coberta: todos acabam em y=138. Há um teste
   que confere todos os nós, em todos os quadros. O painel nunca passa do lugar para baixo.
-- Onde aparecem: Worlds na barra inteira (abre do meio); MSI (lâminas), LEC (equalizador), LCP (onda), Challengers East (pergaminho) e SCRIM (falha de
+- Onde aparecem: Worlds no meio, a caixa original; MSI (lâminas), LEC (equalizador), LCP (onda), Challengers East (pergaminho) e SCRIM (falha de
   sinal) do lado do time; LCK (cai em V) e CBLOL (fogo) no meio, com o monstro no centro; LCS (desliza) e Challengers West (portão) no meio, com o
   monstro do lado do time; LPL em duas lanternas, uma em cada ponta. Placares do jogador: o do SCRIM, com as cores dele.
 - Sequência igual em todos (5,9 s): painel na cor do monstro, símbolo da liga (só com `hd`), nome e título, o monstro vira pedra, a cor do time toma o painel, o
   logo dele entra na janela, e o buff entra no lugar do título. A saída é a entrada de trás para a frente.
-- `frame` faz a conta de um quadro sem chamar o jogo. `python tools/make_notice_preview.py [8bit] [<segundos>...]` mostra todos os avisos com ela, em
+- Nada torto (o autor reparou): os painéis do meio acabam onde a linha de baixo da barra acaba (`EDGE`), as inclinações são todas iguais (`SLANT`), e
+  logos e símbolos não encostam nas molduras. No topo, os símbolos lisos têm 30 px e a taça da Challengers 28, para não pisar na linha.
+- `frame` faz a conta de um quadro sem chamar o jogo. `python tools/make_notice_preview.py [8bit] [lados] [<segundos>...]` mostra todos os avisos com ela, em
   `previews/avisos.html` (animado). **Mexeu em um aviso, olhar ali antes de instalar.**
 - Arte: `tools/make_notices.py`, em 25 tiras por painel (o jogo não recorta nem gira). A camada `_tint` é a que recebe a cor. `ui/monsters` é a
   arte do próprio jogo: `python tools/make_monsters.py` a tira do bundle; os `_low` são os dos avisos do meio.

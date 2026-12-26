@@ -3,7 +3,9 @@ tela. O notice.rs corta o painel em tiras, que é como cada liga tem a sua entra
 
 Imagens, para o lado azul e (com _r) espelhadas para o vermelho:
   <id>_<n>        tira n do painel, já com as cores da liga    <id>_tint_<n>  onde entra a cor do time, em branco
-  <id>_over       moldura da janela do monstro, por cima dele
+  <id>_line_<n>   só a moldura, em branco: a cor do time entra nela quando o raio passa
+  <id>_over       moldura da janela do monstro, por cima dele    <id>_line_over  só o fio dela, em branco
+O src/notices.tsv tem o contorno de cada painel, por onde o raio corre. O Worlds não está aqui: usa o aviso original.
 O `user` serve aos placares do jogador: `user_<n>` é pintado com a cor do painel dele, e `user_line_<n>` e `user_over`, com a da moldura.
 """
 import json
@@ -18,10 +20,13 @@ W, H, STRIPS = 325, 49, 25  # 650x98 na tela, a partir de y=40
 STEP = W // STRIPS
 FACE = 80  # largura da janela do monstro
 CORE = ("lck", "cblol")  # simétricos, com a janela no meio
+# Os do meio ficam pendurados na linha de baixo da barra, que afina: param onde ela acaba (EDGE) para não sobrar nada dos lados.
+EDGE, LOW = 8, 13
+MIDDLE = ("lcs", "chwest")
 # O da LPL são dois cartões: tiras 0 a 12 e 13 a 24, um em cada ponta da barra.
 CARDS = ((0, 167), (170, 324))
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
-BLACK, WHITE, GOLD = (6, 7, 11), (255, 255, 255), (214, 178, 94)
+BLACK, WHITE = (6, 7, 11), (255, 255, 255)
 
 rows = (MOD / "src/themes.tsv").read_text(encoding="utf-8").splitlines()
 THEMES = {t["id"]: t for t in (dict(zip(rows[0].split("\t"), r.split("\t"))) for r in rows[1:])}
@@ -44,7 +49,7 @@ def dither(level, x, y, steps=6):
 # ---- silhueta: quais pixels são do painel
 def start(i):
     """Onde começa a janela."""
-    return 122 if i in CORE else 0
+    return 122 if i in CORE else EDGE if i in MIDDLE else 0
 
 
 def spikes(x, period, height):
@@ -52,25 +57,24 @@ def spikes(x, period, height):
     return height * (1 - abs(p - period / 2) / (period / 2))
 
 
+SLANT = 0.45  # a mesma em tudo que é inclinado
 SHAPE = {
-    # Reto na ponta: as duas metades se encontram no meio da tela.
-    "worlds": lambda x, y: True,
-    "msi": lambda x, y: x < 324 - y * 0.35,
+    "msi": lambda x, y: x < 324 - y * SLANT,
     # Rabo de andorinha nas duas pontas.
-    "lck": lambda x, y: abs(x - 162) < 150 + abs(y - 30) * 0.7,
+    "lck": lambda x, y: abs(x - 162) < 141 + abs(max(y, LOW) - 30) * 0.7,
     # Lanternas, com degraus embaixo.
     "lpl": lambda x, y: any(a + 3 * max(0, (y - 33) // 5) <= x <= b - 3 * max(0, (y - 33) // 5) for a, b in CARDS),
     # Dentes embaixo.
-    "lec": lambda x, y: y < 44 + spikes(x + 6, 13, 5) and x < 324 - spikes(y, 12, 7),
-    "lcs": lambda x, y: x < 324 - (H - y) * 0.45,
+    "lec": lambda x, y: y < 45 + spikes(x + 6, 13, 4) and x < 324 - spikes(y, 12, 7),
+    # Continua a inclinação da barra.
+    "lcs": lambda x, y: abs(x - 162) < 154 - max(0, y - LOW) * SLANT,
     # Onda.
-    "lcp": lambda x, y: y < 46 + 2.4 * sin(x / 7.5) and x < 320 + 4 * sin(y / 4),
+    "lcp": lambda x, y: y < 47 + 1.6 * sin(x / 7.5) and x < 320 + 4 * sin(y / 4),
     # Labaredas nas duas pontas.
-    "cblol": lambda x, y: abs(x - 162) < 142 + 18 * abs(sin(y * 0.27 + 0.4)),
+    "cblol": lambda x, y: abs(x - 162) < 154 - spikes(y + 2, 12, 10),
     # Escudo.
-    "chwest": lambda x, y: x < 324 - max(0, y - 34) * 1.1 and (x + H - y) > 3 and y < H,
-    # Rolo de pergaminho na ponta.
-    "cheast": lambda x, y: x < 316 or (x < 324 and 14 <= y < 48),
+    "chwest": lambda x, y: abs(x - 162) < 154 - max(0, y - 38),
+    "cheast": lambda x, y: x < 324,
     "scrim": lambda x, y: x < 324 and not (x > 316 and y > 41),
 }
 
@@ -82,12 +86,8 @@ def sun(x, y, cx, cy, n):
 
 def body(i, x, y, base, line):
     c = mix(base, BLACK, 0.25 * dither(y / H, x, y))
-    if i == "worlds":  # raios de luz a partir do monstro, e losangos
-        c = mix(c, GOLD, 0.2 * dither(1 - (x - 40) / 190, x, y) * sun(x, y, 40, 24, 24))
-        if y > 40 and abs((x % 18) - 9) + abs(y - 43) < 2.2 and x > FACE:
-            c = mix(c, GOLD, 0.5)
-    elif i == "msi":
-        c = mix(c, line, 0.9 * dither(((x + y * 0.7) % 114) / 170, x, y))
+    if i == "msi":
+        c = mix(c, line, 0.9 * dither(((x + y * SLANT) % 114) / 170, x, y))
         if (x + y) % 9 == 0:
             c = mix(c, WHITE, 0.05)
     elif i == "lck":  # chevrons
@@ -101,10 +101,10 @@ def body(i, x, y, base, line):
     elif i == "lec":
         c = mix(c, (30, 190, 170), 0.35 * dither((y - 12) / 40, x, y) + (0.12 if (x + 6) % 13 < 2 else 0))
     elif i == "lcs":  # listras em diagonal
-        p = x + y * 0.45
-        for a, b, k in ((250, 262, (196, 40, 52)), (266, 278, (236, 238, 242)), (282, 294, (44, 104, 196))):
+        p = x + y * SLANT
+        for a, b, k in ((286, 294, (196, 40, 52)), (296, 304, (236, 238, 242)), (306, 314, (44, 104, 196))):
             if a <= p < b:
-                return mix(k, BLACK, 0.35)
+                return mix(k, BLACK, 0.45)
         c = mix(c, line, 0.45 * dither(x / W, x, y))
     elif i == "lcp":  # escamas de onda
         r = y // 6
@@ -138,8 +138,8 @@ def team(i, x, y):
     """Quanto da cor do time entra em cada pixel: mais do lado dele, com o desenho da liga aparecendo na outra ponta."""
     k = 0.95 - 0.55 * (abs(x - 162) / 162 if i in CORE else 0.3 if i == "lpl" else max(0, x - FACE) / (W - FACE))
     if i == "msi":
-        k = 0.95 - 0.5 * ((x + y * 0.7 - 4) % 114) / 114
-    if i == "lcs" and x + y * 0.45 >= 248:
+        k = 0.95 - 0.5 * ((x + y * SLANT) % 114) / 114
+    if i == "lcs" and x + y * SLANT >= 285:
         return 0
     if i == "cheast" and hypot(x - 300, y - 52) < 20:
         return 0
@@ -148,19 +148,18 @@ def team(i, x, y):
 
 # ---- janela do monstro: o que fica descoberto. As bordas dela ficam por cima do sprite
 WINDOW = {
-    "worlds": lambda x, y: abs(x - 40) + max(0, abs(y - 24) - 9) * 1.0 < 37,
-    "msi": lambda x, y: 6 < x + (y - 24) * 0.35 < 73,
-    "lck": lambda x, y: 4 < x < 76 and y < 46 - abs(x - 40) * 0.42,
-    "lpl": lambda x, y: hypot((x - 40) / 1.35, y - 23) < 23.5,
-    "lec": lambda x, y: 4 < x < 76 and y < 45 - spikes(x, 12, 9),
-    "lcs": lambda x, y: 4 < x < 75 - y * 0.2,
-    "lcp": lambda x, y: 4 < x < 76 and y < 41 + 3 * sin(x / 6),
-    "cblol": lambda x, y: 4 < x < 76 and y < 45 - 8 * abs(sin(x * 0.27)) * (0.6 + 0.4 * (x % 5 > 1)),
-    "chwest": lambda x, y: abs(x - 40) < 35 - max(0, y - 20) ** 1.35 * 0.36,
-    "cheast": lambda x, y: hypot(x - 40, (y - 24) * 1.35) < 34,
+    "msi": lambda x, y: 4 < x < 69 - (y - 24) * SLANT and y < 45,
+    "lck": lambda x, y: 4 < x < 76 and y < 45 - abs(x - 40) * 0.38,
+    "lpl": lambda x, y: hypot((x - 40) / 1.55, y - 23) < 21.5,
+    "lec": lambda x, y: 4 < x < 76 and y < 45 - spikes(x + 2, 12, 5),
+    "lcs": lambda x, y: abs(x - 40) < 35 - max(0, y - LOW) * SLANT and y < 45,
+    "lcp": lambda x, y: 4 < x < 76 and y < 43 + 1.6 * sin(x / 6),
+    "cblol": lambda x, y: 4 < x < 76 and y < 45 - spikes(x + 2, 12, 6),
+    "chwest": lambda x, y: abs(x - 40) < 35 - max(0, y - 26) ** 1.3 * 0.3 and y < 45,
+    "cheast": lambda x, y: hypot(x - 40, (y - 24) * 1.65) < 35,
     "scrim": lambda x, y: 4 < x < 76 and y < 45,
 }
-FRAME = {"worlds": GOLD, "msi": (150, 162, 190), "lck": (132, 112, 232), "lpl": (206, 66, 56), "lec": (46, 208, 188), "lcs": (92, 150, 212),
+FRAME = {"msi": (150, 162, 190), "lck": (132, 112, 232), "lpl": (206, 66, 56), "lec": (46, 208, 188), "lcs": (92, 150, 212),
          "lcp": (232, 128, 62), "cblol": (222, 206, 110), "chwest": (224, 164, 88), "cheast": (229, 138, 168)}
 
 
@@ -177,19 +176,35 @@ def panel(i, x, y):
         return BLACK, 0
     if near(2):
         return frame, 0
-    if i == "worlds" and near(4) and not near(3):  # moldura dupla
-        return mix(frame, BLACK, 0.45), 0
-    if i == "msi" and x > FACE + 3:  # o fio entre as três lâminas
-        edge = min(abs(x + y * 0.7 - c) for c in (118, 232))
+    if i == "msi" and x > FACE + 3:  # as lâminas da ponta, longe dos textos
+        edge = min(abs(x + y * SLANT - c) for c in (272, 289, 306))
         if edge < 3:
             return mix(frame, WHITE, 0.4) if edge < 1 else BLACK, 0
     c = body(i, x, y, rgb(t["panel"]), rgb(t["line"]))
-    at = x - start(i)
+    at = x - start(i) + ((y - 24) * SLANT + 5 if i == "msi" else 0)
+    at = int(at) if at >= 0 else -9 if i == "msi" else at
     if 0 <= at < FACE:
         return mix(c, BLACK, 0.3), 0.55
     if at in (FACE, FACE + 1) or i in CORE and at in (-1, -2):
         return (frame if at in (FACE, -1) else BLACK), 0
     return c, team(i, x, y)
+
+
+def outline(i):
+    """O contorno, um ponto por pixel, em pixels da tela: desce pelo lado do time, corre embaixo e sobe do outro lado."""
+    lines = []
+    for a, b in CARDS if i == "lpl" else ((0, W - 1),):
+        rows = {y: [x for x in range(a, b + 1) if panel(i, x, y)] for y in range(H)}
+        rows = {y: r for y, r in rows.items() if r}
+        low = {x: max(y for y, r in rows.items() if x in r) for x in range(a, b + 1) if any(x in r for r in rows.values())}
+        first, last = min(low), max(low)
+        # A parte de cima do contorno do meio fica atrás da barra.
+        top = LOW if i in CORE + MIDDLE else 0
+        left = [(rows[y][0], y) for y in rows if top <= y <= low[first]]
+        right = [(rows[y][-1] - 1, y) for y in rows if (0 if i == "lpl" else LOW) <= y <= low[last]]
+        path = left + [(x, low[x] - 1) for x in range(first, last)] + right[::-1]
+        lines.append(" ".join(f"{x * 2},{min(y, H - 2) * 2}" for x, y in path))
+    return "\t".join(lines)
 
 
 def over(i, x, y):
@@ -230,11 +245,15 @@ for i in SHAPE:
     both = layer(lambda x, y: panel(i, x, y))
     layers[i] = [[p and (*p[0], 255) for p in r] for r in both]
     layers[f"{i}_tint"] = [[p and p[1] and (*WHITE, 255 * p[1]) for p in r] for r in both]
+    edge = FRAME.get(i, rgb(THEMES[i]["line"]))
+    layers[f"{i}_line"] = [[p and p[0] == edge and p[1] == 0 and (*WHITE, 255) or None for p in r] for r in both]
+    overs[f"{i}_line"] = [[over(i, x, y) == edge and (*WHITE, 255) or None for x in range(FACE)] for y in range(H)]
     overs[i] = [[(lambda c: c and (*c, 255))(over(i, x, y)) for x in range(FACE)] for y in range(H)]
 white = layer(user)
 layers["user"] = [[p and (p[0],) * 3 + (255,) for p in r] for r in white]
 layers["user_line"] = [[p and p[1] and (*WHITE, 255 * p[1]) for p in r] for r in white]
 line = rgb(THEMES["scrim"]["line"])
+overs["user_line"] = overs["scrim_line"]
 overs["user"] = [[(lambda c: c and ((*WHITE, 255) if c == line else (70, 70, 70, 255)))(over("scrim", x, y)) for x in range(FACE)] for y in range(H)]
 
 GAP = 1
@@ -275,4 +294,5 @@ raw = b"".join(b"\0" + b"".join(bytes(round(v) for v in c) if c else bytes(4) fo
 (OUT / "notices#sheet.png").write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, total, 8, 6, 0, 0, 0))
                                         + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 (OUT / "notices#data.sprite_sheet").write_text(json.dumps({"images": tags}, indent=0) + "\n")
+(MOD / "src/notices.tsv").write_text("".join(f"{ {'chwest': 'west', 'cheast': 'east'}.get(i, i)}\t{outline(i)}\n" for i in SHAPE), encoding="utf8", newline="\n")
 print(f"{width}x{total}, {len(tags)} imagens")

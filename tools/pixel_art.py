@@ -195,10 +195,11 @@ STAR = "..#.. ##### .###. ##.##"
 SUN = ".###. ##### ##### ##### .###."
 
 
-def cup(mark):
-    """Taça da Challengers Cup, 17x17: estrela no Western e sol nascente no Eastern."""
+def cup(mark, small=False):
+    """Taça da Challengers Cup, 17x17: estrela no Western e sol nascente no Eastern. A `small`, de 14 de altura, cabe no topo sem
+    pisar na moldura: a base reta dela se confundia com a linha."""
     hole = {(6 + x, 2 + y) for y, row in enumerate(mark.split()) for x, c in enumerate(row) if c == "#"}
-    return {(x, y) for y, row in enumerate(CUP.split()) for x, c in enumerate(row) if c == "#"} - hole
+    return {(x, y) for y, row in enumerate(r for i, r in enumerate(CUP.split()) if not small or i not in (10, 11, 16)) for x, c in enumerate(row) if c == "#"} - hole
 
 
 def logo(symbol, title, step, below, below_step):
@@ -210,6 +211,6 @@ def logo(symbol, title, step, below, below_step):
 # Visuais sem liga de verdade: símbolo do topo e logo do bloco.
 OWN = {
     "scrim": (swords(), logo(swords(), "TFM2", 18, "SCRIM", 16)),
-    "chwest": (cup(STAR), logo(cup(STAR), "WEST", 18, "CHALLENGERS", 6)),
-    "cheast": (cup(SUN), logo(cup(SUN), "EAST", 18, "CHALLENGERS", 6)),
+    "chwest": (cup(STAR, True), logo(cup(STAR), "WEST", 18, "CHALLENGERS", 6)),
+    "cheast": (cup(SUN, True), logo(cup(SUN), "EAST", 18, "CHALLENGERS", 6)),
 }

@@ -1,7 +1,8 @@
 """Mostra os avisos de Morgard e Serpen de todos os placares sem abrir o jogo: previews/avisos.html, com as animações rodando. Os quadros
 saem do próprio mod (o teste `dump_notices` do notice.rs), então o que aparece aqui é a conta que o jogo recebe.
 
-Uso: python tools/make_notice_preview.py [8bit] [<segundos>...]   com segundos, grava também dist/avisos_<s>.png com todos parados ali.
+Uso: python tools/make_notice_preview.py [8bit] [lados] [<segundos>...]
+Com segundos, grava também dist/avisos_<s>.png com todos parados ali. "lados" troca o lado de quem matou e o monstro.
 Precisa dos logos que o mod grava ao abrir um save.
 """
 import base64
@@ -23,12 +24,15 @@ EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 # Placar, os dois times, quem matou (0 = azul), monstro (0 = Morgard).
 SCENES = [("worlds", "T1", "Bilibili Gaming", 0, 0), ("msi", "Gen.G", "G2 Esports", 1, 1), ("lck", "Hanwha Life Esports", "T1", 0, 0), ("lpl", "Bilibili Gaming", "Top Esports", 1, 1),
           ("cblol", "paiN Gaming", "LOUD", 0, 1), ("lec", "G2 Esports", "Fnatic", 1, 0), ("lcs", "Cloud9", "FlyQuest", 0, 0), ("lcp", "FURIA", "Cloud9", 1, 1),
-          ("chwest", "RED Canids", "FURIA", 0, 0), ("cheast", "T1 Esports Academy", "Gen.G", 0, 1), ("scrim", "LOUD", "paiN Gaming", 1, 0)]
+          ("chwest", "RED Canids", "FURIA", 0, 0), ("cheast", "T1 Esports Academy", "Gen.G", 0, 1), ("scrim", "LOUD", "paiN Gaming", 1, 0), ("user_1", "FURIA", "Fnatic", 0, 1)]
+if "lados" in sys.argv:
+    SCENES = [(i, a, b, 1 - s, 1 - m) for i, a, b, s, m in SCENES]
 TEXT = {0: ("MINIONS: 40 AD, 200+200% HP, 20% AS/MS", "미니언: 40 AD, 200+200% 체력, 20% 공속/이속", "", "TROPAS: 40 AD, 200+200% HP, 20% VA/VM"),
         1: ("3% AD/AP/ARMOR/MR, 1% MOVE SPEED", "", "3% 攻击/法强/护甲/魔抗, 1% 移速", "3% AD/AP/ARMADURA/RM, 1% VEL. MOV.")}
 COLUMN = {"lck": 1, "lpl": 2, "cblol": 3}
 
 themes = {t["id"]: t for t in csv.DictReader(open(MOD / "src/themes.tsv", encoding="utf8"), delimiter="\t")}
+themes["user_1"] = themes["scrim"] | {"event": "CRIADO NO SELETOR (usa o do SCRIM, com as suas cores)"}
 teams = {l[0]: l[1:] for l in (r.split("\t") for r in (DATA / "teams.tsv").read_text(encoding="utf-8-sig").splitlines()) if len(l) == 3}
 
 
@@ -74,8 +78,8 @@ def main():
     pixel = "8bit" in sys.argv
     frames = dump([(i, s, m, (a, b)[s], teams[(a, b)[s]][0]) for i, a, b, s, m in SCENES], pixel)
     sheets = {n: {"src": uri((UI / f"{n}#sheet.png").read_bytes()), "tags": {k: [round(v[c], 7) for c in "xywh"] for k, v in json.loads((UI / f"{n}#data.sprite_sheet").read_text(encoding="utf-8-sig"))["images"].items()
-                                                                           if n in ("notices", "monsters") or k in themes}}
-              for n in ("notices", "monsters", "symbols_hd", "bars_plain")}
+                                                                           if n in ("notices", "monsters", "icons") or k in themes}}
+              for n in ("notices", "monsters", "icons", "symbols_hd", "bars_plain")}
     faces = "".join(f'@font-face{{font-family:{n};src:url({uri((MOD / "font" / f"{n}.ttf").read_bytes(), "font/ttf")})}}' for n in ("barlow", "barlow_condensed", "bebas_neue", "encode_expanded"))
     faces += "".join(f'@font-face{{font-family:pixel{n};src:url({uri((MOD / "font" / f"fusion_pixel_{n}.ttf").read_bytes(), "font/ttf")})}}' for n in (10, 12))
     faces += '@font-face{font-family:sc;src:local("Microsoft YaHei Bold"),local("Microsoft YaHei")}@font-face{font-family:kr;src:local("Malgun Gothic Bold"),local("Malgun Gothic")}'
@@ -96,7 +100,7 @@ def main():
             print(png.name)
 
     with ThreadPoolExecutor(3) as pool:
-        list(pool.map(shot, [a for a in sys.argv[1:] if a != "8bit"]))
+        list(pool.map(shot, [a for a in sys.argv[1:] if a not in ("8bit", "lados")]))
 
 
 PAGE = """<!doctype html><html lang="pt"><meta charset="utf8"><meta name="viewport" content="width=device-width"><title>Avisos dos placares</title>
@@ -126,12 +130,12 @@ function draw(s,n){
     if(text){g.font=`${size}px ${/[\\uac00-\\ud7a3]/.test(text)?face+',kr':/[\\u4e00-\\u9fff]/.test(text)?face+',sc':face}`;g.fillStyle=color.slice(0,7);g.textBaseline='alphabetic';g.textAlign=align.toLowerCase();g.fillText(text,x+(align=='Left'?0:align=='Right'?w:w/2),top+h/2+size*.33)}
     else if(node.startsWith('logo')){g.imageSmoothingEnabled=true;const k=Math.min(w/s.img.width,h/s.img.height),a=s.img.width*k,b=s.img.height*k;g.drawImage(s.img,x+(w-a)/2,top+(h-b)/2,a,b)}
     else if(node.startsWith('symbol'))g.drawImage(tinted('symbols_hd',s.id,color),x,top,w,h)
-    else if(tag)g.drawImage(tinted(node=='face'?'monsters':'notices',tag,color),x,top,w,h)
+    else if(tag)g.drawImage(tinted(node=='face'?'monsters':node=='icon'?'icons':'notices',tag,color),x,top,w,h)
     else{g.fillStyle=color.slice(0,7);g.fillRect(x,top,w,h)}}
-  g.globalAlpha=1;g.imageSmoothingEnabled=false;g.drawImage(tinted('bars_plain',s.id,'#ffffff'),X,0,1300,66)
+  g.globalAlpha=1;g.imageSmoothingEnabled=false;g.drawImage(tinted('bars_plain',s.id=='user_1'?'scrim':s.id,'#ffffff'),X,0,1300,66)
   s.colors.forEach((c,i)=>{const e=g.createLinearGradient(i?X+1296:X+4,0,i?X+960:X+340,0);e.addColorStop(0,c+'b0');e.addColorStop(1,c+'00');g.fillStyle=e;g.fillRect(i?X+960:X+4,4,336,32)
     g.fillStyle='#fff';g.font='24px barlow_condensed';g.textAlign=i?'right':'left';g.fillText(s.teams[i],i?X+1280:X+20,28)})
-  g.imageSmoothingEnabled=true;g.fillStyle='#06070b';g.drawImage(tinted('symbols_hd',s.id,'#ffffff'),X+610,2,80,34)
+  g.imageSmoothingEnabled=true;g.fillStyle='#06070b';g.drawImage(tinted('symbols_hd',s.id=='user_1'?'scrim':s.id,'#ffffff'),X+610,2,80,34)
   g.strokeStyle='#ffffff70';g.setLineDash([6,6]);g.beginPath();g.moveTo(0,141.5);g.lineTo(W,141.5);g.stroke();g.setLineDash([]);g.font='13px barlow';g.textAlign='right';g.fillStyle='#ffffff90';g.fillText('aqui começa a lista de abates do jogo',W-8,156)}
 (async()=>{
   for(const n in SHEETS)SHEETS[n].img=await load(SHEETS[n].src)
