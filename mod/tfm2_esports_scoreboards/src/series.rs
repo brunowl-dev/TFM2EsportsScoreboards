@@ -12,8 +12,8 @@ use mod_api_stable::{EntityKindV1, RecordKindV1, StableClient, StableSim};
 use crate::theme::{self, place, set, Theme};
 use crate::{is_team, lock, log_line, SIDES};
 
-/// (partida, mapas já jogados na série) da tela.
-static CURRENT: Mutex<Option<(usize, usize)>> = Mutex::new(None);
+/// (partida, mapas já jogados na série) da tela. Exibição não tem número de partida, só o do mapa.
+static CURRENT: Mutex<Option<(Option<usize>, usize)>> = Mutex::new(None);
 /// Por (partida, mapa a partir de 0): o time azul e se o azul venceu.
 static WATCHED: LazyLock<Mutex<HashMap<(usize, usize), (Option<usize>, Option<bool>)>>> = LazyLock::new(Default::default);
 /// Placar da série na última tela de resultado: [(time, mapas vencidos)], azul e vermelho.
@@ -28,7 +28,8 @@ const SPACING: f32 = 2.0;
 pub fn record(sim: &StableSim<'_>) {
     let Some(o) = sim.sim_origin() else { return };
     let none = mod_api_stable::SimOriginV1::NONE;
-    let now = (o.match_id != none && o.set_index != none).then(|| (o.match_id as usize, played_before(o.set_index)));
+    let id = (o.match_id != none).then_some(o.match_id as usize);
+    let now = (o.set_index != none).then(|| (id, played_before(o.set_index)));
     let mut current = lock(&CURRENT);
     if *current != now || sim.tick() == 1 {
         log_line(&format!("origem: partida={} mapa={} -> {now:?}", o.match_id, o.set_index));
@@ -39,7 +40,8 @@ pub fn record(sim: &StableSim<'_>) {
 /// Chamar quando a simulação da tela acaba: guarda quem venceu, que é quem ainda tem nexus.
 pub fn finish(sim: &StableSim<'_>) {
     record(sim);
-    let Some(map) = *lock(&CURRENT) else { return };
+    let Some((Some(id), played)) = *lock(&CURRENT) else { return };
+    let map = (id, played);
     let mut standing = [false; 2];
     for e in (0..sim.entity_count()).filter_map(|i| sim.entity_at(i)).filter(|e| e.kind() == Some(EntityKindV1::Nexus) && e.is_alive()) {
         if let Some(s) = standing.get_mut(e.team()) {
@@ -120,6 +122,14 @@ fn ids(json: &str) -> Vec<usize> {
 /// None = ainda não dá para saber.
 pub fn read(ctx: &StableClient<'_>, left_team: usize, teams: &[Option<String>; 2]) -> Option<Series> {
     let (id, played) = (*lock(&CURRENT))?;
+    let result = lock(&RESULT).clone();
+    let wins = result.as_ref().and_then(|score| from_result(score, teams, played));
+    let Some(id) = id else {
+        // Exibição: o jogo põe um quadrado por vitória necessária, e o placar só existe na tela de resultado.
+        let need = ctx.ui_child_names("ingame.header.blue_info.team_name.sets").len();
+        let wins = if played == 0 { [0; 2] } else { wins? };
+        return (1..=MAX).contains(&need).then_some(Series { need, wins });
+    };
     lock(&WATCHED).entry((id, played)).or_default().0 = Some(left_team);
     let (kind, need) = [RecordKindV1::MatchNormal, RecordKindV1::MatchPractice]
         .into_iter()
@@ -137,8 +147,6 @@ pub fn read(ctx: &StableClient<'_>, left_team: usize, teams: &[Option<String>; 2
         .collect();
     let need = usize::try_from(need).ok().filter(|n| (1..=MAX).contains(n))?;
     if games.len() != played {
-        let result = lock(&RESULT).clone();
-        let wins = result.as_ref().and_then(|score| from_result(score, teams, played));
         let watched = seen(&lock(&WATCHED), id, played);
         let slot = format!("ingame.header.blue_info.team_name.sets.{}", ctx.ui_child_names("ingame.header.blue_info.team_name.sets").first().cloned().unwrap_or_default());
         let missing = format!(
