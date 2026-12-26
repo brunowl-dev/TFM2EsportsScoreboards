@@ -1,6 +1,6 @@
 [package]
 name = "tfm2_esports_scoreboards"
-version = "0.11.3"
+version = "0.12.0"
 edition = "2021"
 
 [lib]

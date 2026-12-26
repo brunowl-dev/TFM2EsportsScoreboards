@@ -177,7 +177,7 @@ pub fn image(t: &Theme, kind: &str, step: Option<u32>) -> String {
 }
 
 /// Logos em alta resolução: só com as fontes lisas.
-fn smooth(t: &Theme) -> bool {
+pub fn smooth(t: &Theme) -> bool {
     t.hd && current(false).is_some()
 }
 

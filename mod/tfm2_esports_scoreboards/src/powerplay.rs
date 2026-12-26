@@ -56,6 +56,8 @@ pub struct PowerPlay {
     slain: Option<(Monster, usize, f32, Instant)>,
     /// Serpens de cada lado na última leitura do topo.
     serpens: [Option<u32>; 2],
+    /// Logo de cada time, do save.
+    pub logos: [Option<String>; 2],
     /// Quando cada quadro começou a entrar.
     entering: [Option<Instant>; 2],
 }
@@ -214,7 +216,7 @@ impl PowerPlay {
     }
 
     fn announce(&mut self, ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize) {
-        slain::start(ctx, t, monster, s);
+        slain::start(ctx, t, monster, s, self.logos[s].as_deref());
         self.slain = Some((monster, s, 0.0, Instant::now()));
     }
 
@@ -229,7 +231,7 @@ impl PowerPlay {
             }
         }
         let Some((monster, s, time, last)) = self.slain else { return };
-        slain::draw(ctx, monster, time);
+        slain::draw(ctx, monster, s, time);
         if time < slain::TIME {
             self.slain = Some((monster, s, time + last.elapsed().as_secs_f32().clamp(0.001, 0.05), Instant::now()));
         } else {

@@ -14,8 +14,9 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
-v0.11.3 (2026-12-26): aviso de Morgard e Serpen mortos e logos lisos sem a 8-bit, vistos no vídeo do autor (LCK, T1 matou os dois). **Falta ver** o
-brilho na borda do Power Play e o ritmo mais lento, pedidos por ele depois do vídeo.
+v0.12.0 (2026-12-26): logo do time na faixa do Morgard e do Serpen. **Falta ver** no jogo.
+
+v0.11.3 (2026-12-26): aviso de Morgard e Serpen mortos, Power Play com rastros de luz e logos lisos sem a 8-bit. O autor viu e aprovou.
 
 v0.10.0 (2026-12-26): abertura do topo a partir do meio (o autor viu e gostou) e fontes lisas alinhadas (falta ver no jogo).
 
@@ -143,9 +144,11 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 ## Morgard e Serpen mortos (`slain.rs`)
 
-- Pedido do autor, como nas transmissões: uma faixa sai de trás da barra com o monstro, que vira pedra, e o nome do time (4,3 s), e volta para
+- Pedido do autor, como nas transmissões: uma faixa sai de trás da barra com o monstro, que vira pedra, e o nome do time (6,1 s), e volta para
   trás da barra. Depois da do Morgard, uma linha na cor do time constrói o Power Play de cima para
   baixo e dois rastros de luz contornam a borda e se encontram embaixo, roxos e depois na cor do time (`draw_entry`). O autor não quis a faixa voando até o canto.
+- Logo do time (pedido do autor): entra ao lado do nome e, quando o monstro se desfaz, cresce e bate no quadro dele, com clarão na cor do time.
+  Vem do campo `logo` do registro `Team`, por `ui_set_team_logo`. Não sabemos se a `color` vale num nó preenchido assim: os clarões são nós à parte.
 - Gatilhos: Morgard = o aviso de buff apareceu; Serpen = o contador do topo subiu. Nos 3 s depois de a tela abrir, não há aviso.
 - `ui/monsters` é a arte do próprio jogo: `python tools/make_monsters.py` a tira do bundle.
 - Teste com a partida aberta: criar `teste_morgard.txt` ou `teste_serpen.txt` na pasta do log. Apagar depois.
