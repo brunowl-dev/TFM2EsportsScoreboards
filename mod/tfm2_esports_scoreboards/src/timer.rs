@@ -1,6 +1,6 @@
 //! Relógio do Morgard e do Serpen, no canto de cima à esquerda: quanto falta para cada um nascer.
 //! Cada um tem a sua caixa, sempre do mesmo tamanho (pedido do autor): o ícone e, ao lado, o tempo. Quando ele nasce, a
-//! cor dele enche a caixa, o ícone dá um pulo e aparece "SERPEN HAS SPAWNED"; depois, "SERPEN ALIVE". Quando ele morre, a
+//! cor dele enche a caixa, o ícone dá um pulo e aparece "SERPEN HAS SPAWNED"; depois, a linha de baixo muda para "ALIVE". Quando ele morre, a
 //! caixa sai por cima e volta com o tempo.
 //! A do Morgard só volta no fim do Power Play (pedido do autor); até lá, a do Serpen fica no lugar dela.
 
@@ -16,14 +16,14 @@ use crate::{lock, log_line};
 
 /// Lado a lado, vão até onde a barra começa.
 const X: f32 = 8.0;
-const W: f32 = 150.0;
+const W: f32 = 136.0;
 /// Com o Power Play do azul só cabe uma, estreita, entre ele e a borda da tela.
 const NARROW: f32 = 90.0;
-/// Ícone: 4 vezes os 11x9 pixels do desenho, e o centro dele na caixa larga.
-const ICON: (f32, f32) = (44.0, 36.0);
-const ICON_X: f32 = 30.0;
-/// Até os botões de tempo do jogo, que começam em 64.
-const H: f32 = 60.0;
+/// Ícone: 3 vezes os 11x9 pixels do desenho, e o centro dele.
+const ICON: (f32, f32) = (33.0, 27.0);
+const ICON_X: f32 = 24.0;
+/// Os botões de tempo do jogo começam em 64.
+const H: f32 = 48.0;
 const GAP: f32 = 2.0;
 /// Acima da tela.
 const HIDDEN: f32 = -H - 2.0;
@@ -39,6 +39,8 @@ const GROW: f32 = 0.35;
 /// Alargar ou estreitar.
 const OPEN: f32 = 0.35;
 const TELL: f32 = 0.35;
+/// "HAS SPAWNED" vira "ALIVE" devagar (pedido do autor): cada metade da troca.
+const SWAP: f32 = 0.8;
 const UP: f32 = 6.0;
 /// Piscadas da moldura, uma por segundo.
 const PULSES: f32 = 3.0;
@@ -191,11 +193,12 @@ struct Row {
     told: f32,
     /// O texto é o de vivo, e não o de quem acabou de nascer.
     alive: bool,
+    /// O nome já está descoberto, e só a linha de baixo muda.
+    named: bool,
 }
 
 impl Row {
-    /// Avança `dt` segundos. `held` = tem que ficar fora da tela; `cramped` = sem espaço: a caixa fica estreita, com
-    /// o texto embaixo do ícone.
+    /// Avança `dt` segundos. `held` = tem que ficar fora da tela; `cramped` = sem espaço: a caixa fica estreita.
     fn step(&mut self, dt: f32, held: bool, cramped: bool) {
         let show = match (&mut self.up, self.left) {
             (Some(up), None) => {
@@ -226,13 +229,15 @@ impl Row {
         step_to(&mut self.shown, show && !held, dt / MOVE);
         // Sem o monstro na caixa, não há texto.
         let Some(up) = self.up else {
-            (self.told, self.alive) = (0.0, false);
+            (self.told, self.alive, self.named) = (0.0, false, false);
             step_to(&mut self.open, !cramped, dt / OPEN);
             return;
         };
         // O texto só muda, e a caixa só anda, com ele coberto.
         let alive = up >= UP;
-        step_to(&mut self.told, up >= FILL && self.alive == alive && self.open == wide, dt / TELL);
+        self.named &= self.open == wide;
+        step_to(&mut self.told, up >= FILL && self.alive == alive && self.open == wide, dt / if self.named { SWAP } else { TELL });
+        self.named |= self.told == 1.0 && self.open == wide;
         if self.told == 0.0 {
             self.alive = alive;
             step_to(&mut self.open, !cramped, dt / OPEN);
@@ -248,10 +253,7 @@ impl Row {
         // Um pulo quando a cor chega nele.
         let jump = 1.0 + 0.1 * (std::f32::consts::PI * ((self.up.unwrap_or(0.0) - FILL * 0.6) / GROW).clamp(0.0, 1.0)).sin();
         let (w, h) = ((ICON.0 * jump).round(), (ICON.1 * jump).round());
-        let k = smooth(self.open);
-        // Estreita: no meio, com o texto embaixo.
-        let (x, y) = (NARROW / 2.0 + (ICON_X - NARROW / 2.0) * k, 23.0 + (H / 2.0 - 23.0) * k);
-        [(x - w / 2.0).round(), (y - h / 2.0).round(), w, h]
+        [(ICON_X - w / 2.0).round(), ((H - h) / 2.0).round(), w, h]
     }
 
     fn y(&self) -> f32 {
@@ -318,9 +320,9 @@ impl Timer {
             let (w, inner) = (row.width(), H - 2.0 * EDGE);
             put("", format!("x: {x}px; y: {}px; width: {w}px;", row.y()));
             put(".bg", format!("width: {}px;", w - 2.0 * EDGE));
-            // Ao lado do ícone ou, na caixa estreita, embaixo dele.
+            // Ao lado do ícone, menor na caixa estreita.
             let roomy = row.open > 0.5;
-            let (tx, ty, tw, th, size) = if roomy { (54.0, 10.0, W - 60.0, 40.0, 36) } else { (EDGE, 40.0, NARROW - 2.0 * EDGE, 16.0, 20) };
+            let (tx, ty, tw, th, size) = if roomy { (42.0, 8.0, W - 46.0, 32.0, 36) } else { (42.0, 12.0, NARROW - 46.0, 24.0, 20) };
             put(".time", format!("x: {tx}px; y: {ty}px; width: {tw}px; height: {}px; {}", crisp(size, th), font(size)));
             // A cor sobe com uma luz na frente e cobre o tempo.
             let up = row.up.unwrap_or(0.0);
@@ -332,23 +334,24 @@ impl Timer {
             put(".frame", format!("width: {}px; color: {};", w - 4.0, blend(m.colors[1], m.colors[0], pulse)));
             let [ix, iy, iw, ih] = row.icon();
             put(".icon", format!("x: {ix}px; y: {iy}px; width: {iw}px; height: {ih}px;"));
-            // Na caixa estreita só cabe a linha de baixo. x, largura e, por linha, y, altura e tamanho.
-            let (tx, tw, lines) = if roomy { (56.0, W - 62.0, [(11.0, 22.0, 20), (33.0, 15.0, 12)]) } else { (EDGE, NARROW - 2.0 * EDGE, [(42.0, 11.0, 10); 2]) };
+            // x, largura e, por linha, y, altura e tamanho.
+            let (tx, tw, lines) = if roomy { (44.0, W - 48.0, [(7.0, 21.0, 20), (28.0, 14.0, 12)]) } else { (42.0, NARROW - 46.0, [(9.0, 14.0, 12), (25.0, 12.0, 10)]) };
             for (i, (ty, th, size)) in lines.into_iter().enumerate() {
                 put(&format!(".l{i}"), format!("x: {tx}px; y: {ty}px; width: {tw}px; height: {}px; {}", crisp(size, th), narrow_font(size)));
             }
+            let top = lines[usize::from(row.named)].0;
             let gone = (tw * smooth(row.told)).round();
-            put(".cover", format!("x: {}px; y: {}px; width: {}px; height: {}px;", tx + gone, lines[0].0, if row.told > 0.0 { tw - gone } else { 0.0 }, H - EDGE - lines[0].0));
-            let beam = if row.told > 0.0 && row.told < 1.0 { 3.0 } else { 0.0 };
-            put(".beam", format!("x: {}px; y: {}px; width: {beam}px; height: {}px;", tx + gone, lines[0].0, H - EDGE - lines[0].0));
-            // O tempo some enquanto a caixa muda de largura, e embaixo do ícone aceso.
+            put(".cover", format!("x: {}px; y: {}px; width: {}px; height: {}px;", tx + gone, top, if row.told > 0.0 { tw - gone } else { 0.0 }, H - EDGE - top));
+            let beam = if row.told > 0.0 && row.told < 1.0 { 2.0 } else { 0.0 };
+            put(".beam", format!("x: {}px; y: {}px; width: {beam}px; height: {}px;", tx + gone, top, H - EDGE - top));
+            // O tempo some enquanto a caixa muda de largura.
             let still = row.open == 0.0 || row.open == 1.0;
-            for (line, show) in [("l0", row.told > 0.0 && roomy), ("l1", row.told > 0.0), ("time", still)] {
+            for (line, show) in [("l0", row.told > 0.0 || row.named), ("l1", row.told > 0.0), ("time", still)] {
                 if written.insert(format!("{root}.{line} visible"), show.to_string()) != Some(show.to_string()) {
                     ctx.ui_set_visible(&format!("{root}.{line}"), show);
                 }
             }
-            let text = if row.alive { "ALIVE" } else { "HAS SPAWNED" };
+            let text = if row.alive { "ALIVE" } else if roomy { "HAS SPAWNED" } else { "SPAWNED" };
             if written.insert(format!("{root}.l1 text"), text.into()).as_deref() != Some(text) {
                 ctx.ui_set_text(&format!("{root}.l1"), text);
             }
@@ -419,7 +422,7 @@ mod tests {
         run(&mut rows, &mut moved, 2.0, [false; 2]);
         assert!(same(&rows) && rows.iter().all(|r| r.told == 1.0 && !r.alive));
         run(&mut rows, &mut moved, UP, [false; 2]);
-        assert!(same(&rows) && rows.iter().all(|r| r.told == 1.0 && r.alive));
+        assert!(same(&rows) && rows.iter().all(|r| r.told == 1.0 && r.alive && r.named));
         // Com o Power Play do azul do lado, que começa em 100, ela fica estreita, com o ícone do mesmo tamanho.
         (rows[0].left, rows[1].left) = (Some(180), Some(180));
         run(&mut rows, &mut moved, 5.0, [true, false]);

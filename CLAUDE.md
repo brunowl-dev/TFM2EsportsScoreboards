@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.19.0 (2026-12-26): raio na linha de baixo do topo, caixas dos objetivos menores e troca lenta para "ALIVE". **Falta ver** no jogo.
+
 v0.18.0 (2026-12-26): entrada e saída novas do Power Play, caixas dos objetivos de tamanho fixo. **Falta ver** no jogo (log: `buff do serpen:`).
 
 v0.17.3 (2026-12-26): colunas de jogadores alinhadas com o bloco e o minimapa. **Falta ver** no jogo (log: `pilha`, `vida=`).
@@ -117,7 +119,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 - Pedido do autor (2026-12-26): os elementos entram na tela no começo da partida, como no EsportsDraft.
 - Topo (`opening.rs`, pedido do autor): uma linha de luz por time cresce no meio, as duas se afastam com a cor do time atrás, e a linha de cima da
-  barra se forma entre elas; **só depois** a de baixo desce, com tempo, Serpens e Morgards. O jogo não corta imagens: são 65 recortes da linha de cima
+  barra se forma entre elas; **só 1 s depois** a de baixo desce com uma luz na borda, e um raio por time sai do meio,
+  contorna a moldura dela e revela tempo, Morgards e Serpens (a descida simples ele achou "sem sal"). O jogo não corta imagens: são 65 recortes da linha de cima
   (`<id>_<n>`) e a de baixo (`<id>_low`) no índice da barra, `bar_<n>` e `bar_low` nos do jogador. Placar do jogador com índice antigo mostra a barra
   inteira até o seletor ser aberto. Mudou a posição de algo no topo: `theme::pieces`.
 - O painel das rotas e as câmeras sobem; o bloco do foco vem da esquerda. As câmeras não
@@ -189,13 +192,13 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 ## Relógio dos objetivos (`timer.rs`)
 
-- Pedido do autor: no canto de cima à esquerda, quanto falta para o Morgard e o Serpen nascerem. Uma caixa de 150x60 para cada, com o mesmo tamanho e o
-  mesmo ícone (44x36) em todos os estados, como ele pediu: ícone à esquerda e tempo ao lado; ao nascer, a cor enche a caixa e aparece "SERPEN HAS SPAWNED"
-  por 6 s, depois "SERPEN ALIVE". Morto, a caixa sai por cima e volta com o tempo. Lida a cada quadro: a cada 0,5 s o autor notou o atraso.
+- Pedido do autor: no canto de cima à esquerda, quanto falta para o Morgard e o Serpen nascerem. Uma caixa de 136x48 para cada, com o mesmo tamanho e o
+  mesmo ícone (33x27) em todos os estados, como ele pediu: ícone à esquerda e tempo ao lado; ao nascer, a cor enche a caixa e aparece "SERPEN HAS SPAWNED"
+  por 6 s, e então só a linha de baixo muda para "ALIVE", devagar. Morto, a caixa sai por cima e volta com o tempo. Lida a cada quadro: a cada 0,5 s o autor notou o atraso.
 - Os tempos vêm de `epic_jungle` e `serpen_jungle` do `GameSetting` (4:00 e depois 3:00). Quem está vivo sai da simulação, por segundo; como ela roda à
   frente, o próximo nascimento costuma ser exato. Lado a lado (pedido do autor). Morto o Morgard, a caixa dele só volta no fim do
   Power Play (pedido do autor), e a do Serpen fica no lugar dela. Com o
-  Power Play do azul (x=100 a 310) só cabe uma, estreita (90 px), com o texto embaixo do ícone. As duas vão até x=310; o `time_control` do jogo começa em y=64.
+  Power Play do azul (x=100 a 310) só cabe uma, estreita (90 px). o `time_control` do jogo começa em y=64.
 
 ## Morgard Power Play
 
@@ -219,8 +222,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - Caixa do buff (`buff.rs`, pedido do autor, como a dos dragões na LoL; com moldura e encostada no aviso; as pontas em degradê ele achou feias): desce de
   trás do aviso com o que o time ganhou. Os valores mudam com o patch do save: Serpen = `epic_permanent_stat` do `GameSetting` ("Serpen Champion Buff"
   no editor do jogo), permanente para o time; Morgard = o buff `epic_minion_buff` que está nos minions da simulação ou, sem ele, a regra: a base mais o
-  `_increase` por Morgard já nascido, de qualquer time. Conferido no log: 40, 60 e 80 AD nos três primeiros, igual à regra. O do Serpen é só a regra: a linha
-  `buff do serpen:` do log mostra o que os campeões recebem, para comparar.
+  `_increase` por Morgard já nascido, de qualquer time. Conferido no log: 40, 60 e 80 AD nos três primeiros, igual à regra. O do Serpen vem da regra e
+  também bateu (linha `buff do serpen:`): os campeões recebem um `serpen_permanent_buff` igual a cada Serpen.
 - A linha que revela o logo segue até o fim do aviso e da caixa do buff e pinta só o **interior** na cor do time (`FILL` = quanto escurece, para o nome
   e o logo aparecerem). Fina, de 2 px: a grossa ele achou forte demais. As molduras quem pinta é um raio de luz da cor do time, um em cada caixa
   (`draw_ray`), que sai com a linha no meio do caminho e fecha a volta depois dela ("pra dar um tchan").
