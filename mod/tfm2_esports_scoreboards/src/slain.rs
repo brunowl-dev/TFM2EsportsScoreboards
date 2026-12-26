@@ -1,6 +1,6 @@
 //! Aviso de Morgard ou Serpen morto, como o do Barão nas transmissões: uma faixa sai de trás da barra com o
-//! monstro, que vira pedra e se desfaz, e o nome do time. O logo dele entra ao lado do
-//! nome e, quando o monstro se desfaz, cresce e toma o lugar dele, com um clarão na cor do time. No fim ela volta para trás da
+//! monstro, que vira pedra e se desfaz, e o nome do time. No quadro onde ele estava, o
+//! logo do time se monta bloco por bloco, e um clarão na cor do time fecha a montagem. No fim ela volta para trás da
 //! barra; depois da do Morgard, entra o Power Play.
 
 use mod_api_stable::StableClient;
@@ -49,24 +49,25 @@ const TEXT_W: f32 = W - TEXT_X - 14.0;
 /// Fim de cada etapa: desce, o monstro respira, morre, e a faixa vai embora.
 const DROP: f32 = 0.5;
 const IDLE: f32 = 2.4;
-const LEAVE: f32 = 5.6;
-pub const TIME: f32 = 6.1;
+const LEAVE: f32 = 6.2;
+pub const TIME: f32 = 6.7;
 const IDLE_FRAME: f32 = 0.16;
-/// Lado do logo ao lado do nome, na batida e parado no quadro do monstro.
-const LOGO: [f32; 3] = [44.0, 104.0, 96.0];
-/// Centro do logo ao lado do nome e no quadro do monstro.
-const FROM: (f32, f32) = (TEXT_X + 22.0, 35.0);
-const TO: (f32, f32) = (BAND + FACE.0 / 2.0, H / 2.0);
-/// O nome ocupa este espaço quando o logo sai.
-const GAP: f32 = 54.0;
-/// O logo parte com os últimos pedaços do monstro ainda caindo.
-const FLY: f32 = 0.35;
-const SETTLE: f32 = 0.25;
+/// Lado do logo no quadro do monstro e quantos blocos ele tem por lado.
+const LOGO: f32 = 96.0;
+const TILES: usize = 8;
+/// Quanto o logo leva para se montar e quanto cada bloco fica aceso.
+const BUILD: f32 = 1.1;
+const LIT: f32 = 0.2;
 const FLASH: f32 = 0.7;
-/// Fundo do quadro do monstro depois da batida: a cor do time, escura para um logo da mesma cor aparecer.
+/// Fundo do quadro do monstro depois de o logo se montar: a cor do time, escura para um logo da mesma cor aparecer.
 const DARK: [&str; 2] = ["#101a3aff", "#2e1016ff"];
 
 pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
+    // O jogo não recorta imagens: são tampas da cor do fundo, que saem uma por uma.
+    let size = LOGO / TILES as f32;
+    let tiles: String = (0..TILES * TILES)
+        .map(|i| format!("#t{i}:color {{ x: {}px; y: {}px; width: {size}px; height: {size}px; visible: false; ignore_event: true; }} ", (i % TILES) as f32 * size, (i / TILES) as f32 * size))
+        .collect();
     let label = |id: &str| format!(r#"#{id}:label {{ @"asset/base/style/main#bold_label"; align_y: Center; text: ""; ignore_event: true; }}"#);
     let source = format!(
         r##"sb_slain:empty {{ x: {X}px; width: {W}px; height: {H}px; visible: false; ignore_event: true;
@@ -79,9 +80,12 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     #line:color {{ color: #7a3fc0ff; ignore_event: true; }}
     #face:image {{ sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/monsters"; rect_tag: "morgard_idle_0"; ignore_event: true; }}
     #paint:color {{ width: 0px; color: #ffffffff; ignore_event: true; }}
+    #logo:empty {{ visible: false; ignore_event: true;
+      #img:image {{ width: 100%; height: 100%; sample_linear: false; visible: false; ignore_event: true; }}
+      {tiles}
+    }}
     #flash:color {{ color: #ffffff00; ignore_event: true; }}
     {} {}
-    #logo:image {{ sample_linear: false; visible: false; ignore_event: true; }}
   }}
 }}"##,
         W - 4.0,
@@ -104,23 +108,32 @@ fn face(monster: Monster, t: f32) -> Option<String> {
     (n < frames).then(|| format!("{id}_dead_{n}"))
 }
 
-/// Quando o logo bate no quadro do monstro.
-fn landing(monster: Monster) -> f32 {
+/// Quando o monstro acaba de se desfazer e o logo começa a se montar.
+fn build_start(monster: Monster) -> f32 {
     let (frames, each) = monster.look().dead;
-    IDLE + frames as f32 * each + 0.1
+    IDLE + frames as f32 * each
 }
 
-/// Quanto do caminho o logo já fez: parte devagar e chega rápido.
-fn flown(monster: Monster, t: f32) -> f32 {
-    ((t - landing(monster) + FLY) / FLY).clamp(0.0, 1.0).powi(2)
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Tile {
+    Covered,
+    Lit,
+    Open,
 }
 
-fn logo_rect(monster: Monster, t: f32) -> (f32, f32, f32, f32) {
-    let k = flown(monster, t);
-    let back = ((t - landing(monster)) / SETTLE).clamp(0.0, 1.0);
-    let size = (LOGO[0] + (LOGO[1] - LOGO[0]) * k - (LOGO[1] - LOGO[2]) * back).round();
-    let at = |from: f32, to: f32| (from + (to - from) * k - size / 2.0).round();
-    (at(FROM.0, TO.0), at(FROM.1, TO.1), size, size)
+/// Bloco `i` do logo, `t` segundos depois do começo da montagem: de baixo para cima, fora de ordem em cada altura.
+fn tile(i: usize, t: f32) -> Tile {
+    let (col, row) = (i % TILES, i / TILES);
+    let last = (TILES - 1) as f32;
+    let turn = 0.65 * (TILES - 1 - row) as f32 / last + 0.35 * ((col * 5 + row * 3) % TILES) as f32 / last;
+    let on = turn * (BUILD - LIT);
+    if t < on {
+        Tile::Covered
+    } else if t < on + LIT {
+        Tile::Lit
+    } else {
+        Tile::Open
+    }
 }
 
 /// `y` da faixa: desce rápido e para suave; na saída, o contrário.
@@ -137,11 +150,16 @@ pub fn start(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, 
     let inside = |node: &str| format!("{ROOT}.in.{node}");
     // Os logos do jogo são sprites pequenos: só os do save ficam bem suavizados.
     let linear = theme::smooth(t) && logo.is_some_and(|l| l.starts_with("custom:"));
-    set(ctx, &inside("logo"), &format!("sample_linear: {linear};"));
-    let filled = logo.is_some_and(|l| ctx.ui_set_team_logo(&inside("logo"), l));
+    set(ctx, &inside("logo.img"), &format!("sample_linear: {linear};"));
+    let filled = logo.is_some_and(|l| ctx.ui_set_team_logo(&inside("logo.img"), l));
     ctx.ui_set_visible(&inside("logo"), filled);
+    ctx.ui_set_visible(&inside("logo.img"), false);
+    for i in 0..TILES * TILES {
+        ctx.ui_set_visible(&inside(&format!("logo.t{i}")), false);
+    }
+    place(ctx, &inside("logo"), s, (BAND + ((FACE.0 - LOGO) / 2.0).round(), 4.0 + (FACE.1 - LOGO) / 2.0, LOGO, LOGO), "");
     log_line(&format!("{} morto por {} ({name}) logo={logo:?} {filled}", look.id, SIDES[s]));
-    let (size, name) = theme::fit_title(&name, if filled { TEXT_W - GAP } else { TEXT_W }, 36);
+    let (size, name) = theme::fit_title(&name, TEXT_W, 36);
     place(ctx, &inside("band"), s, (0.0, 0.0, BAND, H), &format!("color: {};", t.side[s]));
     for node in ["back", "flash"] {
         place(ctx, &inside(node), s, (BAND, 4.0, FACE.0, FACE.1), "");
@@ -157,7 +175,8 @@ pub fn start(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, 
 /// Um quadro, `time` segundos depois do começo. Em `TIME`, some.
 pub fn draw(ctx: &mut StableClient<'_>, monster: Monster, s: usize, time: f32) {
     let inside = |node: &str| format!("{ROOT}.in.{node}");
-    let after = time - landing(monster);
+    let building = time - build_start(monster);
+    let after = building - BUILD;
     let hit = after >= 0.0;
     let colors = monster.look().colors;
     let color = COLORS[s];
@@ -169,10 +188,17 @@ pub fn draw(ctx: &mut StableClient<'_>, monster: Monster, s: usize, time: f32) {
     // A cor do time corre do quadro para o fim da linha.
     let paint = (TEXT_W * (after / FLASH).clamp(0.0, 1.0)).round();
     place(ctx, &inside("paint"), s, (TEXT_X, 59.0, paint, 2.0), &format!("color: {color}ff;"));
-    if ctx.ui_visible(&inside("logo")).unwrap_or(false) {
-        place(ctx, &inside("logo"), s, logo_rect(monster, time), "");
-        let x = TEXT_X + (GAP * (1.0 - flown(monster, time))).round();
-        set(ctx, &inside("name"), &format!("x: {}px;", if s == 0 { x } else { -x }));
+    // A folga no fim garante um quadro com todos os blocos abertos.
+    if (0.0..BUILD + 0.2).contains(&building) {
+        ctx.ui_set_visible(&inside("logo.img"), true);
+        for i in 0..TILES * TILES {
+            let node = inside(&format!("logo.t{i}"));
+            let tile = tile(i, building);
+            if tile != Tile::Open {
+                set(ctx, &node, &format!("color: {};", if tile == Tile::Lit { format!("{color}ff") } else { colors[1].to_string() }));
+            }
+            ctx.ui_set_visible(&node, tile != Tile::Open);
+        }
     }
     set(ctx, ROOT, &format!("y: {}px;", top(time)));
     let tag = face(monster, time);
@@ -194,18 +220,16 @@ mod tests {
     }
 
     #[test]
-    fn logo_takes_the_place_of_the_monster() {
+    fn logo_is_built_after_the_monster_is_gone() {
         for monster in [Monster::Morgard, Monster::Serpen] {
-            for i in 0..(TIME * 100.0) as u32 {
-                let (x, y, w, h) = logo_rect(monster, i as f32 / 100.0);
-                assert!(x >= BAND && y >= 4.0 && x + w <= W && y + h <= H - 4.0);
-            }
-            // Antes de partir, cabe no espaço que o nome deixa; no fim, está no meio do quadro.
-            let (x, _, w, _) = logo_rect(monster, IDLE);
-            assert!(x >= TEXT_X && x + w <= TEXT_X + GAP);
-            assert_eq!(logo_rect(monster, LEAVE), (54.0, 8.0, LOGO[2], LOGO[2]));
-            assert!(LEAVE - landing(monster) >= 1.5);
+            assert_eq!(face(monster, build_start(monster) + 0.001), None);
+            assert!(LEAVE - build_start(monster) - BUILD >= 1.5);
         }
+        for i in 0..TILES * TILES {
+            assert!(tile(i, 0.0) != Tile::Open && tile(i, BUILD + 0.001) == Tile::Open);
+        }
+        // A última fileira de baixo abre antes da primeira de cima.
+        assert_eq!((tile(TILES * TILES - 8, BUILD / 2.0), tile(7, BUILD / 2.0)), (Tile::Open, Tile::Covered));
     }
 
     #[test]
