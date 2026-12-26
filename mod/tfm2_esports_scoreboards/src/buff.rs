@@ -45,9 +45,12 @@ type Values = [i64; 13];
 
 /// O buff nos minions a cada segundo de partida: segundo, time e valores. A simulação roda à frente da tela.
 static SEEN: Mutex<Vec<(usize, usize, Values)>> = Mutex::new(Vec::new());
+/// Último buff do Serpen visto nos campeões de cada time, só para conferir no log se a regra bate com ele.
+static SERPEN: Mutex<[String; 2]> = Mutex::new([String::new(), String::new()]);
 
 pub fn reset() {
     lock(&SEEN).clear();
+    *lock(&SERPEN) = Default::default();
 }
 
 fn values(b: &BuffV1) -> Values {
@@ -60,6 +63,17 @@ fn values(b: &BuffV1) -> Values {
 
 /// Chamar uma vez por segundo de jogo: guarda o buff do Morgard como está nos minions de cada time.
 pub fn record(sim: &StableSim<'_>) {
+    for (team, last) in lock(&SERPEN).iter_mut().enumerate() {
+        let champion = (0..sim.entity_count()).filter_map(|i| sim.entity_at(i)).find(|e| e.is_champion() && e.team() == team);
+        let Some(e) = champion else { continue };
+        let all: Vec<String> =
+            (0..e.buff_count()).filter_map(|i| e.buff_at(i)).filter(|b| b.name().contains("serpen")).map(|b| format!("{} {}", b.name(), describe(&values(&b)))).collect();
+        let now = all.join(" | ");
+        if now != *last {
+            log_line(&format!("buff do serpen: time {team} aos {}s: {now}", sim.tick() / 60));
+            *last = now;
+        }
+    }
     let mut found = [None; 2];
     for e in (0..sim.entity_count()).filter_map(|i| sim.entity_at(i)).filter(|e| e.is_minion()) {
         if let Some(slot @ None) = found.get_mut(e.team()) {
@@ -186,7 +200,7 @@ pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32, s: u
     }
     let to = (x - EDGE).clamp(0.0, W - 2.0 * EDGE);
     let on = if to < W - 2.0 * EDGE { 1.0 } else { 0.0 };
-    slain::draw_ray(ctx, &format!("{ROOT}.painted"), ROOT, s, H, ray, new[0]);
+    slain::draw_ray(ctx, &format!("{ROOT}.painted"), ROOT, s, (W, H), ray, new[0]);
     for (node, from, color) in [("team", 0.0, new[2].to_string()), ("trail", to - TRAIL * on, format!("#ffffff{}", SOFT[1])), ("beam", to - BEAM * on, format!("#ffffff{}", SOFT[0]))] {
         let from = from.max(0.0);
         place(ctx, &format!("{ROOT}.{node}"), s, (EDGE + from, EDGE, to - from, H - 2.0 * EDGE), &format!("color: {color};"));

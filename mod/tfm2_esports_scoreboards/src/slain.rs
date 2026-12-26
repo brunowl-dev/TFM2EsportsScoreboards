@@ -130,24 +130,24 @@ fn ease(t: f32) -> f32 {
 
 /// Quanto o raio de uma caixa de altura `h` já andou, com `k` de 0 a 1. Sai do meio do lado do time, por cima e
 /// por baixo, e só acaba quando o rastro inteiro some no ponto de encontro.
-fn front(k: f32, h: f32) -> f32 {
-    ((W + h + LIGHTS[0].1) * ease(k)).round()
+fn front(k: f32, w: f32, h: f32) -> f32 {
+    ((w + h + LIGHTS[0].1) * ease(k)).round()
 }
 
 /// Largura da moldura já pintada: vai atrás do raio, e o outro lado só depois que as duas pontas se encontram.
-fn painted(front: f32, h: f32) -> f32 {
-    if front >= W + h { W - 4.0 } else { (front - h / 2.0 - 2.0).clamp(0.0, W - 6.0) }
+fn painted(front: f32, w: f32, h: f32) -> f32 {
+    if front >= w + h { w - 4.0 } else { (front - h / 2.0 - 2.0).clamp(0.0, w - 6.0) }
 }
 
 /// Os três pedaços da luz de cima: sobe pelo lado do time, atravessa e desce até o meio do outro lado.
-fn light(front: f32, length: f32, h: f32) -> [(f32, f32, f32, f32); 3] {
+fn light(front: f32, length: f32, w: f32, h: f32) -> [(f32, f32, f32, f32); 3] {
     let half = h / 2.0;
     let piece = |start: f32, size: f32| {
         let from = (front - length - start).clamp(0.0, size).round();
         (from, (front - start).clamp(0.0, size).round() - from)
     };
-    let (up, across, down) = (piece(0.0, half), piece(half, W), piece(half + W, half));
-    [(0.0, half - up.0 - up.1, LIGHT_H, up.1), (across.0, 0.0, across.1, LIGHT_H), (W - LIGHT_H, down.0, LIGHT_H, down.1)]
+    let (up, across, down) = (piece(0.0, half), piece(half, w), piece(half + w, half));
+    [(0.0, half - up.0 - up.1, LIGHT_H, up.1), (across.0, 0.0, across.1, LIGHT_H), (w - LIGHT_H, down.0, LIGHT_H, down.1)]
 }
 
 /// Os nós do raio, por cima do resto da caixa.
@@ -158,13 +158,13 @@ pub fn lights() -> String {
         .collect()
 }
 
-/// Um quadro do raio numa caixa de largura `W` e altura `h`: `frame` é a moldura pintada, `parent` tem os `lights`.
-pub fn draw_ray(ctx: &mut StableClient<'_>, frame: &str, parent: &str, s: usize, h: f32, k: f32, color: &str) {
-    let front = front(k, h);
-    place(ctx, frame, s, (2.0, 2.0, painted(front, h), h - 4.0), &format!("color: {color}ff;"));
+/// Um quadro do raio numa caixa de largura e altura `size`: `frame` é a moldura pintada, `parent` tem os `lights`.
+pub fn draw_ray(ctx: &mut StableClient<'_>, frame: &str, parent: &str, s: usize, (width, h): (f32, f32), k: f32, color: &str) {
+    let front = front(k, width, h);
+    place(ctx, frame, s, (2.0, 2.0, painted(front, width, h), h - 4.0), &format!("color: {color}ff;"));
     for (part, length, white, alpha) in LIGHTS {
         let color = theme::blend(color, "#ffffff", white);
-        for (i, (x, y, w, tall)) in light(front, length, h).into_iter().enumerate() {
+        for (i, (x, y, w, tall)) in light(front, length, width, h).into_iter().enumerate() {
             for (n, y) in [(i, y), (i + 3, h - y - tall)] {
                 let node = format!("{parent}.{part}{n}");
                 place(ctx, &node, s, (x, y, w, tall), &format!("color: {}{alpha};", &color[..7]));
@@ -214,7 +214,7 @@ pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, t
     let sweep = time - sweep_start(monster);
     let (x, ray) = ((W * ease(sweep / SWEEP)).round(), (sweep - RAY) / RAY_TIME);
     set(ctx, &format!("{ROOT}.frame"), &format!("color: {};", colors[0]));
-    draw_ray(ctx, &format!("{ROOT}.painted"), &format!("{ROOT}.in"), s, H, ray, color);
+    draw_ray(ctx, &format!("{ROOT}.painted"), &format!("{ROOT}.in"), s, (W, H), ray, color);
     // As letras não têm como mudar pela metade: mudam enquanto a linha passa por elas.
     let title = theme::blend(colors[2], &theme::blend(&theme::readable(color), "#ffffff", 0.6), (x - TEXT_X) / TEXT_W);
     set(ctx, &inside("title"), &format!("color: {title};"));
@@ -253,15 +253,15 @@ mod tests {
 
     #[test]
     fn ray_goes_around_each_box_and_ends() {
-        for h in [H, buff::H] {
-            assert_eq!((painted(front(-1.0, h), h), painted(front(1.0, h), h)), (0.0, W - 4.0));
+        for (w, h) in [(W, H), (W, buff::H), (210.0, 62.0)] {
+            assert_eq!((painted(front(-1.0, w, h), w, h), painted(front(1.0, w, h), w, h)), (0.0, w - 4.0));
             // A moldura vai atrás da ponta do raio, e as duas pontas se encontram no meio do outro lado.
-            assert_eq!(light(h / 2.0 + 300.0, 30.0, h)[1], (270.0, 0.0, 30.0, LIGHT_H));
-            assert_eq!(painted(h / 2.0 + 300.0, h), 300.0 - 2.0);
-            assert_eq!(light(W + h, 15.0, h)[2], (W - LIGHT_H, h / 2.0 - 15.0, LIGHT_H, 15.0));
+            assert_eq!(light(h / 2.0 + 100.0, 30.0, w, h)[1], (70.0, 0.0, 30.0, LIGHT_H));
+            assert_eq!(painted(h / 2.0 + 100.0, w, h), 100.0 - 2.0);
+            assert_eq!(light(w + h, 15.0, w, h)[2], (w - LIGHT_H, h / 2.0 - 15.0, LIGHT_H, 15.0));
             // O rastro opaco cobre o outro lado até ele ser pintado, e no fim não sobra luz.
             assert!(LIGHTS[1].1 >= h / 2.0);
-            assert!(LIGHTS.iter().all(|(_, length, ..)| light(front(1.0, h), *length, h).iter().all(|(_, _, w, tall)| *w == 0.0 || *tall == 0.0)));
+            assert!(LIGHTS.iter().all(|(_, length, ..)| light(front(1.0, w, h), *length, w, h).iter().all(|(_, _, wide, tall)| *wide == 0.0 || *tall == 0.0)));
         }
     }
 

@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.18.0 (2026-12-26): entrada e saída novas do Power Play, caixas dos objetivos de tamanho fixo. **Falta ver** no jogo (log: `buff do serpen:`).
+
 v0.17.3 (2026-12-26): colunas de jogadores alinhadas com o bloco e o minimapa. **Falta ver** no jogo (log: `pilha`, `vida=`).
 
 v0.17.2 (2026-12-26): um raio de luz na borda de cada caixa do aviso. **Falta ver** no jogo.
@@ -187,13 +189,13 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 ## Relógio dos objetivos (`timer.rs`)
 
-- Pedido do autor: no canto de cima à esquerda, quanto falta para o Morgard e o Serpen nascerem. Uma caixa de 90x60 para cada, ícone em cima e tempo
-  embaixo; entra por cima. Ao nascer, a cor enche a caixa, o ícone cresce e ela se abre para 150 px com "SERPEN HAS SPAWNED" por 6 s; depois só o
-  ícone aceso. Quando ele morre, sai e volta com o tempo. Lida a cada quadro: a cada 0,5 s o autor notou o atraso.
+- Pedido do autor: no canto de cima à esquerda, quanto falta para o Morgard e o Serpen nascerem. Uma caixa de 150x60 para cada, com o mesmo tamanho e o
+  mesmo ícone (44x36) em todos os estados, como ele pediu: ícone à esquerda e tempo ao lado; ao nascer, a cor enche a caixa e aparece "SERPEN HAS SPAWNED"
+  por 6 s, depois "SERPEN ALIVE". Morto, a caixa sai por cima e volta com o tempo. Lida a cada quadro: a cada 0,5 s o autor notou o atraso.
 - Os tempos vêm de `epic_jungle` e `serpen_jungle` do `GameSetting` (4:00 e depois 3:00). Quem está vivo sai da simulação, por segundo; como ela roda à
   frente, o próximo nascimento costuma ser exato. Lado a lado (pedido do autor). Morto o Morgard, a caixa dele só volta no fim do
   Power Play (pedido do autor), e a do Serpen fica no lugar dela. Com o
-  Power Play do azul (x=100 a 310) a caixa não abre, e o texto vai embaixo do ícone. As duas abertas vão até x=310; o `time_control` do jogo começa em y=64.
+  Power Play do azul (x=100 a 310) só cabe uma, estreita (90 px), com o texto embaixo do ícone. As duas vão até x=310; o `time_control` do jogo começa em y=64.
 
 ## Morgard Power Play
 
@@ -208,15 +210,17 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 ## Morgard e Serpen mortos (`slain.rs`)
 
 - Pedido do autor, como nas transmissões: uma faixa sai de trás da barra com o monstro, que vira pedra, e o nome do time (7,9 s), e volta para
-  trás da barra. Depois da do Morgard, uma linha na cor do time constrói o Power Play de cima para
-  baixo e dois rastros de luz contornam a borda e se encontram embaixo, roxos e depois na cor do time (`draw_entry`). O autor não quis a faixa voando até o canto.
+  trás da trás da barra. Depois da do Morgard entra o Power Play (`draw_entry`), refeito em 2026-12-26 porque ele achou a entrada mal construída: uma linha
+  desce e constrói o quadro, outra o atravessa e revela tudo já no lugar, e o raio do aviso (`slain::draw_ray`) deixa a moldura na cor do time. No fim do
+  buff ele sobe para fora da tela. O autor não quis a faixa voando até o canto.
 - Logo do time (pedido do autor): quando o monstro se desfaz, uma linha na cor do time atravessa o quadro e o revela (uma tampa
   por cima encolhe, porque o jogo não recorta). Ele não quis o logo viajando nem se montando em blocos: quer limpo.
   Vem do campo `logo` do registro `Team`, por `ui_set_team_logo`. Não sabemos se a `color` vale num nó preenchido assim: os clarões são nós à parte.
 - Caixa do buff (`buff.rs`, pedido do autor, como a dos dragões na LoL; com moldura e encostada no aviso; as pontas em degradê ele achou feias): desce de
   trás do aviso com o que o time ganhou. Os valores mudam com o patch do save: Serpen = `epic_permanent_stat` do `GameSetting` ("Serpen Champion Buff"
-  no editor do jogo), permanente para o time; Morgard = o buff `epic_minion_buff` que está nos minions da simulação ou, sem ele, a regra (a base mais o
-  `_increase` por renascimento, que é suposição nossa: conferir pelo log).
+  no editor do jogo), permanente para o time; Morgard = o buff `epic_minion_buff` que está nos minions da simulação ou, sem ele, a regra: a base mais o
+  `_increase` por Morgard já nascido, de qualquer time. Conferido no log: 40, 60 e 80 AD nos três primeiros, igual à regra. O do Serpen é só a regra: a linha
+  `buff do serpen:` do log mostra o que os campeões recebem, para comparar.
 - A linha que revela o logo segue até o fim do aviso e da caixa do buff e pinta só o **interior** na cor do time (`FILL` = quanto escurece, para o nome
   e o logo aparecerem). Fina, de 2 px: a grossa ele achou forte demais. As molduras quem pinta é um raio de luz da cor do time, um em cada caixa
   (`draw_ray`), que sai com a linha no meio do caminho e fecha a volta depois dela ("pra dar um tchan").
