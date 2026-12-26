@@ -5,8 +5,10 @@
 //! câmeras dos jogadores, que trocam de rota sozinhas, e o ciclo da tela da partida.
 //! O que acontece vai para %APPDATA%\TFM2EsportsScoreboards\mod.log.
 
+mod buff;
 mod focus;
 mod intro;
+mod logos;
 mod opening;
 mod patch;
 mod powerplay;
@@ -21,7 +23,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use theme::{set, THEMES};
+use theme::{set, Theme, THEMES};
 
 use mod_api_stable::{
     declare_stable_mod, RecordKindV1, SimOriginKindV1, StableClient, StableExtension, StableHost,
@@ -172,6 +174,10 @@ struct State {
     item_slots: [[usize; 5]; 2],
     stack: stack::Stack,
     block: focus::Block,
+    /// O visual com as cores dos times. None = azul e vermelho.
+    dyed: Option<&'static Theme>,
+    /// Cores que o jogador escolheu no seletor, por time.
+    team_colors: String,
     power: powerplay::PowerPlay,
     timer: timer::Timer,
     intro: intro::Intro,
@@ -226,13 +232,14 @@ struct Client {
 
 impl StableExtension for Client {
     fn post_update(&self, ctx: &mut StableClient<'_>, _dt_micros: u64) {
+        logos::watch(ctx);
         if !ctx.ui_exists("ingame.header") {
             return;
         }
         let mut st = lock(&self.st);
         if !ctx.ui_exists(MARKER) {
             let (theme, pixel) = read_config();
-            *st = State { theme, pixel, ..State::default() };
+            *st = State { theme, pixel, team_colors: logos::chosen(), ..State::default() };
             build(ctx);
             intro::Intro::hide(ctx);
             apply_theme(ctx, &mut st);
@@ -248,7 +255,7 @@ impl StableExtension for Client {
             place_cams(ctx, &mut st);
         }
         let wide_open = ctx.ui_visible("ingame.wide_data").unwrap_or(false);
-        let t = &THEMES[st.theme];
+        let t = st.look();
         st.intro.step(ctx, t, wide_open);
         st.power.step(ctx, t);
         st.timer.step(ctx);
@@ -274,6 +281,8 @@ impl StableExtension for Client {
                 let text = patch::read(ctx);
                 focus::write_patch(ctx, &text);
                 st.header_text = Default::default();
+                // Agora se sabe quem joga: as cores dos times.
+                apply_theme(ctx, &mut st);
             }
         }
         if st.players.is_none() || !show {
@@ -282,11 +291,26 @@ impl StableExtension for Client {
         animate_champs(ctx, &mut st);
         follow(ctx, &mut st);
         {
-            let State { block, players, theme, lane, side, .. } = &mut *st;
+            let t = st.look();
+            let State { block, players, lane, side, .. } = &mut *st;
             let name = |s: usize, l: usize| players.as_ref()?[s][l].as_ref().map(|p| p.name.clone());
             let champ = |s: usize, l: usize| lock(&CHAMPIONS)[s][l].clone();
-            block.update(ctx, &THEMES[*theme], (*side, *lane), name, champ);
+            block.update(ctx, t, (*side, *lane), name, champ);
         }
+    }
+}
+
+impl State {
+    fn look(&self) -> &'static Theme {
+        self.dyed.unwrap_or(&THEMES[self.theme])
+    }
+
+    /// Cores dos times: as escolhidas no seletor ou as dos logos. Os placares do jogador ficam com as que ele escolheu.
+    fn dye(&mut self) {
+        let base = &THEMES[self.theme];
+        let colors = if base.is_custom() { None } else { logos::pair(&self.team_colors, &self.teams, &self.power.logos, base.side.map(theme::rgb)) };
+        self.dyed = colors.map(|c| &*Box::leak(Box::new(base.dye(c))));
+        log_line(&format!("cores dos times: {colors:?}"));
     }
 }
 
@@ -416,6 +440,7 @@ fn animate_champs(ctx: &mut StableClient<'_>, st: &mut State) {
 /// Cria os nossos nós numa tela de partida recém-montada.
 fn build(ctx: &mut StableClient<'_>) {
     log_line("---- tela de partida nova");
+    buff::spawn(ctx, MOD_ID);
     slain::spawn(ctx, MOD_ID);
     theme::spawn_header(ctx, MOD_ID);
     series::spawn(ctx);
@@ -438,13 +463,15 @@ fn build(ctx: &mut StableClient<'_>) {
 
 /// Aplica o visual escolhido. Também serve para trocar com a partida aberta.
 fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
-    let t = &THEMES[st.theme];
+    st.dye();
+    let t = st.look();
     log_line(&format!("visual: {} ({}) 8-bit={}", t.id, t.event, st.pixel));
     theme::use_fonts(t, st.pixel);
     theme::apply_header(ctx, t, MOD_ID);
     focus::apply_theme(ctx, t);
     powerplay::apply_theme(ctx, t);
-    timer::apply_theme(ctx, t);
+    opening::apply_theme(ctx, t);
+    timer::use_fonts(ctx);
     set(ctx, PANEL, &format!("color: {}; rounding: Uniform {{ rounding: 0; }}", t.panel));
     set(ctx, BOTTOM_BAR, &format!("color: {};", t.panel));
     set(ctx, "ingame.player_info", &format!("color: {};", t.panel));
@@ -475,11 +502,12 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
 /// O que muda devagar: visual escolhido no exe, nomes dos times, vantagem de ouro e sets.
 fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
     let (theme, pixel) = read_config();
-    if (theme, pixel) != (st.theme, st.pixel) {
-        (st.theme, st.pixel) = (theme, pixel);
+    let team_colors = logos::chosen();
+    if (theme, pixel, &team_colors) != (st.theme, st.pixel, &st.team_colors) {
+        (st.theme, st.pixel, st.team_colors) = (theme, pixel, team_colors);
         apply_theme(ctx, st);
     }
-    let t = &THEMES[st.theme];
+    let t = st.look();
     if !st.rows_painted {
         st.rows_painted = theme::paint_rows(ctx, t);
     }

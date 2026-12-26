@@ -5,9 +5,8 @@
 
 use mod_api_stable::StableClient;
 
-use crate::opening::COLORS;
 use crate::theme::{self, crisp, place, set, title_font, Theme};
-use crate::{log_line, SIDES};
+use crate::{buff, log_line, SIDES};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Monster {
@@ -60,8 +59,6 @@ const BEAM: f32 = 4.0;
 const TRAIL: f32 = 28.0;
 /// Depois, quanto a cor do time leva para correr até o fim da linha embaixo do nome.
 const PAINT: f32 = 0.7;
-/// Fundo que a linha deixa: a cor do time, escura para um logo da mesma cor aparecer.
-const DARK: [&str; 2] = ["#101a3aff", "#2e1016ff"];
 
 pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     let label = |id: &str| format!(r#"#{id}:label {{ @"asset/base/style/main#bold_label"; align_y: Center; text: ""; ignore_event: true; }}"#);
@@ -70,6 +67,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
   #edge:color {{ width: 100%; height: 100%; color: #06070bff; ignore_event: true; }}
   #frame:color {{ x: 2px; y: 2px; width: {}px; height: {}px; color: #7a3fc0ff; ignore_event: true; }}
   #bg:color {{ x: 4px; y: 4px; width: {}px; height: {}px; color: #14131fff; ignore_event: true; }}
+  #has_buff:empty {{ visible: false; ignore_event: true; }}
   #in:empty {{ width: 100%; height: 100%; ignore_event: true;
     #band:color {{ color: #ffffffff; ignore_event: true; }}
     #line:color {{ color: #7a3fc0ff; ignore_event: true; }}
@@ -142,15 +140,17 @@ pub fn start(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, 
     place(ctx, &inside("title"), s, (TEXT_X, 66.0, TEXT_W, 25.0), &format!("align_x: {align}; color: {}; {}", look.colors[2], title_font(24)));
     ctx.ui_set_text(&inside("name"), &name);
     ctx.ui_set_text(&inside("title"), look.title);
+    let has_buff = buff::start(ctx, monster, look.id, look.colors);
+    ctx.ui_set_visible(&format!("{ROOT}.has_buff"), has_buff);
 }
 
 /// Um quadro, `time` segundos depois do começo. Em `TIME`, some.
-pub fn draw(ctx: &mut StableClient<'_>, monster: Monster, s: usize, time: f32) {
+pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, time: f32) {
     let inside = |node: &str| format!("{ROOT}.in.{node}");
     let sweep = time - sweep_start(monster);
     let after = sweep - SWEEP;
     let colors = monster.look().colors;
-    let color = COLORS[s];
+    let color = t.accent[s];
     let frame = if after >= 0.0 { format!("{color}ff") } else { colors[0].to_string() };
     set(ctx, &format!("{ROOT}.frame"), &format!("color: {frame};"));
     // A cor do time corre do quadro para o fim da linha.
@@ -162,11 +162,14 @@ pub fn draw(ctx: &mut StableClient<'_>, monster: Monster, s: usize, time: f32) {
         place(ctx, &inside(node), s, (BAND + from, 4.0, to - from, FACE.1), &format!("color: {color};"));
     };
     // A tampa é o fundo do monstro e esconde o logo até a linha passar.
-    strip("team", 0.0, x, DARK[s]);
+    strip("team", 0.0, x, &theme::shade(color));
     strip("cover", x, FACE.0, colors[1]);
     strip("trail", (x - TRAIL * on).max(0.0), x, &format!("{color}50"));
     strip("beam", (x - BEAM * on).max(0.0), x, &format!("{color}ff"));
     set(ctx, ROOT, &format!("y: {}px;", top(time)));
+    if ctx.ui_visible(&format!("{ROOT}.has_buff")).unwrap_or(false) {
+        buff::draw(ctx, time, top(time) + H, LEAVE);
+    }
     let tag = face(monster, time);
     ctx.ui_set_visible(&format!("{ROOT}.in.face"), tag.is_some());
     if let Some(tag) = tag {

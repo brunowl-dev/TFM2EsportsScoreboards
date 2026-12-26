@@ -12,6 +12,6 @@ mkdir "%DEST%\aseprite_resources\ui" || exit /b 1
 copy /y "%SRC%\target\release\tfm2_esports_scoreboards.dll" "%DEST%\" >nul || exit /b 1
 for %%f in (mod.mod_info TFM2ScoreboardPicker.exe preview.png) do copy /y "%SRC%\%%f" "%DEST%\" >nul || exit /b 1
 if exist "%SRC%\mod.workshop_id" copy /y "%SRC%\mod.workshop_id" "%DEST%\" >nul
-for %%n in (bars icons logos logos_hd symbols_hd monsters) do copy /y "%SRC%\aseprite_resources\ui\%%n#*" "%DEST%\aseprite_resources\ui\" >nul || exit /b 1
+for %%n in (bars bars_plain glow icons logos logos_hd symbols_hd monsters) do copy /y "%SRC%\aseprite_resources\ui\%%n#*" "%DEST%\aseprite_resources\ui\" >nul || exit /b 1
 xcopy /e /i /q /y "%SRC%\font" "%DEST%\font" >nul || exit /b 1
 echo Pronto: "%~dp0%DEST%"

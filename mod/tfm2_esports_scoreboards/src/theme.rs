@@ -6,9 +6,11 @@ use std::sync::{LazyLock, RwLock};
 
 use mod_api_stable::StableClient;
 
+use crate::logos::Rgb;
 use crate::{log_line, LANES, SIDES};
 
 /// Fora do vetor de cores por lado: azul = 0, vermelho = 1.
+#[derive(Clone)]
 pub struct Theme {
     pub id: &'static str,
     pub event: &'static str,
@@ -31,6 +33,58 @@ pub struct Theme {
     pub steps: bool,
     /// Há logos em alta resolução, usados com as fontes lisas.
     pub hd: bool,
+    /// "#rrggbb" de cada lado nas animações.
+    pub accent: [&'static str; 2],
+    /// Com as cores dos times: a barra é a sem lados, com `sb_dye` por cima.
+    pub dyed: bool,
+}
+
+impl Theme {
+    /// O mesmo visual com as cores dos times no lugar das dos lados. O que é igual nos dois lados fica como está.
+    /// Os textos não são liberados: são poucos bytes, uma vez por partida.
+    pub fn dye(&self, colors: [Rgb; 2]) -> Theme {
+        let hex = |c: Rgb| -> &'static str { format!("#{:02x}{:02x}{:02x}ff", c[0], c[1], c[2]).leak() };
+        let side = colors.map(hex);
+        let soft = colors.map(|c| hex(mix(c, [255; 3], 0.45)));
+        let pick = |own: [&'static str; 2], new: [&'static str; 2]| if own[0] == own[1] { own } else { new };
+        Theme {
+            side,
+            accent: side.map(|c| &c[..7]),
+            tag: pick(self.tag, soft),
+            num: pick(self.num, soft),
+            icon: pick(self.icon, soft),
+            lead: pick(self.lead, soft),
+            lead_bg: pick(self.lead_bg, colors.map(|c| hex(mix(c, DARK, 1.0 - 0.55 * tone(c))))),
+            won: pick(self.won, side),
+            dyed: true,
+            ..self.clone()
+        }
+    }
+
+    pub fn is_custom(&self) -> bool {
+        self.id.starts_with(USER)
+    }
+}
+
+const DARK: Rgb = [6, 7, 11];
+
+fn mix(a: Rgb, b: Rgb, k: f32) -> Rgb {
+    std::array::from_fn(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * k).round() as u8)
+}
+
+/// Quanto usar de uma cor atrás de textos claros: 1 no azul e no vermelho padrão, menos nas mais claras.
+fn tone([r, g, b]: Rgb) -> f32 {
+    (125.0 / (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32).max(1.0)).min(1.0)
+}
+
+pub fn rgb(hex: &str) -> Rgb {
+    [1, 3, 5].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0))
+}
+
+/// Fundo escuro na cor de um lado, para um logo da mesma cor aparecer nele.
+pub fn shade(color: &str) -> String {
+    let [r, g, b] = mix(rgb(color), DARK, 0.8);
+    format!("#{r:02x}{g:02x}{b:02x}ff")
 }
 
 /// Fonte lisa de uma liga. As mesmas do EsportsDraft.
@@ -150,6 +204,8 @@ fn parse(table: &'static str) -> Vec<Theme> {
                 fonts: [face(c[21])?, face(c[22])?],
                 steps: true,
                 hd: true,
+                accent: crate::opening::COLORS,
+                dyed: false,
             })
         })
         .collect()
@@ -171,7 +227,7 @@ const USER: &str = "user_";
 
 /// Imagem de um visual: `bar` ou `logo`. Os do jogador têm um arquivo cada. `step` = recorte da abertura.
 pub fn image(t: &Theme, kind: &str, step: Option<u32>) -> String {
-    let (file, tag) = if t.id.starts_with(USER) { (t.id.to_string(), kind) } else { (format!("{kind}s"), t.id) };
+    let (file, tag) = if t.id.starts_with(USER) { (t.id.to_string(), kind) } else { (format!("{kind}s{}", if t.dyed && kind == "bar" { "_plain" } else { "" }), t.id) };
     let step = step.map(|n| format!("_{n}")).unwrap_or_default();
     format!(r#"source: "asset/{}/aseprite_resources/ui/{file}"; rect_tag: "{tag}{step}";"#, crate::MOD_ID)
 }
@@ -204,6 +260,15 @@ pub fn draw_symbol(ctx: &mut StableClient<'_>, t: &Theme, reach: f32) {
     ctx.ui_set_properties(root, &format!("x: {}px; width: {}px; color: {};", 960.0 - half, half * 2.0, t.line));
     ctx.ui_set_properties(&format!("{root}.plate"), &format!("color: {};", plate(t.panel)));
     ctx.ui_set_visible(&format!("{root}.img"), reach >= SYMBOL_W / 2.0);
+}
+
+/// Acende a cor dos times na barra, de 0 a 1.
+pub fn draw_dye(ctx: &mut StableClient<'_>, t: &Theme, k: f32) {
+    for (s, side) in SIDES.iter().enumerate() {
+        let root = format!("ingame.header.blue_bar.sb_dye_{side}");
+        ctx.ui_set_visible(&root, t.dyed && k > 0.0);
+        ctx.ui_set_properties(&format!("{root}.glow"), &format!("color: {}{:02x};", t.accent[s], (255.0 * k.clamp(0.0, 1.0) * tone(rgb(t.accent[s]))) as u8));
+    }
 }
 
 /// Cor da placa do meio: a mesma conta do tools/make_bars.py.
@@ -324,6 +389,18 @@ pub fn spawn_header(ctx: &mut StableClient<'_>, mod_id: &str) {
         ),
     );
     log_line(&format!("barra: {ok}"));
+    // Cor do time por cima da barra sem lados: o degradê, a faixa da ponta e a luz e a sombra dela.
+    for side in SIDES {
+        let ok = ctx.ui_spawn_source(
+            "ingame.header.blue_bar",
+            &format!(
+                r##"sb_dye_{side}:empty {{ visible: false; ignore_event: true;
+  #glow:image {{ sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/glow"; rect_tag: "worlds"; ignore_event: true; }}
+  #tip:color {{ ignore_event: true; }} #light:color {{ color: #ffffff59; ignore_event: true; }} #dark:color {{ color: #06070b59; ignore_event: true; }} }}"##
+            ),
+        );
+        log_line(&format!("cor do time {side}: {ok}"));
+    }
     let ok = ctx.ui_spawn_source(
         "ingame.header.blue_bar",
         &format!(
@@ -368,6 +445,18 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
             image(t, "bar", None)
         ),
     );
+    for (s, side) in SIDES.iter().enumerate() {
+        let root = format!("{h}.blue_bar.sb_dye_{side}");
+        place(ctx, &root, s, (bar_x, 0.0, half, ROW1), "");
+        let tag = if s == 0 { "" } else { "_r" };
+        // As mesmas posições do tools/make_bars.py, no dobro.
+        let glow = if t.dyed { format!(r#"rect_tag: "{}{tag}";"#, t.id) } else { String::new() };
+        place(ctx, &format!("{root}.glow"), s, (8.0, 4.0, 332.0, 32.0), &glow);
+        place(ctx, &format!("{root}.tip"), s, (2.0, 2.0, 4.0, 36.0), &format!("color: {};", t.side[s]));
+        place(ctx, &format!("{root}.light"), s, (2.0, 2.0, 4.0, 2.0), "");
+        place(ctx, &format!("{root}.dark"), s, (2.0, 36.0, 4.0, 2.0), "");
+    }
+    draw_dye(ctx, t, 1.0);
     if smooth(t) {
         set(ctx, &format!("{h}.blue_bar.sb_symbol.img"), &hd_image(t, "symbol"));
     }

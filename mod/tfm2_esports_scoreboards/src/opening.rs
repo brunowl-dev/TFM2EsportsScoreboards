@@ -17,7 +17,7 @@ const DROP: f32 = 0.3;
 const SETTLE: f32 = 0.15;
 pub const TIME: f32 = RUN + DROP;
 
-/// Iguais em todos os visuais, a pedido do autor.
+/// Sem as cores dos times. Iguais em todos os visuais, a pedido do autor.
 pub const COLORS: [&str; 2] = ["#3f6bff", "#f0404f"];
 
 /// Metade da placa do meio, na tela.
@@ -77,6 +77,13 @@ pub fn spawn(ctx: &mut StableClient<'_>) {
     }
 }
 
+pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
+    for (side, color) in SIDES.iter().zip(t.accent) {
+        theme::set(ctx, &format!("ingame.header.sb_tip_{side}"), &format!("color: {color}ff;"));
+        theme::set(ctx, &format!("ingame.header.sb_tip_{side}.trail"), &format!("color: {color}60;"));
+    }
+}
+
 /// Um quadro, `t` segundos depois do começo. Em `TIME`, tudo está no lugar final.
 pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, time: f32) {
     let half = t.width / 2.0;
@@ -94,6 +101,8 @@ pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, time: f32) {
 
     theme::draw_symbol(ctx, t, if time < FALL { 0.0 } else { reach });
 
+    // A cor dos times só acende com a barra inteira no lugar.
+    theme::draw_dye(ctx, t, (time - RUN) / DROP);
     let settle = ((time - RUN) / SETTLE).clamp(0.0, 1.0);
     for (s, side) in SIDES.iter().enumerate() {
         let tip = format!("ingame.header.sb_tip_{side}");

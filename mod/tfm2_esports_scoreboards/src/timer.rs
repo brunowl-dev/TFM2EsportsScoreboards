@@ -1,5 +1,5 @@
 //! Relógio do Morgard e do Serpen, no canto de cima à esquerda: quanto falta para cada um nascer.
-//! Cada um tem a sua caixa. Quando ele nasce, uma linha passa e troca o tempo por "SERPEN IS UP"; depois fica só o
+//! Cada um tem a sua caixa. Quando ele nasce, uma linha passa e troca o tempo por "SERPEN HAS SPAWNED"; depois fica só o
 //! ícone aceso. Quando ele morre, a caixa sai por cima e volta com o tempo.
 
 use std::sync::Mutex;
@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use mod_api_stable::{EntityKindV1, SettingTargetV1, StableClient, StableSim};
 
 use crate::focus::screen_second;
-use crate::theme::{crisp, font, narrow_font, set, Theme};
+use crate::theme::{crisp, font, narrow_font, set};
 use crate::{lock, log_line};
 
 /// Cabem entre a borda da tela e o Power Play do azul, com a mesma altura dele somadas.
@@ -28,17 +28,17 @@ const UP: f32 = 6.0;
 
 struct Monster {
     id: &'static str,
-    up: &'static str,
-    /// Letra e fundo do aviso.
-    colors: [&'static str; 2],
+    name: &'static str,
+    /// Letra, moldura, fundo e fundo do aviso.
+    colors: [&'static str; 4],
     rule: &'static str,
     /// Primeiro nascimento e renascimento padrão, em segundos.
     default: [usize; 2],
 }
 
 const MONSTERS: [Monster; 2] = [
-    Monster { id: "morgard", up: "MORGARD IS UP", colors: ["#c08cffff", "#2a1a48ff"], rule: "epic_jungle", default: [240, 180] },
-    Monster { id: "serpen", up: "SERPEN IS UP", colors: ["#8fe08aff", "#16301dff"], rule: "serpen_jungle", default: [240, 180] },
+    Monster { id: "morgard", name: "MORGARD", colors: ["#c08cffff", "#7a3fc0ff", "#17102aff", "#3b2270ff"], rule: "epic_jungle", default: [240, 180] },
+    Monster { id: "serpen", name: "SERPEN", colors: ["#8fe08aff", "#3c8f42ff", "#0e1a12ff", "#1f4a29ff"], rule: "serpen_jungle", default: [240, 180] },
 ];
 
 /// Quem está vivo, um item por segundo de partida. A simulação roda à frente da tela.
@@ -91,42 +91,59 @@ fn root(m: &Monster) -> String {
 pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     // O Serpen primeiro: ele passa por trás da caixa do Morgard ao entrar.
     for m in MONSTERS.iter().rev() {
-        let label = |id: &str, x: f32, w: f32, h: f32, more: &str| {
-            format!(r#"#{id}:label {{ @"asset/base/style/main#bold_label"; x: {x}px; y: 3px; width: {w}px; height: {h}px; align_x: Center; align_y: Center; ignore_event: true; {more} }}"#)
+        let label = |id: &str, (x, y, w, h): (f32, f32, f32, f32), more: &str| {
+            format!(r#"#{id}:label {{ @"asset/base/style/main#bold_label"; x: {x}px; y: {y}px; width: {w}px; height: {h}px; align_x: Center; align_y: Center; ignore_event: true; {more} }}"#)
         };
         let source = format!(
             r##"sb_timer_{id}:empty {{ x: {X}px; y: {HIDDEN}px; width: {W}px; height: {H}px; ignore_event: true;
   #edge:color {{ width: 100%; height: 100%; color: #06070bff; ignore_event: true; }}
-  #frame:color {{ x: 2px; y: 2px; width: {fw}px; height: {fh}px; ignore_event: true; }}
-  #bg:color {{ x: 4px; y: 4px; width: {INNER}px; height: {ih}px; ignore_event: true; }}
+  #frame:color {{ x: 2px; y: 2px; width: {fw}px; height: {fh}px; color: {edge}; ignore_event: true; }}
+  #bg:color {{ x: 4px; y: 4px; width: {INNER}px; height: {ih}px; color: {back}; ignore_event: true; }}
   #icon:image {{ x: 8px; y: 6px; width: 22px; height: 18px; sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/icons"; rect_tag: "{id}"; color: {light}; ignore_event: true; }}
   {time}
   #fill:color {{ x: 4px; y: 4px; width: 0px; height: {ih}px; color: {dark}; ignore_event: true; }}
   #beam:color {{ y: 4px; width: 0px; height: {ih}px; color: {light}; ignore_event: true; }}
   #live:image {{ x: {live}px; y: 6px; width: 22px; height: 18px; visible: false; sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/icons"; rect_tag: "{id}"; color: {light}; ignore_event: true; }}
-  {up} }}"##,
+  #up:empty {{ width: 100%; height: 100%; visible: false; ignore_event: true; {up} }} }}"##,
             id = m.id,
             fw = W - 4.0,
             fh = H - 4.0,
             ih = H - 8.0,
             light = m.colors[0],
             live = (W - 22.0) / 2.0,
-            dark = m.colors[1],
-            time = label("time", 34.0, 50.0, crisp(20, 24.0), r##"color: #f4f4f4ff; text: "";"##),
-            up = label("up", 4.0, INNER, crisp(10, 24.0), &format!(r#"color: {}; visible: false; text: "{}";"#, m.colors[0], m.up)),
+            edge = m.colors[1],
+            back = m.colors[2],
+            dark = m.colors[3],
+            time = label("time", (34.0, 3.0, 50.0, crisp(20, 24.0)), r##"color: #f4f4f4ff; text: "";"##),
+            up = [m.name, "HAS SPAWNED"]
+                .iter()
+                .enumerate()
+                .map(|(i, text)| label(&format!("l{i}"), (4.0, 4.0 + 11.0 * i as f32, INNER, crisp(10, 11.0)), &format!(r#"color: {}; text: "{text}";"#, m.colors[0])))
+                .collect::<String>(),
         );
         log_line(&format!("relogio {}: {}", m.id, ctx.ui_spawn_source("ingame.header", &source)));
     }
 }
 
-pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
+/// As caixas têm as cores do monstro em todos os visuais: só a fonte muda.
+pub fn use_fonts(ctx: &mut StableClient<'_>) {
     for m in &MONSTERS {
         let root = root(m);
-        set(ctx, &format!("{root}.frame"), &format!("color: {};", t.line));
-        set(ctx, &format!("{root}.bg"), &format!("color: {};", t.panel));
         set(ctx, &format!("{root}.time"), &font(20));
-        set(ctx, &format!("{root}.up"), &narrow_font(10));
+        for line in ["l0", "l1"] {
+            set(ctx, &format!("{root}.up.{line}"), &narrow_font(10));
+        }
     }
+}
+
+/// Quantas vezes o monstro `m` já nasceu até o segundo `t` da tela.
+pub fn spawns(m: usize, t: usize) -> usize {
+    births(&lock(&ALIVE), m, t)
+}
+
+fn births(alive: &[[bool; 2]], m: usize, t: usize) -> usize {
+    let seen = &alive[..alive.len().min(t + 1)];
+    (0..seen.len()).filter(|&i| seen[i][m] && (i == 0 || !seen[i - 1][m])).count()
 }
 
 /// Uma caixa.
@@ -246,6 +263,7 @@ mod tests {
         alive.resize(400, [false; 2]);
         alive.push([true; 2]);
         assert_eq!((wait(&alive, 0, 250, rules), wait(&alive, 0, 200, rules)), (Some(150), Some(40)));
+        assert_eq!((births(&alive, 0, 100), births(&alive, 0, 260), births(&alive, 0, 400), births(&alive, 1, 9999)), (0, 1, 2, 1));
     }
 
     #[test]

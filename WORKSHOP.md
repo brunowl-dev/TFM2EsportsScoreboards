@@ -6,7 +6,8 @@ O placar das transmissões de LoL dentro do Teamfight Manager 2, em pixel art.
 [list]
 [*][b]11 placares[/b]: SCRIM (neutro), Worlds, MSI, Challengers Cup West e East, LCK, LPL, LEC, LCS, LCP e CBLOL. Troque até com a partida aberta.
 [*][b]Animação de entrada[/b]: a barra, os jogadores, o painel e as câmeras entram na tela no começo da partida.
-[*][b]Morgard e Serpen[/b]: quando um time mata um deles, um aviso animado aparece no placar, com o logo do time.
+[*][b]Morgard e Serpen[/b]: quando um time mata um deles, um aviso animado aparece no placar, com o logo do time e o buff que ele ganhou.
+[*][b]Cores dos times[/b]: a barra e as animações usam a cor do logo de cada time do seu save. Não gostou de uma? Troque no seletor, em "Cores dos times".
 [*][b]Relógio dos objetivos[/b]: quanto falta para o Morgard e o Serpen nascerem.
 [*][b]Patch[/b]: o patch de balanceamento atual do seu save aparece em cima do jogador em foco.
 [*][b]Fonte à sua escolha[/b]: 8-bit em todos os placares ou uma no estilo de cada liga.
@@ -41,7 +42,7 @@ Se algo ficar torto, desligue um mod por vez e me conte qual foi nos comentário
 [*]Na câmera automática, o jogo não informa quem está em foco: o mod estima pela ação e pode errar. Clicando no jogador ou usando F1 a F10, é exato.
 [*]Seu placar sumiu depois de uma atualização? Abra o seletor uma vez e reinicie o jogo.
 [/list]
-O mod não altera o seu save.
+O mod não altera o seu save: só lê os logos dos times que estão nele.
 
 ---
 
@@ -51,7 +52,8 @@ LoL broadcast scoreboards inside Teamfight Manager 2, in pixel art.
 [list]
 [*][b]11 scoreboards[/b]: SCRIM (neutral), Worlds, MSI, Challengers Cup West and East, LCK, LPL, LEC, LCS, LCP and CBLOL. Switch even during a match.
 [*][b]Intro animation[/b]: the bar, the players, the panel and the cams slide in when the match starts.
-[*][b]Morgard and Serpen[/b]: an animated banner shows which team slayed them, with its logo.
+[*][b]Morgard and Serpen[/b]: an animated banner shows which team slayed them, with its logo and the buff it earned.
+[*][b]Team colors[/b]: the bar and the animations use the color of each team's logo in your save. Change any of them in the picker, under "Team colors".
 [*][b]Objective timers[/b]: time until Morgard and Serpen spawn.
 [*][b]Patch[/b]: the current balance patch of your save is shown above the focused player.
 [*][b]Pick the font[/b]: 8-bit on every scoreboard, or one in the style of each league.
@@ -86,7 +88,7 @@ If something looks off, disable one mod at a time and tell me which one in the c
 [*]With the auto camera, the game does not say who is in focus: the mod guesses from the action and can be wrong. Clicking a player or using F1 to F10 is exact.
 [*]Your scoreboard vanished after an update? Open the picker once and restart the game.
 [/list]
-The mod does not change your save.
+The mod does not change your save: it only reads the team logos in it.
 
 ---
 

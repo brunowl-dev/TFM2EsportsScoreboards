@@ -35,6 +35,13 @@ def mix(a, b, t):
     return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
 
 
+def glow(t, edge, x, y):
+    """Força da cor do time: some em 6 degraus, com a transição pontilhada."""
+    level = max(0, 1 - edge / GLOW_W) * 6
+    step = int(level) + (level % 1 > (BAYER[y % 4][x % 4] + 0.5) / 16)
+    return GLOW[t["id"]] * step / 6
+
+
 def pixel(t, x, y, w):
     """Cor de um pixel, ou None se for transparente."""
     edge, mid = min(x, w - 1 - x), abs(x - (w - 1) / 2)
@@ -69,10 +76,7 @@ def pixel(t, x, y, w):
         return mix(frame, WHITE, 0.12)
     if y == ROW1 - 2:
         return mix(frame, BLACK, 0.35)
-    # Cor do time sumindo em 6 degraus, com a transição pontilhada.
-    level = max(0, 1 - edge / GLOW_W) * 6
-    step = int(level) + (level % 1 > (BAYER[y % 4][x % 4] + 0.5) / 16)
-    c = mix(base, side, GLOW[t["id"]] * step / 6)
+    c = mix(base, side, glow(t, edge, x, y))
     return mix(c, WHITE, 0.05) if y < 6 else mix(c, BLACK, 0.12) if y > 13 else c
 
 
@@ -81,13 +85,13 @@ def chunk(kind, data):
 
 
 def write_png(path, w, h, color_at):
-    """color_at(x, y) devolve (r, g, b) ou None para transparente."""
+    """color_at(x, y) devolve (r, g, b), (r, g, b, a) ou None para transparente."""
     raw = bytearray()
     for y in range(h):
         raw.append(0)
         for x in range(w):
             c = color_at(x, y)
-            raw += bytes((*(round(v) for v in c), 255)) if c else bytes(4)
+            raw += bytes((*(round(v) for v in c), 255)[:4]) if c else bytes(4)
     png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(png + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
@@ -101,18 +105,37 @@ def write_sheet(name, w, h, color_at, rects):
     (OUT / f"{name}#data.sprite_sheet").write_text('{"images": {\n' + lines + "\n}}\n")
 
 
-def bar_pixel(x, y):
+def bar_pixel(x, y, plain=False):
     t = THEMES[y // STEP]
+    if plain:
+        t = t | {"side_b": t["panel"], "side_r": t["panel"]}
     w = int(t["width"]) // 2
     return pixel(t, x, y % STEP, w) if x < w and y % STEP < H else None
 
 
 widths = [int(t["width"]) // 2 for t in THEMES]
-write_sheet("bars", max(widths), STEP * len(THEMES), bar_pixel,
-            {t["id"]: (0, i * STEP, w, H) for i, (t, w) in enumerate(zip(THEMES, widths))}
+bars = ({t["id"]: (0, i * STEP, w, H) for i, (t, w) in enumerate(zip(THEMES, widths))}
             # Recortes do meio para fora, 5 pixels por passo: a barra se formando (opening.rs).
             | {f'{t["id"]}_{n}': (w // 2 - 5 * n, i * STEP, 10 * n, H)
                for i, (t, w) in enumerate(zip(THEMES, widths)) for n in range(1, 65)})
+write_sheet("bars", max(widths), STEP * len(THEMES), bar_pixel, bars)
+# Para as cores dos times: a barra sem lados e, por cima, o degradê branco que o mod pinta (as posições estão no
+# apply_header do theme.rs). O do lado vermelho é o espelho.
+write_sheet("bars_plain", max(widths), STEP * len(THEMES), lambda x, y: bar_pixel(x, y, True), bars)
+SHINE = (GLOW_W - 4, ROW1 - 4)
+
+
+def glow_pixel(x, y):
+    t, (w, h) = THEMES[y // (h_row := SHINE[1] + 1)], SHINE
+    y %= h_row
+    if y == h or x == w:
+        return None
+    edge = 4 + (x if x < w else 2 * w - x)
+    return (*WHITE, 255 * glow(t, edge, edge, y + 2))
+
+
+write_sheet("glow", 2 * SHINE[0] + 1, (SHINE[1] + 1) * len(THEMES), glow_pixel,
+            {t["id"] + end: (x, i * (SHINE[1] + 1), *SHINE) for i, t in enumerate(THEMES) for end, x in (("", 0), ("_r", SHINE[0] + 1))})
 
 icons = {k: (art.split(), pixel_art.MONO_COLORS) for k, art in pixel_art.MONO.items()}
 icons |= {k: (art.split(), dict(zip("Lmd", map(rgb, colors)))) for k, (art, *colors) in pixel_art.STATS.items()}

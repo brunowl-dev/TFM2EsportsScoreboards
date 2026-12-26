@@ -111,7 +111,7 @@ fn draw_entry(ctx: &mut StableClient<'_>, t: &Theme, s: usize, time: f32) {
     set(ctx, &format!("{root}.strip"), &format!("width: {}px;", ((W - 8.0) * ease(time, BUILD, STRIP)).round()));
     ctx.ui_set_visible(&format!("{root}.strip.title"), time >= STRIP);
     let Some((start, color)) = LAPS.iter().rev().find(|(start, _)| time >= *start) else { return };
-    let color = color.unwrap_or(COLORS[s]);
+    let color = color.unwrap_or(t.accent[s]);
     // O rastro inteiro some no ponto de encontro antes de a volta acabar.
     let k = (time - start) / LAP;
     for (part, length) in GLOW {
@@ -175,6 +175,7 @@ pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
     let x = home(t);
     for (s, side) in SIDES.iter().enumerate() {
         place(ctx, &format!("ingame.header.sb_power_{side}"), s, (x, 0.0, W, H), "");
+        set(ctx, &format!("ingame.header.sb_power_{side}.tip"), &format!("color: {}ff;", t.accent[s]));
         for (node, font) in [("gold", font(24)), ("time", font(12)), ("strip.title", narrow_font(12))] {
             set(ctx, &format!("ingame.header.sb_power_{side}.{node}"), &font);
         }
@@ -231,7 +232,7 @@ impl PowerPlay {
             }
         }
         let Some((monster, s, time, last)) = self.slain else { return };
-        slain::draw(ctx, monster, s, time);
+        slain::draw(ctx, t, monster, s, time);
         if time < slain::TIME {
             self.slain = Some((monster, s, time + last.elapsed().as_secs_f32().clamp(0.001, 0.05), Instant::now()));
         } else {

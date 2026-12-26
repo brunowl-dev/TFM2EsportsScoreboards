@@ -44,6 +44,8 @@ function Get-Crop($file, $x, $y, $w, $h, $out, $color, $mode = 'light', $lo = 0.
 # Barras: simbolo no meio da linha de cima.
 $path = Join-Path $ui 'bars#sheet.png'
 $bars = Read-Image $path
+$plainPath = Join-Path $ui 'bars_plain#sheet.png'  # a mesma barra, sem as cores dos lados
+$plain = Read-Image $plainPath
 $symbolsHd = New-Object Drawing.Bitmap 160, (70 * $themes.Count)
 $symbolImages = [ordered]@{}
 for ($i = 0; $i -lt $themes.Count; $i++) {
@@ -57,9 +59,10 @@ for ($i = 0; $i -lt $themes.Count; $i++) {
   $bw = $big.Width * $h * 4 / $big.Height
   [Art]::Soft($symbolsHd, $big, [Drawing.RectangleF]::new((160 - $bw) / 2, $i * 70 + 34 - $h * 2, $bw, $h * 4), (Color '#f0ece4'), 2)
   $symbolImages[$id] = [ordered]@{ x = 0; y = $i * 70 / $symbolsHd.Height; w = 1; h = 68 / $symbolsHd.Height }
-  [Art]::Stamp($bars, $s, [int][Math]::Floor(([int]$themes[$i].width / 2 - $w) / 2), ($i * 36 + [int][Math]::Floor((19 - $h) / 2)), $w, $h, (Color '#f0ece4'), $min)
+  foreach ($sheet in $bars, $plain) { [Art]::Stamp($sheet, $s, [int][Math]::Floor(([int]$themes[$i].width / 2 - $w) / 2), ($i * 36 + [int][Math]::Floor((19 - $h) / 2)), $w, $h, (Color '#f0ece4'), $min) }
 }
 $bars.Save($path)
+$plain.Save($plainPath)
 function Save-Index($name, $images) { [IO.File]::WriteAllText((Join-Path $ui "$name#data.sprite_sheet"), (@{ images = $images } | ConvertTo-Json -Depth 4)) }
 $symbolsHd.Save((Join-Path $ui 'symbols_hd#sheet.png'))
 Save-Index 'symbols_hd' $symbolImages

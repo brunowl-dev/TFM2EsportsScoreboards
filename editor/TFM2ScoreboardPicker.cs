@@ -245,7 +245,7 @@ namespace TFM2ScoreboardPicker
                 .Select(v => keys.Select((k, n) => n).ToDictionary(n => keys[n], n => v[n])).ToList();
 
             var top = new Panel { Dock = DockStyle.Top, Height = 48 };
-            var hint = new Label { AutoSize = true, Location = new Point(590, 14) };
+            var hint = new Label { AutoSize = true, Location = new Point(752, 14) };
             hint.Text = L("Clique em um placar. Ele muda na hora, mesmo com a partida aberta.",
                 "Click a scoreboard. It changes right away, even during a match.",
                 "스코어보드를 클릭하세요. 경기 중에도 바로 바뀝니다.",
@@ -268,7 +268,10 @@ namespace TFM2ScoreboardPicker
                 else pixel.Checked = ThemeCard.Pixel;
                 foreach (var c in cards) c.Invalidate();
             };
-            top.Controls.AddRange(new Control[] { hint, create, edit, delete, pixel });
+            Button teams = MakeButton(L("Cores dos times", "Team colors", "팀 색상", "队伍颜色"), 160);
+            teams.Location = new Point(574, 9);
+            teams.Click += delegate { Try(() => { using (var f = new TeamColors()) f.ShowDialog(this); }); };
+            top.Controls.AddRange(new Control[] { hint, create, edit, delete, pixel, teams });
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = 34 };
             status.AutoSize = true;
             status.Location = new Point(12, 7);

@@ -1,6 +1,6 @@
 [package]
 name = "tfm2_esports_scoreboards"
-version = "0.14.0"
+version = "0.15.0"
 edition = "2021"
 
 [lib]
@@ -9,6 +9,9 @@ crate-type = ["cdylib"]
 [dependencies]
 # Copiado de <jogo>/mod-sdk-stable/mod-api-stable pelo install.bat.
 mod-api-stable = { path = "../mod-api-stable" }
+# Logos dos times, dentro do save (logos.rs).
+flate2 = "1"
+png = "0.18"
 
 [profile.release]
 opt-level = 3

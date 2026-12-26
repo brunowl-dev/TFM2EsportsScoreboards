@@ -14,6 +14,9 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.15.0 (2026-12-26): cores dos times nos placares e nas animações, tela "Cores dos times" no seletor, caixa do buff e "HAS SPAWNED". **Falta ver**
+no jogo (log: `logos:`, `cores dos times:` e `buff:`).
+
 v0.14.0 (2026-12-26): relógio do Morgard e do Serpen no canto. **Falta ver** no jogo (log: `nascimentos` e `objetivos em`).
 
 v0.13.3 (2026-12-26): lados sempre azul e vermelho em todos os placares. **Falta ver** no jogo.
@@ -52,7 +55,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 ## Visuais
 
 - `src/themes.tsv`: uma linha por visual, com as cores. Usada pela DLL, pelo exe e por `tools/`.
-- **Lados sempre azul e vermelho** (pedido do autor, 2026-12-26), mesmo que a transmissão use outras cores: nela, são as dos times do jogo filmado.
+- **Lados azuis e vermelhos por padrão** (pedido do autor, 2026-12-26), mesmo que a transmissão use outras cores: nela, são as dos times do jogo
+  filmado. Na partida, as cores dos times entram por cima (ver "Cores dos times").
   A identidade da liga fica no fundo, na moldura, no símbolo e na fonte. Os placares do jogador usam as cores que ele escolher.
 - `scrim` é o primeiro da tabela, então é o padrão de quem não escolheu. É todo desenho nosso.
 - `chwest` e `cheast`: Challengers Cup do jogo, para quem fica fora do MSI e do Worlds. Não há igual no LoL (EMEA Masters e
@@ -94,7 +98,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 ## Entrada (`intro.rs`)
 
 - Pedido do autor (2026-12-26): os elementos entram na tela no começo da partida, como no EsportsDraft.
-- Topo (`opening.rs`, pedido do autor): duas pontas, sempre azul e vermelha, caem no meio e se afastam; a barra se forma entre elas e cada peça
+- Topo (`opening.rs`, pedido do autor): duas pontas, na cor de cada lado, caem no meio e se afastam; a barra se forma entre elas e cada peça
   cai no lugar quando a ponta passa. O jogo não corta imagens: são 64 recortes por visual no índice da barra (`<id>_<n>`, `bar_<n>` nos do
   jogador). Placar do jogador com índice antigo mostra a barra inteira até o seletor ser aberto. Mudou a posição de algo no topo: `theme::pieces`.
 - O painel das rotas e as câmeras sobem; o bloco do foco vem da esquerda. As câmeras não
@@ -103,6 +107,18 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - A parte de baixo entra na primeira vez em que a visão ampla abre. Até lá o `wide_data` fica 3000 px abaixo da tela, para o painel não piscar
   no lugar final; `place_cams` desconta isso e não mede com o painel andando.
 - Relógio em 15 s ou mais = tela aberta no meio da partida: sem animação. No log: linhas `entrada:`.
+
+## Cores dos times (`logos.rs`)
+
+- Pedido do autor (2026-12-26): a cor do logo do time no lugar do azul e do vermelho, na barra e nas animações. Logo preto e branco = branco; um
+  detalhe de 3% já conta como cor (o vermelho da paiN). Os placares do jogador ficam com as cores que ele escolheu.
+- Cada jogador tem uma database diferente: nada de lista fixa de times. As cores saem dos PNGs dentro do save (só leitura, em segundo plano, ~0,8 s): o
+  mais novo com o time do jogador no cabeçalho; sem ele, `custom_database.tfm2db`. O formato está nos comentários do `logos.rs`; se mudar, fica azul e vermelho.
+- O jogador troca a cor de um time no seletor (`editor/TeamColors.cs`). O mod grava `teams.tsv` e `teams/<n>.png` ao abrir um save; o
+  seletor grava `team_colors.tsv`, pelo **nome** do time, para valer em qualquer database. Relido a cada 0,5 s.
+- Cores parecidas (matiz a menos de 35°, ou duas pálidas), mesmo escolhidas = azul e vermelho, para dar para distinguir os lados.
+- `Theme::dye` troca as cores; a barra passa a ser a da folha `bars_plain` (sem lados) com o degradê branco de `glow` pintado por cima
+  (`draw_dye`), mais fraco nas cores claras, por causa do texto. As duas saem do `make_bars.py`.
 
 ## Placares do jogador
 
@@ -152,7 +168,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 ## Relógio dos objetivos (`timer.rs`)
 
 - Pedido do autor: no canto de cima à esquerda, quanto falta para o Morgard e o Serpen nascerem. Uma caixa para cada: entra por cima,
-  mostra "SERPEN IS UP" por 6 s quando ele nasce (uma linha passa e troca o tempo) e depois só o ícone aceso. Quando ele morre, sai e volta com o tempo.
+  mostra "SERPEN HAS SPAWNED" por 6 s quando ele nasce (uma linha passa e troca o tempo) e depois só o ícone aceso. Quando ele morre, sai e volta com o tempo.
 - Os tempos vêm de `epic_jungle` e `serpen_jungle` do `GameSetting` (4:00 e depois 3:00). Quem está vivo sai da simulação, por segundo; como ela roda à
   frente, o próximo nascimento costuma ser exato. Só cabem 88 px: o Power Play do azul começa em x=100 e o `time_control` do jogo, em y=64.
 
@@ -174,6 +190,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - Logo do time (pedido do autor): quando o monstro se desfaz, uma linha na cor do time atravessa o quadro e o revela (uma tampa
   por cima encolhe, porque o jogo não recorta). Ele não quis o logo viajando nem se montando em blocos: quer limpo.
   Vem do campo `logo` do registro `Team`, por `ui_set_team_logo`. Não sabemos se a `color` vale num nó preenchido assim: os clarões são nós à parte.
+- Caixa do buff (`buff.rs`, pedido do autor, como a dos dragões na LoL; com moldura: as pontas em degradê ele achou feias): sai de trás do aviso com o que o time ganhou, nas cores do monstro. Os valores vêm do
+  `GameSetting`: Serpen = `epic_permanent_stat`, permanente para o time; Morgard = `epic_minion_buff`, só para os minions.
 - Gatilhos: Morgard = o aviso de buff apareceu; Serpen = o contador do topo subiu. Nos 3 s depois de a tela abrir, não há aviso.
 - `ui/monsters` é a arte do próprio jogo: `python tools/make_monsters.py` a tira do bundle.
 - Teste com a partida aberta: criar `teste_morgard.txt` ou `teste_serpen.txt` na pasta do log. Apagar depois.
@@ -216,7 +234,7 @@ fonte, logo do evento e detalhes (seed ou não, linha de rotas). Plano: um layou
 - Só a **LCK** é diferente: barra do topo mais larga, em degradê roxo/rosa; painel de baixo mais
   estreito, com título e a diferença de ouro entre os ícones dos campeões; retratos nas laterais.
 - Cor dos lados: Worlds e MSI azul/vermelho; CBLOL e LEC pintam o fundo de cada lado com outra cor
-  (CBLOL preto/laranja, LEC verde-água/laranja). O mod não segue isso: ver "Lados sempre azul e vermelho".
+  (CBLOL preto/laranja, LEC verde-água/laranja). O mod não segue isso: ver "Lados azuis e vermelhos por padrão".
 - A vantagem de ouro (`+2.8K`) aparece embaixo do ouro do time que está na frente.
 
 ## Pastas
