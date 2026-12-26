@@ -1,4 +1,5 @@
 id	event	width	tag_b	tag_r	num_b	num_r	icon_b	icon_r	side_b	side_r	lead_b	lead_r	leadbg_b	leadbg_r	panel	line	won_b	won_r	slot	slotbg
+scrim	SCRIM	900	#ffffffff	#ffffffff	#e8e8e8ff	#e8e8e8ff	#8f9ab8ff	#8f9ab8ff	#5b73ffff	#ef6471ff	#ffffffff	#ffffffff	#3a4cb8ff	#a83f4cff	#161721ff	#2f8576ff	#37d5b3ff	#37d5b3ff	#ffffff4a	#00000000
 worlds	WORLDS	900	#2e97f2ff	#ea3a40ff	#efeae0ff	#efeae0ff	#a39b8cff	#a39b8cff	#2486e8ff	#e0303aff	#efeae0ff	#efeae0ff	#1c62b0ff	#b02630ff	#12131cff	#6e6246ff	#f4f4f4ff	#f4f4f4ff	#ffffff4a	#00000000
 msi	MSI	900	#2f93ebff	#e6353cff	#f2f2f2ff	#f2f2f2ff	#97999eff	#97999eff	#2f7fe0ff	#dc3038ff	#ffffffff	#ffffffff	#2466b8ff	#d22f36ff	#12151fff	#4d566cff	#f4f4f4ff	#f4f4f4ff	#ffffff4a	#00000000
 lck	LCK	1080	#ffffffff	#ffffffff	#ece8ffff	#ece8ffff	#7f7bffff	#f0588cff	#5a50e0ff	#c4487fff	#a9a6ffff	#ff78a8ff	#00000000	#00000000	#16152bff	#4c4488ff	#f4f4f4ff	#f4f4f4ff	#4c4488ff	#0e0d1cff

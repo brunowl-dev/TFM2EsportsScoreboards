@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
@@ -49,14 +50,14 @@ namespace TFM2ScoreboardPicker
     {
         public readonly Dictionary<string, string> Theme;
         public bool Selected;
-        readonly Image bars, logos;
+        readonly Image bars, logos, icons;
         readonly FontFamily[] pixel; // desenhos de 10 e de 12 pixels
         readonly int index;
 
-        public ThemeCard(Dictionary<string, string> theme, int index, Image bars, Image logos, FontFamily[] pixel)
+        public ThemeCard(Dictionary<string, string> theme, int index, Image bars, Image logos, Image icons, FontFamily[] pixel)
         {
-            this.pixel = pixel; Theme = theme; this.index = index; this.bars = bars; this.logos = logos;
-            Size = new Size(1290, 74);
+            this.pixel = pixel; Theme = theme; this.index = index; this.bars = bars; this.logos = logos; this.icons = icons;
+            Size = new Size(1290, 78);
             DoubleBuffered = true;
             Cursor = Cursors.Hand;
             TabStop = true;
@@ -87,6 +88,17 @@ namespace TFM2ScoreboardPicker
                 g.DrawString(s, f, b, r, sf);
         }
 
+        /// Ícone branco do mod, pintado com a cor do visual. y e w: posição e largura na imagem, em pixels.
+        void Icon(Graphics g, int y, int w, Color c, RectangleF r)
+        {
+            var m = new ColorMatrix { Matrix00 = c.R / 255f, Matrix11 = c.G / 255f, Matrix22 = c.B / 255f };
+            using (var a = new ImageAttributes())
+            {
+                a.SetColorMatrix(m);
+                g.DrawImage(icons, Rectangle.Round(r), 0, y, w, 9, GraphicsUnit.Pixel, a);
+            }
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -98,10 +110,10 @@ namespace TFM2ScoreboardPicker
             // Mesmas medidas do theme.rs.
             int w = int.Parse(Theme["width"]);
             float half = w / 2f, extra = half - 450f, left = 196 + (1080 - w) / 2f, top = 6;
-            var tile = new Rectangle(10, 5, 175, 64);
+            var tile = new Rectangle(10, 7, 175, 64);
             using (var back = new SolidBrush(C("panel"))) g.FillRectangle(back, tile);
             g.DrawImage(logos, tile, new Rectangle(0, index * 65, 175, 64), GraphicsUnit.Pixel);
-            g.DrawImage(bars, new RectangleF(left, top, w, 62), new RectangleF(0, index * 32, w / 2, 31), GraphicsUnit.Pixel);
+            g.DrawImage(bars, new RectangleF(left, top, w, 66), new RectangleF(0, index * 36, w / 2, 33), GraphicsUnit.Pixel);
             string[] tag = { "GEN", "T1" }, gold = { "38.0K", "35.2K" }, kills = { "5", "3" }, towers = { "3", "1" };
             string[] side = { "b", "r" };
             for (int s = 0; s < 2; s++)
@@ -111,11 +123,11 @@ namespace TFM2ScoreboardPicker
                 Func<float, float, float, float, RectangleF> at = (x, y, rw, rh) =>
                     new RectangleF(s == 0 ? left + x : left + w - x - rw, top + y, rw, rh);
                 Color num = C("num_" + side[s]);
-                using (var icon = new SolidBrush(C("icon_" + side[s])))
-                {
-                    g.FillEllipse(icon, at(269 + extra * 0.8f, 10, 12, 12));
-                    g.FillRectangle(icon, at(207 + extra * 0.75f, 12, 12, 14));
-                }
+                Color icon = C("icon_" + side[s]);
+                Icon(g, 0, 9, icon, at(204 + extra * 0.75f, 6, 18, 18)); // torre
+                Icon(g, 10, 9, icon, at(266 + extra * 0.8f, 6, 18, 18)); // ouro
+                Icon(g, 20, 11, icon, at(204 + extra * 0.75f, 42, 22, 18)); // Serpen
+                Icon(g, 30, 11, icon, at(266 + extra * 0.8f, 42, 22, 18)); // Morgard
                 using (var logo = new SolidBrush(Color.FromArgb(120, 200, 200, 200)))
                     g.FillEllipse(logo, at(28, 6, 28, 28));
                 for (int i = 0; i < 3; i++)
@@ -126,16 +138,16 @@ namespace TFM2ScoreboardPicker
                     using (var line = new Pen(C(won ? "won_" + side[s] : "slot"))) g.DrawRectangle(line, r.X, r.Y, r.Width, r.Height);
                 }
                 Write(g, tag[s], 24, C("tag_" + side[s]), at(64, 4, 138 + extra * 0.5f, 32), near);
-                Write(g, towers[s], 24, num, at(227 + extra * 0.75f, 7, 28, 24), near);
-                Write(g, gold[s], 24, num, at(289 + extra * 0.8f, 4, 80, 24), near);
+                Write(g, towers[s], 24, num, at(230 + extra * 0.75f, 4, 28, 25), near);
+                Write(g, gold[s], 24, num, at(292 + extra * 0.8f, 4, 80, 25), near);
                 Write(g, kills[s], 36, Color.WhiteSmoke, at(half - 76 - extra * 0.1f, 4, 50, 32), far);
-                Write(g, "0", 20, num, at(227 + extra * 0.75f, 40, 28, 22), near);
-                Write(g, "0", 20, num, at(289 + extra * 0.8f, 40, 28, 22), near);
+                Write(g, "0", 20, num, at(230 + extra * 0.75f, 40, 28, 25), near);
+                Write(g, "0", 20, num, at(292 + extra * 0.8f, 40, 28, 25), near);
             }
-            var lead = new RectangleF(left + 287 + extra * 0.8f, top + 27, 46, 12);
+            var lead = new RectangleF(left + 290 + extra * 0.8f, top + 27, 46, 12);
             using (var b = new SolidBrush(C("leadbg_b"))) g.FillRectangle(b, lead);
             Write(g, "+2.8K", 10, C("lead_b"), lead, StringAlignment.Center);
-            Write(g, "20:42", 20, Color.WhiteSmoke, new RectangleF(left + half - 45, top + 40, 90, 22), StringAlignment.Center);
+            Write(g, "20:42", 20, Color.WhiteSmoke, new RectangleF(left + half - 45, top + 40, 90, 25), StringAlignment.Center);
 
             if (Selected || Focused)
                 using (var p = new Pen(Selected ? Color.FromArgb(70, 220, 150) : Color.White, Selected ? 3 : 1))
@@ -185,6 +197,7 @@ namespace TFM2ScoreboardPicker
             }).ToArray();
             Image bars = Load(Path.Combine(ui, "bars#sheet.png"));
             Image logos = Load(Path.Combine(ui, "logos#sheet.png"));
+            Image icons = Load(Path.Combine(ui, "icons#sheet.png"));
             string[] lines;
             using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("themes.tsv")))
                 lines = r.ReadToEnd().Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
@@ -199,17 +212,17 @@ namespace TFM2ScoreboardPicker
             for (int i = 1; i < lines.Length; i++)
             {
                 string[] v = lines[i].TrimEnd('\r').Split('\t');
-                var card = new ThemeCard(keys.Select((k, n) => n).ToDictionary(n => keys[n], n => v[n]), i - 1, bars, logos, pixel);
-                card.Location = new Point(12, 40 + (i - 1) * 80);
+                var card = new ThemeCard(keys.Select((k, n) => n).ToDictionary(n => keys[n], n => v[n]), i - 1, bars, logos, icons, pixel);
+                card.Location = new Point(12, 40 + (i - 1) * 84);
                 card.Click += delegate { Pick(card); };
                 cards.Add(card);
                 Controls.Add(card);
             }
             status.AutoSize = true;
-            status.Location = new Point(12, 44 + cards.Count * 80);
+            status.Location = new Point(12, 44 + cards.Count * 84);
             Controls.Add(status);
             ClientSize = new Size(1314 + SystemInformation.VerticalScrollBarWidth,
-                Math.Min(74 + cards.Count * 80, Screen.PrimaryScreen.WorkingArea.Height - 60));
+                Math.Min(74 + cards.Count * 84, Screen.PrimaryScreen.WorkingArea.Height - 60));
             // Sem arquivo ou com id desconhecido o mod usa o primeiro.
             Mark(cards.FirstOrDefault(c => c.Theme["id"] == Config.Theme) ?? cards[0]);
         }

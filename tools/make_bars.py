@@ -1,4 +1,5 @@
-"""Desenha as barras do topo (aseprite_resources/ui/bars) em pixel art, na ordem de themes.tsv.
+"""Desenha em pixel art as barras do topo (aseprite_resources/ui/bars), na ordem de themes.tsv, os ícones
+(ui/icons) e o logo do visual de treino (tools/art), a partir do pixel_art.py.
 
 Cada pixel da imagem vale 2 na tela, como os sprites do jogo. O símbolo do meio é colocado depois,
 pelo make_logos.ps1.
@@ -8,14 +9,16 @@ import struct
 import zlib
 from pathlib import Path
 
+import pixel_art
+
 MOD = Path(__file__).resolve().parent.parent / "mod/tfm2_esports_scoreboards"
 OUT = MOD / "aseprite_resources/ui"
-ROW1, H, STEP = 20, 31, 32  # linha de cima, altura e distância entre as barras
+ROW1, H, STEP = 20, 33, 36  # linha de cima, altura e distância entre as barras
 PLATE = 44  # metade da largura da placa do meio
 LOW = 92  # onde começa a linha de baixo, a partir da ponta
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 # Força da cor de cada time no fundo da barra.
-GLOW = {"worlds": 0.22, "msi": 0.22, "lck": 0.5, "lpl": 0.16, "lec": 0.62, "lcs": 0.26, "lcp": 0.36, "cblol": 0.4}
+GLOW = {"worlds": 0.22, "msi": 0.22, "lck": 0.5, "lpl": 0.16, "lec": 0.62, "lcs": 0.26, "lcp": 0.36, "cblol": 0.4, "scrim": 0.3}
 GLOW_W = 110  # até onde ela chega
 
 lines = (MOD / "src/themes.tsv").read_text(encoding="utf-8").splitlines()
@@ -75,19 +78,48 @@ def chunk(kind, data):
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
 
-sheet_w, sheet_h = max(int(t["width"]) for t in THEMES) // 2, STEP * len(THEMES)
-raw, images = bytearray(), {}
-for i, t in enumerate(THEMES):
-    w = int(t["width"]) // 2
-    images[t["id"]] = {"x": 0, "y": i * STEP / sheet_h, "w": w / sheet_w, "h": H / sheet_h}
-    for y in range(STEP):
+def write_png(path, w, h, color_at):
+    """color_at(x, y) devolve (r, g, b) ou None para transparente."""
+    raw = bytearray()
+    for y in range(h):
         raw.append(0)
-        for x in range(sheet_w):
-            c = pixel(t, x, y, w) if x < w and y < H else None
+        for x in range(w):
+            c = color_at(x, y)
             raw += bytes((*(round(v) for v in c), 255)) if c else bytes(4)
-png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", sheet_w, sheet_h, 8, 6, 0, 0, 0))
-png += chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
-OUT.mkdir(parents=True, exist_ok=True)
-(OUT / "bars#sheet.png").write_bytes(png)
-(OUT / "bars#data.sprite_sheet").write_text(json.dumps({"images": images}, indent=1))
-print(f"{sheet_w}x{sheet_h}, {len(png) // 1024} KB")
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(png + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
+
+
+def write_sheet(name, w, h, color_at, rects):
+    """Imagem mais o índice que o jogo lê, com as posições de 0 a 1."""
+    write_png(OUT / f"{name}#sheet.png", w, h, color_at)
+    images = {k: {"x": x / w, "y": y / h, "w": rw / w, "h": rh / h} for k, (x, y, rw, rh) in rects.items()}
+    (OUT / f"{name}#data.sprite_sheet").write_text(json.dumps({"images": images}, indent=1))
+
+
+def bar_pixel(x, y):
+    t = THEMES[y // STEP]
+    w = int(t["width"]) // 2
+    return pixel(t, x, y % STEP, w) if x < w and y % STEP < H else None
+
+
+widths = [int(t["width"]) // 2 for t in THEMES]
+write_sheet("bars", max(widths), STEP * len(THEMES), bar_pixel,
+            {t["id"]: (0, i * STEP, w, H) for i, (t, w) in enumerate(zip(THEMES, widths))})
+
+icons = {k: (art.split(), pixel_art.MONO_COLORS) for k, art in pixel_art.MONO.items()}
+icons |= {k: (art.split(), dict(zip("Lmd", map(rgb, colors)))) for k, (art, *colors) in pixel_art.STATS.items()}
+dots, rects, top = {}, {}, 0
+for name, (rows, colors) in icons.items():
+    assert len({len(r) for r in rows}) == 1, f"linhas de tamanhos diferentes: {name}"
+    rects[name] = (0, top, len(rows[0]), len(rows))
+    dots |= {(x, top + y): colors[c] for y, row in enumerate(rows) for x, c in enumerate(row) if c != "."}
+    top += len(rows) + 1
+write_sheet("icons", 12, top, lambda x, y: dots.get((x, y)), rects)
+
+# Ampliados, porque o make_logos.ps1 reduz os símbolos de todas as ligas do mesmo jeito.
+for name, art, k in (("scrim", pixel_art.swords(), 8), ("scrim_logo", pixel_art.scrim_logo(), 4)):
+    w, h = (max(p[i] for p in art) + 1 for i in (0, 1))
+    write_png(MOD.parent.parent / f"tools/art/{name}.png", w * k, h * k, lambda x, y: WHITE if (x // k, y // k) in art else None)
+print(f"{len(THEMES)} barras, {len(icons)} icones")

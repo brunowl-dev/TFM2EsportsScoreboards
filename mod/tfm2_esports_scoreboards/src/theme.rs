@@ -32,6 +32,13 @@ pub fn font(size: u32) -> String {
     format!(r#"size: {size}; font: "asset/{}/font/set/pixel{px}";"#, crate::MOD_ID)
 }
 
+/// Altura de label que deixa a letra nítida: o jogo centraliza as fontes grandes meio pixel fora nas
+/// alturas pares, e as de 10 e 12 nas ímpares (medido nos prints da v0.4.0).
+pub fn crisp(size: u32, height: f32) -> f32 {
+    let h = height.round() as u32;
+    (if (h % 2 == 1) == (size >= 20) { h } else { h + 1 }) as f32
+}
+
 pub static THEMES: LazyLock<Vec<Theme>> = LazyLock::new(|| {
     include_str!("themes.tsv")
         .lines()
@@ -78,7 +85,7 @@ pub fn set(ctx: &mut StableClient<'_>, path: &str, props: &str) {
 /// Posiciona um nó a `x` pixels da borda de fora do lado dele (espelha o vermelho).
 pub fn place(ctx: &mut StableClient<'_>, path: &str, side: usize, r: (f32, f32, f32, f32), extra: &str) {
     let (x, y, w, h) = r;
-    let x = if side == 0 { x } else { -x };
+    let x = if side == 0 { x.round() } else { -x.round() };
     set(
         ctx,
         path,
@@ -89,8 +96,10 @@ pub fn place(ctx: &mut StableClient<'_>, path: &str, side: usize, r: (f32, f32, 
 /// Placar de abates e relógio: brancos em todas as transmissões.
 const WHITE: &str = "#f4f4f4ff";
 const ROW1: f32 = 40.0;
-pub const HEIGHT: f32 = 62.0;
+pub const HEIGHT: f32 = 66.0;
 pub const NAME_X: f32 = 64.0;
+/// Distância do ícone ao número.
+const STAT_X: f32 = 26.0;
 
 pub fn name_width(t: &Theme) -> f32 {
     138.0 + extra(t) * 0.5
@@ -147,7 +156,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
     );
     // O jogo volta a mostrar as espadas a cada quadro: ficam fora da tela.
     set(ctx, &format!("{h}.battle"), "y: -300px;");
-    set(ctx, &format!("{h}.game_time"), &format!("y: {ROW1}px; width: 90px; height: 22px; color: #00000000;"));
+    set(ctx, &format!("{h}.game_time"), &format!("y: {ROW1}px; width: 90px; height: 25px; color: #00000000;"));
     set(ctx, &format!("{h}.game_time.value"), &format!("color: {WHITE}; {}", font(20)));
 
     for (s, side) in SIDES.iter().enumerate() {
@@ -162,26 +171,30 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
 
         let stat = format!("{h}.{side}_stat");
         place(ctx, &stat, s, (bar_x, 0.0, half, HEIGHT), "");
+        // Os ícones têm 9 pixels de altura e aparecem no dobro.
         for (name, x, y, icon, size, w) in [
-            ("tower", 204.0 + e * 0.75, 7.0, 18.0, 24, 28.0),
+            ("tower", 204.0 + e * 0.75, 4.0, 18.0, 24, 28.0),
             ("gold", 266.0 + e * 0.8, 4.0, 18.0, 24, 70.0),
-            ("serpen", 204.0 + e * 0.75, ROW1, 15.0, 20, 28.0),
-            ("morgard", 266.0 + e * 0.8, ROW1, 15.0, 20, 28.0),
+            ("serpen", 204.0 + e * 0.75, ROW1, 22.0, 20, 28.0),
+            ("morgard", 266.0 + e * 0.8, ROW1, 22.0, 20, 28.0),
         ] {
-            let height = if y < ROW1 { 24.0 } else { 22.0 };
-            place(ctx, &format!("{stat}.{name}"), s, (x, y, w + 23.0, height), "");
+            let height = 25.0;
+            place(ctx, &format!("{stat}.{name}"), s, (x, y, w + STAT_X, height), "");
             place(
                 ctx,
                 &format!("{stat}.{name}.icon"),
                 s,
-                (0.0, (height - icon) / 2.0, icon, icon),
-                &format!("color: {};", t.icon[s]),
+                (0.0, 2.0, icon, 18.0),
+                &format!(
+                    r#"color: {}; sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/icons"; rect_tag: "{name}";"#,
+                    t.icon[s]
+                ),
             );
             place(
                 ctx,
                 &format!("{stat}.{name}.value"),
                 s,
-                (23.0, 0.0, w, height),
+                (STAT_X, 0.0, w, height),
                 &format!("align_x: {near}; color: {}; {}", t.num[s], font(size)),
             );
         }
@@ -189,7 +202,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
             ctx,
             &format!("{stat}.kill"),
             s,
-            (half - 76.0 - e * 0.1, 3.0, 50.0, 34.0),
+            (half - 76.0 - e * 0.1, 3.0, 50.0, 35.0),
             &format!("align_x: {far}; color: {WHITE}; {}", font(36)),
         );
 
@@ -199,7 +212,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
             ctx,
             &format!("{h}.sb_lead_{side}"),
             s,
-            (bar_x + 266.0 + e * 0.8 + 21.0, 27.0, 46.0, 12.0),
+            (bar_x + 266.0 + e * 0.8 + 24.0, 27.0, 46.0, 12.0),
             "",
         );
         set(ctx, &format!("{h}.sb_lead_{side}.bg"), &format!("color: {};", t.lead_bg[s]));
@@ -216,11 +229,11 @@ pub fn write_name(ctx: &mut StableClient<'_>, t: &Theme, s: usize, name: &str, s
     let (y, h) = if sub.is_empty() { (4.0, 32.0) } else { (1.0, 24.0) };
     let (size, name) = fit(name, w, 24);
     let path = format!("ingame.header.sb_name_{side}");
-    place(ctx, &path, s, (bar_x + NAME_X, y, w, h), &format!("align_x: {align}; color: {}; {}", t.tag[s], font(size)));
+    place(ctx, &path, s, (bar_x + NAME_X, y, w, crisp(size, h)), &format!("align_x: {align}; color: {}; {}", t.tag[s], font(size)));
     ctx.ui_set_text(&path, &name);
     let path = format!("ingame.header.sb_sub_{side}");
     let (size, sub) = fit(sub, w, 12);
-    place(ctx, &path, s, (bar_x + NAME_X, 24.0, w, 13.0), &format!("align_x: {align}; color: #c8cad6ff; {}", font(size)));
+    place(ctx, &path, s, (bar_x + NAME_X, 24.0, w, 14.0), &format!("align_x: {align}; color: #c8cad6ff; {}", font(size)));
     ctx.ui_set_text(&path, &sub);
 }
 
@@ -293,7 +306,67 @@ pub fn paint_rows(ctx: &mut StableClient<'_>, t: &Theme) -> bool {
             }
         }
     }
+    // Só o painel da visão ampla: itens em quadrados escuros com moldura e setas pixeladas.
+    let p = panels[0];
+    for lane in LANES {
+        for (s, side) in SIDES.iter().enumerate() {
+            let items = format!("{p}.{lane}.{side}_player.items");
+            for slot in ctx.ui_child_names(&items) {
+                if ctx.ui_exists(&format!("{items}.{slot}.bg")) {
+                    set(ctx, &format!("{items}.{slot}"), &format!("color: {};", t.line));
+                    set(ctx, &format!("{items}.{slot}.bg"), "color: #0b0c12ff;");
+                }
+            }
+            set(
+                ctx,
+                &format!("{p}.{lane}.diff.gold_diff.{side}_up"),
+                &format!(
+                    r#"y: 0.5px; width: 8px; height: 14px; color: {}; sample_linear: false; source: "asset/{}/aseprite_resources/ui/icons"; rect_tag: "up_{side}";"#,
+                    t.side[s],
+                    crate::MOD_ID
+                ),
+            );
+        }
+    }
     true
+}
+
+/// Fonte pixelada nos números do painel de rotas, com cada label no pixel inteiro. O mod de 6 itens
+/// muda as posições: parte das medidas da tela. false = o painel ainda não foi montado.
+pub fn pixel_rows(ctx: &mut StableClient<'_>) -> bool {
+    let p = "ingame.wide_data.player_info";
+    let mut moves = Vec::new();
+    for lane in LANES {
+        let row = format!("{p}.{lane}");
+        let labels = [("blue_player", "kda", 90.0), ("red_player", "kda", 90.0), ("blue_player.cs", "value", 62.0), ("red_player.cs", "value", 62.0), ("diff", "gold_diff", 60.0)];
+        for (parent, label, w) in labels {
+            let parent = format!("{row}.{parent}");
+            let path = format!("{parent}.{label}");
+            match (ctx.ui_node_rect(&parent), ctx.ui_node_rect(&path)) {
+                (Some(a), Some(b)) if a.2 > 0.0 && b.2 > 0.0 => moves.push((path, recenter(a, b, w))),
+                _ => return false,
+            }
+        }
+    }
+    for (path, (x, y, w, h)) in moves {
+        set(
+            ctx,
+            &path,
+            &format!("anchor_x: 0; pivot_x: 0; anchor_y: 0; pivot_y: 0; x: {x}px; y: {y}px; width: {w}px; height: {h}px; {}", font(20)),
+        );
+    }
+    true
+}
+
+type Rect = (f32, f32, f32, f32);
+
+/// Posição, dentro de `parent`, de um label de largura `w` com o mesmo centro de `label`, começando
+/// em um pixel inteiro da tela.
+fn recenter(parent: Rect, label: Rect, w: f32) -> Rect {
+    let h = 29.0;
+    let x = (label.0 + (label.2 - w) / 2.0).round();
+    let y = (label.1 + (label.3 - h) / 2.0).round();
+    (x - parent.0, y - parent.1, w, h)
 }
 
 #[cfg(test)]
@@ -303,7 +376,7 @@ mod tests {
     #[test]
     fn every_theme_is_complete() {
         let rows = include_str!("themes.tsv").lines().count() - 1;
-        assert_eq!((THEMES.len(), rows), (8, 8));
+        assert_eq!((THEMES.len(), rows), (9, 9));
         let bars = include_str!("../aseprite_resources/ui/bars#data.sprite_sheet");
         let logos = include_str!("../aseprite_resources/ui/logos#data.sprite_sheet");
         for t in THEMES.iter() {
@@ -316,8 +389,18 @@ mod tests {
             // Nome, torres e ouro não se sobrepõem.
             let e = extra(t);
             assert!(NAME_X + name_width(t) <= 204.0 + e * 0.75);
-            assert!(266.0 + e * 0.8 + 93.0 <= t.width / 2.0 - 76.0 - e * 0.1 + 10.0, "{}", t.id);
+            assert!(266.0 + e * 0.8 + STAT_X + 70.0 <= t.width / 2.0 - 76.0 - e * 0.1 + 10.0, "{}", t.id);
         }
+    }
+
+    #[test]
+    fn labels_land_on_whole_pixels() {
+        assert_eq!((crisp(20, 22.0), crisp(24, 25.0), crisp(36, 34.0)), (23.0, 25.0, 35.0));
+        assert_eq!((crisp(10, 14.0), crisp(12, 11.0)), (14.0, 12.0));
+        // KDA do jogo puro (68x28 em x=104) dentro de um jogador em 626,851.
+        let (x, y, w, _) = recenter((626.0, 851.0, 272.0, 30.0), (730.0, 852.0, 68.0, 28.0), 90.0);
+        assert_eq!((x, w), (93.0, 90.0));
+        assert_eq!((y + 851.0).fract(), 0.0);
     }
 
     #[test]

@@ -11,14 +11,15 @@
 
 **O placar das transmissões de LoL dentro do Teamfight Manager 2.**
 
-> 🚧 Em desenvolvimento. A versão 0.4.0 ainda está em teste no jogo.
+> 🚧 Em desenvolvimento. A versão 0.5.0 ainda está em teste no jogo.
 
-- **8 placares**: Worlds, MSI, LCK, LPL, LEC, LCS, LCP e CBLOL. Dá para trocar com a partida aberta. O desenho é em
+- **9 placares**: um neutro, para treinos (SCRIM), e os de Worlds, MSI, LCK, LPL, LEC, LCS, LCP e CBLOL. Dá para trocar com a partida aberta. O desenho é em
   pixel art, para combinar com o jogo.
 - **Câmeras dos jogadores**: a foto do jogador em foco e a do adversário direto da rota. Sem foto na
   database, aparece o campeão.
 - **Jogador em foco**: vida, atributos, KDA e habilidades com a recarga, junto do logo do campeonato.
-- **Morgard Power Play**: enquanto um time tem o buff, mostra o tempo que falta e o ouro ganho com ele.
+- **Morgard Power Play**: enquanto um time tem o buff, mostra o tempo que falta e o ouro que o time fez com ele.
+- **Botões dos jogadores e janelas do mouse**: os do jogo, no mesmo estilo do placar.
 - **Placar da série**: um quadrado por vitória necessária, preenchido a cada mapa vencido.
 - **Painel de 6 itens**: as câmeras se ajustam ao Riot Games Item Expansion Pack.
 
@@ -62,14 +63,15 @@ pasta padrão da Steam, passe o caminho: `install.bat "D:\Jogos\Teamfight Manage
 
 **LoL broadcast scoreboards inside Teamfight Manager 2.**
 
-> 🚧 Work in progress. Version 0.4.0 is still being tested in the game.
+> 🚧 Work in progress. Version 0.5.0 is still being tested in the game.
 
-- **8 scoreboards**: Worlds, MSI, LCK, LPL, LEC, LCS, LCP and CBLOL. You can switch during a match.
+- **9 scoreboards**: a neutral one for scrims (SCRIM), plus Worlds, MSI, LCK, LPL, LEC, LCS, LCP and CBLOL. You can switch during a match.
   Everything is drawn in pixel art to match the game.
 - **Player cams**: the photo of the player in focus and of their direct lane opponent. If the database has
   no photo, the champion is shown instead.
 - **Player in focus**: health, stats, KDA and skills with their cooldowns, with the event logo.
-- **Morgard Power Play**: while a team has the buff, shows the time left and the gold made with it.
+- **Morgard Power Play**: while a team has the buff, shows the time left and the gold the team made with it.
+- **Player buttons and hover windows**: the game's own, restyled to match the scoreboard.
 - **Series score**: one box per win needed, filled in as each game is won.
 - **6-item panel**: the cams adjust to the Riot Games Item Expansion Pack.
 

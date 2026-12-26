@@ -82,7 +82,8 @@ function Read-Image($path) {
 
 $symbols = @{}
 foreach ($t in $themes) {
-  $img = Read-Image (Join-Path $ref "simbolos\$($t.id).png")
+  # O do visual de treino e desenho nosso (make_bars.py).
+  $img = Read-Image $(if ($t.id -eq 'scrim') { Join-Path $PSScriptRoot 'art\scrim.png' } else { Join-Path $ref "simbolos\$($t.id).png" })
   # O arquivo da LCK tem o nome embaixo da asa: no placar vai so a asa.
   $symbols[$t.id] = @($img, [Art]::Bounds($img, $(if ($t.id -eq 'lck') { 0.58 } else { 1 })))
 }
@@ -102,7 +103,7 @@ for ($i = 0; $i -lt $themes.Count; $i++) {
   $s = Get-Symbol $id ($h * 8) '#ffffff'
   $w = [int]($s.Width / 8)
   $min = if ($id -eq 'lcs') { 165 } else { 110 }  # os vaos do simbolo da LCS sao finos
-  [Art]::Stamp($bars, $s, [int][Math]::Floor(([int]$themes[$i].width / 2 - $w) / 2), ($i * 32 + [int][Math]::Floor((19 - $h) / 2)), $w, $h, (Color '#f0ece4'), $min)
+  [Art]::Stamp($bars, $s, [int][Math]::Floor(([int]$themes[$i].width / 2 - $w) / 2), ($i * 36 + [int][Math]::Floor((19 - $h) / 2)), $w, $h, (Color '#f0ece4'), $min)
 }
 $bars.Save($path)
 
@@ -126,6 +127,11 @@ for ($i = 0; $i -lt $themes.Count; $i++) {
       $parts = @(, ([Art]::Mask($img, [Art]::Bounds($img, 1), 184, 'alpha', (Color $white), 0, 1))); $space = 0
     }
     'lcp' { $color = '#f78a4b'; $parts = @((Get-Symbol $id 212 $white), (Get-Crop 'lcp\lcp.png' 94 685 76 50 156 $white 'light' 0.3 0.5)); $space = 24 }
+    'scrim' {
+      $color = '#8ff0dc'
+      $img = Read-Image (Join-Path $PSScriptRoot 'art\scrim_logo.png')
+      $parts = @(, ([Art]::Mask($img, [Art]::Bounds($img, 1), 136, 'alpha', (Color $white), 0, 1))); $space = 0
+    }
     'cblol' { $color = '#eceee4'; $parts = @((Get-Symbol $id 188 $white), (Get-Crop 'cblol\cblol2.png' 63 706.5 116 22 84 $white)); $space = 18 }
   }
   $total = ($parts | Measure-Object Width -Sum).Sum + $space * ($parts.Count - 1)

@@ -1,5 +1,5 @@
 //! "Power Play" do Morgard, como o do Barão nas transmissões: enquanto um time tem o buff, mostra
-//! quanto tempo falta e o ouro desde o início dele.
+//! quanto tempo falta e o ouro que o time fez desde o início dele.
 //!
 //! O aviso original do jogo sai da tela, mas continua sendo a fonte: o jogo o mostra só durante o
 //! buff e escreve nele o tempo que falta.
@@ -14,8 +14,8 @@ const W: f32 = 210.0;
 const BAR_W: f32 = 124.0;
 
 struct Active {
-    /// Ouro de cada lado quando o buff apareceu na tela.
-    base: [f32; 2],
+    /// Ouro do time quando o buff apareceu na tela.
+    base: f32,
     /// Maior tempo restante visto: o tamanho da barra cheia.
     full: usize,
     /// false = o buff de mentira do teste.
@@ -39,10 +39,10 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
   #frame:color {{ x: 2px; y: 2px; width: {}px; height: 58px; color: #7a3fc0ff; ignore_event: true; }}
   #bg:color {{ x: 4px; y: 4px; width: {}px; height: 54px; color: #14131fff; ignore_event: true; }}
   #face:color {{ x: 4px; y: 4px; width: 36px; height: 36px; color: #2a1a48ff; ignore_event: true;
-    #icon:image {{ x: 4px; y: 4px; width: 28px; height: 28px; sample_linear: false; source: "asset/base/ui/icons/morgard"; color: #c08cffff; ignore_event: true; }}
+    #icon:image {{ x: 7px; y: 9px; width: 22px; height: 18px; sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/icons"; rect_tag: "morgard"; color: #c08cffff; ignore_event: true; }}
   }}
-  {diff} {gold}
-  #sep:color {{ x: 131px; y: 8px; width: 1px; height: 16px; color: #ffffff40; ignore_event: true; }}
+  #coin:image {{ x: 50px; y: 7px; width: 18px; height: 18px; sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/icons"; rect_tag: "gold"; color: #ffd35aff; ignore_event: true; }}
+  {gold}
   #track:color {{ x: 46px; y: 31px; width: {BAR_W}px; height: 6px; color: #2a1a3cff; ignore_event: true;
     #left:color {{ width: 0px; height: 100%; color: #9a3df2ff; ignore_event: true; }} }}
   {time}
@@ -54,10 +54,9 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
             W - 4.0,
             W - 8.0,
             W - 8.0,
-            diff = label("diff", 42.0, 5.0, 88.0, 22.0, 20, "Center"),
-            gold = label("gold", 134.0, 5.0, 70.0, 22.0, 20, "Center"),
-            time = label("time", 170.0, 27.0, 36.0, 11.0, 12, "Center"),
-            title = label("title", 43.0, 0.0, 157.0, 20.0, 12, "Center"),
+            gold = label("gold", 74.0, 4.0, 128.0, 25.0, 24, "Left"),
+            time = label("time", 170.0, 27.0, 34.0, 12.0, 12, "Right"),
+            title = label("title", 60.0, 0.0, 140.0, 20.0, 12, "Left"),
         );
         log_line(&format!("power play {side}: {}", ctx.ui_spawn_source("ingame.header", &source)));
         ctx.ui_set_text(&format!("ingame.header.sb_power_{side}.strip.title"), "MORGARD POWER PLAY");
@@ -68,7 +67,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
 pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
     let x = 960.0 - t.width / 2.0 - W;
     for (s, side) in SIDES.iter().enumerate() {
-        place(ctx, &format!("ingame.header.sb_power_{side}"), s, (x, 0.0, W, crate::theme::HEIGHT), "");
+        place(ctx, &format!("ingame.header.sb_power_{side}"), s, (x, 0.0, W, 62.0), "");
     }
 }
 
@@ -84,12 +83,9 @@ fn thousands(n: f32) -> String {
     if n < 1000 { n.to_string() } else { format!("{},{:03}", n / 1000, n % 1000) }
 }
 
-/// Vantagem ganha sobre o adversário e ouro feito pelo time do lado `s` desde o começo do buff.
-fn swing(s: usize, base: [f32; 2], now: [f32; 2]) -> (String, String) {
-    let made = [now[0] - base[0], now[1] - base[1]];
-    let diff = made[s] - made[1 - s];
-    let sign = if diff < 0.0 { "-" } else { "+" };
-    (format!("{sign}{}", thousands(diff)), thousands(made[s].max(0.0)))
+/// Ouro que o time fez desde o começo do buff. Voltar no tempo pode dar menos que zero.
+fn made(base: f32, now: f32) -> String {
+    format!("+{}", thousands((now - base).max(0.0)))
 }
 
 fn is_new(active: &Option<Active>, real: bool) -> bool {
@@ -110,7 +106,7 @@ impl PowerPlay {
                 }
                 continue;
             }
-            let Some(now) = team_gold(ctx) else { continue };
+            let Some(now) = team_gold(ctx, side) else { continue };
             let text = ctx.ui_text(&format!("{game}.text")).unwrap_or_default();
             let left = if real { seconds_left(&text) } else { Some(120 - screen_second(ctx) % 120) };
             // Morgard de verdade durante o teste: recomeça a conta.
@@ -121,8 +117,7 @@ impl PowerPlay {
             }
             let active = self.0[s].get_or_insert(Active { base: now, full: 1, real });
             active.full = active.full.max(left.unwrap_or(0));
-            let (diff, gold) = swing(s, active.base, now);
-            ctx.ui_set_text(&format!("{root}.diff"), &diff);
+            let gold = made(active.base, now);
             ctx.ui_set_text(&format!("{root}.gold"), &gold);
             let time = left.map(|t| format!("{}:{:02}", t / 60, t % 60)).unwrap_or_default();
             ctx.ui_set_text(&format!("{root}.time"), &time);
@@ -145,15 +140,15 @@ mod tests {
 
     #[test]
     fn real_buff_restarts_the_test_one() {
-        let active = |real| Some(Active { base: [0.0; 2], full: 1, real });
+        let active = |real| Some(Active { base: 0.0, full: 1, real });
         assert!(is_new(&None, true) && is_new(&active(false), true));
         assert!(!is_new(&active(true), true) && !is_new(&active(false), false));
     }
 
     #[test]
-    fn swing_is_relative_to_the_start() {
-        let s = |a: &str, b: &str| (a.to_string(), b.to_string());
-        assert_eq!(swing(0, [20000.0, 21000.0], [22060.0, 21700.0]), s("+1,360", "2,060"));
-        assert_eq!(swing(1, [20000.0, 21000.0], [23460.0, 21100.0]), s("-3,360", "100"));
+    fn gold_is_relative_to_the_start() {
+        assert_eq!(made(20000.0, 22100.0), "+2,100");
+        assert_eq!(made(20000.0, 20000.0), "+0");
+        assert_eq!(made(20000.0, 19000.0), "+0");
     }
 }

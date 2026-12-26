@@ -8,7 +8,7 @@ use std::sync::Mutex;
 
 use mod_api_stable::{LaneV1, SkillSlotV1, StableClient, StableSim, UiEventKindV1};
 
-use crate::theme::{fit, font, parse_gold, set, Theme};
+use crate::theme::{crisp, fit, font, parse_gold, set, Theme};
 use crate::{lock, log_line, FACE_PX, GAME_SCALE, LANES, SIDES};
 
 /// [lado, rota] escolhido pelo usuário; None = câmera automática.
@@ -20,7 +20,6 @@ pub struct Snap {
     hp: usize,
     hp_max: usize,
     level: usize,
-    gold: usize,
     kda: (usize, usize, usize),
     /// AD, AP, defesa, resistência mágica, velocidade de ataque (% da normal), velocidade.
     stats: [usize; 6],
@@ -64,7 +63,6 @@ pub fn record(sim: &StableSim<'_>) {
         let Some(lane): Option<LaneV1> = p.lane() else { continue };
         let Some(slot) = now.get_mut(p.team()).and_then(|t| t.get_mut(lane as usize)) else { continue };
         slot.level = p.level();
-        slot.gold = p.gold();
         slot.kda = (p.kills(), p.deaths(), p.assists());
         if let Some(c) = p.champion() {
             let s = c.stat();
@@ -141,17 +139,10 @@ pub fn screen_second(ctx: &StableClient<'_>) -> usize {
     ctx.ui_text("ingame.header.game_time.value").and_then(|t| clock_seconds(&t)).unwrap_or(0)
 }
 
-/// Ouro de cada time na tela. O topo arredonda para centenas; a simulação tem o valor exato, usado
-/// só quando bate com o topo (não está documentado se `gold` desconta o que foi gasto).
-pub fn team_gold(ctx: &StableClient<'_>) -> Option<[f32; 2]> {
-    let second = screen_second(ctx);
-    let mut out = [0.0; 2];
-    for (s, side) in SIDES.iter().enumerate() {
-        let shown = parse_gold(&ctx.ui_text(&format!("ingame.header.{side}_stat.gold.value"))?)?;
-        let exact = lock(&SNAPS).get(second).map(|n| n[s].iter().map(|p| p.gold).sum::<usize>() as f32);
-        out[s] = exact.filter(|e| (e - shown).abs() <= 250.0).unwrap_or(shown);
-    }
-    Some(out)
+/// Ouro total de um time, como o topo mostra (em centenas). O `gold` da simulação não serve: é a
+/// carteira do jogador, que diminui quando ele compra um item.
+pub fn team_gold(ctx: &StableClient<'_>, side: &str) -> Option<f32> {
+    parse_gold(&ctx.ui_text(&format!("ingame.header.{side}_stat.gold.value"))?)
 }
 
 #[derive(Default)]
@@ -176,11 +167,11 @@ const SKILL_PX: f32 = 48.0;
 /// Campeões com ícones em `skill_icon` do jogo; os de outros mods ficam com uma letra.
 const SKILL_ICONS: &str = include_str!("skill_icons.txt");
 const SKILL_LETTERS: [&str; 3] = ["1", "2", "R"];
-/// Imagem de cada item de `Snap::stats` no jogo.
-const STAT_ICONS: [&str; 6] = ["ad_0", "ap_0", "armor_0", "magic resistance_0", "attack_speed_0", "speed_0"];
+/// Ícone nosso de cada item de `Snap::stats`.
+const STAT_ICONS: [&str; 6] = ["ad", "ap", "armor", "mr", "as", "speed"];
 
 /// Barra em pixel art: luz em cima, sombra embaixo e uma divisão a cada décimo.
-fn bar(id: &str, y: f32, h: f32, colors: [&str; 4], text: u32) -> String {
+fn bar(id: &str, y: f32, h: f32, colors: [&str; 4], text: u32, align: &str) -> String {
     let [back, light, main, dark] = colors;
     let ticks: String = (1..10)
         .map(|i| format!("#t{i}:color {{ x: {}px; width: 2px; height: {}px; color: #00000050; ignore_event: true; }} ", (HP_W / 10.0 * i as f32).round(), h / 2.0))
@@ -191,10 +182,12 @@ fn bar(id: &str, y: f32, h: f32, colors: [&str; 4], text: u32) -> String {
       #light:color {{ width: 100%; height: 2px; color: {light}; ignore_event: true; }}
       #dark:color {{ y: {}px; width: 100%; height: 4px; color: {dark}; ignore_event: true; }} }}
     {ticks}
-    #value:label {{ @"asset/base/style/main#bold_label"; {} width: 100%; height: 100%; outline: 1; outline_color: #000000ff; align_x: Center; align_y: Center; text: ""; ignore_event: true; }}
+    #value:label {{ @"asset/base/style/main#bold_label"; {} x: 6px; width: {}px; height: {}px; outline: 1; outline_color: #000000ff; align_x: {align}; align_y: Center; text: ""; ignore_event: true; }}
   }} "##,
         h - 4.0,
-        font(text)
+        font(text),
+        HP_W - 12.0,
+        crisp(text, h),
     )
 }
 
@@ -205,16 +198,16 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
             font(size)
         )
     };
-    let mut body = bar("hp", 34.0, 22.0, ["#1c2a22ff", "#8fe08aff", "#3fae55ff", "#2b7f45ff"], 20);
-    body += &bar("ult", 58.0, 14.0, ["#1a2338ff", "#8fc4ffff", "#3f7fe0ff", "#2b58a8ff"], 10);
+    let mut body = bar("hp", 34.0, 22.0, ["#1c2a22ff", "#8fe08aff", "#3fae55ff", "#2b7f45ff"], 20, "Center");
+    body += &bar("ult", 58.0, 14.0, ["#1a2338ff", "#8fc4ffff", "#3f7fe0ff", "#2b58a8ff"], 10, "Left");
     for i in 0..3 {
         // Moldura de 2 px em volta do ícone, que tem 24x24 e aparece no dobro.
         body += &format!(
             r##"#k{i}:color {{ x: {}px; y: 76px; width: {SKILL_PX}px; height: {SKILL_PX}px; color: #0a0b11ff; ignore_event: true;
-    #letter:label {{ @"asset/base/style/main#bold_label"; {} width: 100%; height: 100%; align_x: Center; align_y: Center; color: #8a8fa6ff; text: "{}"; ignore_event: true; }}
+    #letter:label {{ @"asset/base/style/main#bold_label"; {} width: 100%; height: 49px; align_x: Center; align_y: Center; color: #8a8fa6ff; text: "{}"; ignore_event: true; }}
     #icon:image {{ width: 100%; height: 100%; visible: false; sample_linear: false; source: "asset/base/aseprite_resources/UI_aseprite/skill_icon"; rect_tag: "knight_0"; ignore_event: true; }}
     #shade:color {{ width: 100%; height: 0px; color: #06070bb8; ignore_event: true; }}
-    #cd:label {{ @"asset/base/style/main#bold_label"; {} width: 100%; height: 100%; outline: 2; outline_color: #000000ff; align_x: Center; align_y: Center; text: ""; ignore_event: true; }}
+    #cd:label {{ @"asset/base/style/main#bold_label"; {} width: 100%; height: 49px; outline: 2; outline_color: #000000ff; align_x: Center; align_y: Center; text: ""; ignore_event: true; }}
     #e0:color {{ width: 100%; height: 2px; ignore_event: true; }}
     #e1:color {{ y: {e}px; width: 100%; height: 2px; ignore_event: true; }}
     #e2:color {{ width: 2px; height: 100%; ignore_event: true; }}
@@ -228,12 +221,12 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
         );
     }
     for (i, icon) in STAT_ICONS.iter().enumerate() {
-        let (x, y) = (172.0 + 58.0 * (i / 2) as f32, 77.0 + 24.0 * (i % 2) as f32);
+        let (x, y) = (166.0 + 60.0 * (i / 2) as f32, 77.0 + 24.0 * (i % 2) as f32);
         body += &format!(
-            r#"#i{i}:image {{ x: {x}px; y: {}px; width: 12px; height: 12px; sample_linear: false; source: "asset/base/ui/banpick/champion_stat_icon"; rect_tag: "{icon}"; ignore_event: true; }} "#,
-            y + 5.0
+            r#"#i{i}:image {{ x: {x}px; y: {}px; width: 16px; height: 16px; sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/icons"; rect_tag: "{icon}"; ignore_event: true; }} "#,
+            y + 2.0
         );
-        body += &label(&format!("s{i}"), x + 15.0, y, 43.0, 22.0, 20, "Left", "#e6e8f0ff");
+        body += &label(&format!("s{i}"), x + 20.0, y, 40.0, 23.0, 20, "Left", "#e6e8f0ff");
     }
     let source = format!(
         r##"sb_focus:empty {{ z: 50; visible: false; ignore_event: true; width: {BLOCK_W}px; height: {BLOCK_H}px;
@@ -243,7 +236,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     #in:color {{ x: 2px; y: 2px; width: 56px; height: 56px; color: #0a0b1180; ignore_event: true; }}
     #icon:image {{ anchor_x: 0.5; pivot_x: 0.5; anchor_y: 0.5; pivot_y: 0.5; width: 56px; height: 56px; sample_linear: false; ignore_event: true; }}
     #badge:color {{ x: 36px; y: 38px; width: 24px; height: 22px; color: #0a0b11ff; ignore_event: true; }}
-    #level:label {{ @"asset/base/style/main#bold_label"; {} x: 36px; y: 38px; width: 24px; height: 22px; align_x: Center; align_y: Center; color: #ffd35aff; text: ""; ignore_event: true; }}
+    #level:label {{ @"asset/base/style/main#bold_label"; {} x: 36px; y: 38px; width: 24px; height: 23px; align_x: Center; align_y: Center; color: #ffd35aff; text: ""; ignore_event: true; }}
   }}
   {name} {kda} {body}
   #f0:color {{ width: 100%; height: 2px; ignore_event: true; }}
@@ -254,8 +247,8 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
         font(20),
         LOGO_Y,
         LOGO_Y - 2.0,
-        name = label("name", 76.0, 6.0, 170.0, 26.0, 24, "Left", "#f2f3f8ff"),
-        kda = label("kda", 240.0, 6.0, 100.0, 26.0, 20, "Right", "#ffd35aff"),
+        name = label("name", 76.0, 6.0, 170.0, 27.0, 24, "Left", "#f2f3f8ff"),
+        kda = label("kda", 240.0, 6.0, 100.0, 27.0, 20, "Right", "#ffd35aff"),
     );
     log_line(&format!("bloco de foco: {}", ctx.ui_spawn_source("ingame", &source)));
 }
@@ -410,7 +403,7 @@ impl Block {
             self.face = who;
         }
         let (size, who) = fit(&name(s, l).unwrap_or_default(), 160.0, 24);
-        set(ctx, &format!("{data}.name"), &font(size));
+        set(ctx, &format!("{data}.name"), &format!("height: {}px; {}", crisp(size, 26.0), font(size)));
         ctx.ui_set_text(&format!("{data}.name"), &who);
         ctx.ui_set_text(&format!("{data}.face.level"), &snap.level.to_string());
         ctx.ui_set_text(&format!("{data}.kda"), &format!("{}/{}/{}", snap.kda.0, snap.kda.1, snap.kda.2));

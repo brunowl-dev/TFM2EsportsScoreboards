@@ -10,9 +10,9 @@ Repositório: https://github.com/brunowl-dev/TFM2EsportsScoreboards
 **Modo: vibecoding** (decidido pelo autor em 2026-12-25): o Claude implementa tudo; perguntar só o que
 for decisão do autor.
 
-## Estado (2026-12-25)
+## Estado (2026-12-26)
 
-v0.4.0: visual refeito em pixel art, sem vãos entre bloco, câmeras, painel e minimapa. Passa nos testes, mas **falta testar no jogo**. Log de cada passo:
+v0.5.0: letras no pixel inteiro, ícones próprios, botões e janelas do jogo no nosso estilo, visual SCRIM. Passa nos testes, mas **falta testar no jogo**. Log de cada passo:
 `%APPDATA%\TFM2EsportsScoreboards\mod.log` (linhas `recusado` = propriedade que o jogo não aceitou).
 
 Visto nos prints da v0.2.0 (Worlds, LCK, LEC): barra, câmeras seguindo o foco, troca de visual com a partida
@@ -25,13 +25,16 @@ segunda partida sem fechar o jogo; rosto do campeão e nome centralizado.
 
 Visto no print da v0.3.0 (LCK): símbolo no topo, chat fora dos botões, ícones de skill, Power Play de teste.
 
-Falta conferir: tudo da v0.4.0, Morgard de verdade, nomes em copas, quadrados da série (em treino o jogo não
+Visto na v0.4.0 (os 8 visuais): tudo aparece e o Morgard de verdade funciona (o aviso é "Morgard Buff 1:30").
+
+Falta conferir: tudo da v0.5.0 (nos botões, `btn`, `text` e `style` são blocos aninhados: `true` não prova que o jogo aceitou), nomes em copas, quadrados da série (em treino o jogo não
 informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficial), câmeras com 4 itens, `ingame_c`, resoluções diferentes de 1920x1080.
 
 ## Visuais
 
 - `src/themes.tsv`: uma linha por visual, com as cores. Usada pela DLL, pelo exe e por `tools/`.
-- `tools/make_bars.py` desenha as barras; `tools/make_logos.ps1` põe o símbolo no meio delas e monta os quadros
+- `scrim` é o primeiro da tabela, então é o padrão de quem não escolheu. É todo desenho nosso.
+- `tools/pixel_art.py` tem os ícones e o logo SCRIM, um caractere por pixel. `tools/make_bars.py` os transforma em imagem e desenha as barras; `tools/make_logos.ps1` põe o símbolo no meio delas e monta os quadros
   do evento (175x64). Rodar sempre os dois, nesta ordem.
 - Símbolos oficiais: `referencias/simbolos/<id>.png`, de `static.lolesports.com/leagues/`. Letreiros: recortes das
   referências, ampliados e com a borda refeita. LCS e LEC: arquivos do autor em `referencias/logos`.
@@ -40,9 +43,13 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   escuro (`panel`) e a cor do time só nas pontas. O logo não tem fundo: é desenhado direto no painel.
 - Fonte Fusion Pixel (OFL, do projeto oficial, só letras latinas, gregas e cirílicas; as outras caem na Noto).
   Só fica nítida em tamanhos múltiplos de 10 ou 12: usar sempre `theme::font(tamanho)`.
+- **Letra nítida**: o jogo centraliza 20, 24 e 36 meio pixel fora em label de altura par, e 10 e 12 em altura ímpar.
+  Usar `theme::crisp(tamanho, altura)`. Na horizontal, largura par quando centralizado.
 - Nomes: `theme::fit` diminui a letra e, no limite, corta com "...". Em copas o jogo escreve
   "<time> <liga> #<seed>": o time vai em cima e o resto embaixo.
-- `theme.rs` = topo; `series.rs` = quadrados da série; `focus.rs` = bloco do jogador em foco; `powerplay.rs` = Morgard; `lib.rs` = câmeras e ciclo da tela.
+- `theme.rs` = topo; `series.rs` = quadrados da série; `focus.rs` = bloco do jogador em foco; `powerplay.rs` = Morgard; `stack.rs` = botões dos jogadores, câmera automática e janelas do mouse; `lib.rs` = câmeras e ciclo da tela.
+- Botões (`camera_buttons.<rota>.<lado>_player`): só redecorar, nunca trocar. O `.text` vai para fora da tela, mas
+  continua com o texto, lido pelo EsportsNames e pelo `focus`. A janela do jogador é `view_detail_<id>.popup`.
 - A barra é filha do `ingame.header.blue_bar` (primeiro nó do header) para ficar atrás dos textos.
 - O `team_name` original vai para fora da tela, mas continua visível: os sets são filhos dele e o
   EsportsNames lê o texto. A sigla do topo sai do label do jogador ("GEN Kiin" menos "Kiin").
@@ -71,7 +78,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 - Pedido do autor: como o Baron Power Play, com o logo da Red Bull (`referencias/patrocinio`, recorte do print dele).
 - O aviso do jogo (`<lado>_morgard_buff`) sai da tela, mas dá o tempo que falta e quando o buff acaba.
-- Números: vantagem ganha sobre o adversário e ouro feito pelo time, desde que o buff apareceu na tela.
+- Um número só: ouro feito pelo time desde que o buff apareceu (pedido do autor; dois confundiam). Vem do topo, em
+  centenas: o `gold()` da simulação é a carteira do jogador e cai quando ele compra.
 - Teste sem esperar o Morgard: criar `teste_morgard.txt` na pasta do log (o azul finge ter o buff).
   Apagar depois: o autor achou que era erro.
 
@@ -87,7 +95,8 @@ dos placares deve ter. No mod:
 - Sem foto: rosto do campeão (`ui_set_champion_icon`, 14x14 px no sprite) subindo e descendo 1 pixel.
   Pedir sempre na escala 2 e ampliar o nó depois: a posição do rosto (`asset/base/style/champion_view`) está em
   pixels da escala 2, e em outra escala o recorte pega o corpo.
-- Posição: medida com `ui_node_rect` de `ingame.wide_data.player_info` e `ingame.wide_bottom`, nunca fixa. O
+- Posição: medida com `ui_node_rect` de `ingame.wide_data.player_info` e `ingame.wide_bottom`, nunca fixa. A exceção é o minimapa:
+  não está no layout, e a moldura dele cobre os últimos 10 px do `wide_bottom` (`MAP_OVERLAP`). O
   Riot Items (Workshop 3739568852, 6 itens) alarga o painel de x=616/l=689 para x=555/l=810; o `ingame_c`
   usa x=512/l=896. No primeiro quadro visível o retângulo vem zerado: esperar.
 - Teste sem foto: com `teste_sem_foto.txt` na pasta do log, o lado vermelho finge não ter fotos.

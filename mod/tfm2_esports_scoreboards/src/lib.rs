@@ -1,12 +1,14 @@
 //! TFM2 Esports Scoreboards: placar da partida no estilo das transmissões de LoL.
 //!
-//! `theme` cuida dos visuais e do topo; `focus`, do bloco do jogador em foco; aqui ficam as
+//! `theme` cuida dos visuais e do topo; `focus`, do bloco do jogador em foco; `stack`, dos botões e
+//! janelas do jogo; aqui ficam as
 //! câmeras dos jogadores, que trocam de rota sozinhas, e o ciclo da tela da partida.
 //! O que acontece vai para %APPDATA%\TFM2EsportsScoreboards\mod.log.
 
 mod focus;
 mod powerplay;
 mod series;
+mod stack;
 mod theme;
 
 use std::io::Write;
@@ -37,6 +39,8 @@ const REFRESH: Duration = Duration::from_millis(500);
 const CHAT_WIDE: &str = "y: 108px;";
 const PANEL: &str = "ingame.wide_data.player_info";
 const BOTTOM_BAR: &str = "ingame.wide_bottom";
+/// A moldura do minimapa cobre o fim da barra de baixo. Ela não está no layout: medida no print.
+const MAP_OVERLAP: f32 = 10.0;
 /// Altura da faixa com o nome, por cima da foto.
 const NAME_H: f32 = 34.0;
 /// Lado do rosto do campeão no sprite do jogo, em pixels.
@@ -154,6 +158,8 @@ struct State {
     header_text: [String; 2],
     set_slots: [usize; 2],
     rows_painted: bool,
+    rows_pixel: bool,
+    stack: stack::Stack,
     block: focus::Block,
     power: powerplay::PowerPlay,
     auto: focus::Auto,
@@ -186,11 +192,13 @@ fn cam_rects(panel: Rect, bar: Rect) -> Option<[Rect; 2]> {
     if pw <= 0.0 || bar.2 <= 0.0 {
         return None;
     }
-    let h = bar.1 - py;
-    let right = px + pw;
-    // Sem vãos: a câmera vai do painel até o fim da barra de baixo, onde começa o minimapa.
-    let w = (bar.0 + bar.2 - right).min(px);
-    (w >= 60.0 && h >= 60.0).then(|| [(px - w, py, w, h), (right, py, w, h)])
+    // Em pixels inteiros, para as letras ficarem nítidas também no `ingame_c`.
+    let (left, right, top) = (px.round(), (px + pw).round(), py.round());
+    let h = bar.1.round() - top;
+    // Sem vãos: a azul tem a largura até o fim da barra de baixo, que é a que deixa o bloco no
+    // tamanho certo; a vermelha para onde começa o minimapa.
+    let w = ((bar.0 + bar.2).round() - right).min(left);
+    (w >= 70.0 && h >= 60.0).then(|| [(left - w, top, w, h), (right, top, w - MAP_OVERLAP, h)])
 }
 
 /// Escala inteira do rosto do campeão (pixel art) que cabe acima da faixa do nome.
@@ -416,6 +424,7 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
     st.series = None;
     st.rows_painted = false;
     st.block.repaint();
+    st.stack.repaint(ctx, t);
 }
 
 /// O que muda devagar: visual escolhido no exe, nomes dos times, vantagem de ouro e sets.
@@ -429,6 +438,10 @@ fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
     if !st.rows_painted {
         st.rows_painted = theme::paint_rows(ctx, t);
     }
+    if !st.rows_pixel && st.cams.is_some() {
+        st.rows_pixel = theme::pixel_rows(ctx);
+    }
+    st.stack.update(ctx, t);
     for (s, side) in SIDES.iter().enumerate() {
         let label = ctx.ui_text(&format!("ingame.header.{side}_info.team_name")).unwrap_or_default();
         if label != st.header_text[s] {
@@ -599,7 +612,9 @@ fn show_lane(ctx: &mut StableClient<'_>, st: &mut State) {
         ctx.ui_set_visible(&format!("{cam}.photo"), photo);
         ctx.ui_set_visible(&format!("{cam}.champ"), icon);
         let (size, name) = theme::fit(&player.name.to_uppercase(), cams[s].2 - 12.0, 24);
-        set(ctx, &format!("{cam}.strip.name"), &theme::font(size));
+        // Em câmera de largura ímpar, o centro cai em meio pixel.
+        let x = (cams[s].2 % 2.0) / 2.0;
+        set(ctx, &format!("{cam}.strip.name"), &format!("x: {x}px; height: {}px; {}", theme::crisp(size, 30.0), theme::font(size)));
         ctx.ui_set_text(&format!("{cam}.strip.name"), &name);
         log_line(&format!(
             "camera {side} {}: {} foto={photo} campeao={champ:?} icone={icon} escala={scale} rect={:?} rect_icone={:?}",
@@ -625,11 +640,11 @@ mod tests {
             ((512.15, 759.8, 895.7, 252.2), (0.0, 1012.0, 1570.0, 68.0)),
         ] {
             let [blue, red] = cam_rects(panel, bar).unwrap();
-            assert!(blue.0 >= 0.0 && blue.0 + blue.2 <= panel.0, "{blue:?}");
-            assert!(red.0 >= panel.0 + panel.2 && red.0 + red.2 <= bar.2, "{red:?}");
+            assert!(blue.0 >= 0.0 && blue.0 + blue.2 <= panel.0 + 0.5, "{blue:?}");
+            assert!(red.0 >= panel.0 + panel.2 - 0.5 && red.0 + red.2 <= bar.2, "{red:?}");
             assert!(blue.2 >= 140.0 && blue.1 + blue.3 <= bar.1, "{blue:?}");
             // Sem vãos com o painel e o minimapa.
-            assert!((blue.0 + blue.2 - panel.0).abs() < 0.1 && (red.0 + red.2 - bar.2).abs() < 0.1);
+            assert!((blue.0 + blue.2 - panel.0).abs() < 1.0 && (red.0 + red.2 - (bar.2 - MAP_OVERLAP)).abs() < 1.0);
             assert!((blue.0 - focus::BLOCK_W).abs() < 2.0, "o bloco perde a proporção: {blue:?}");
             assert!(face_scale(red) * FACE_PX <= red.3 - NAME_H);
         }
