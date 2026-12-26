@@ -1,5 +1,5 @@
 """Monta aseprite_resources/ui/monsters: o Morgard e o Serpen do jogo parados (<nome>_idle_<n>) e morrendo (<nome>_dead_<n>), em quadros
-do mesmo tamanho, cortados na altura da faixa do slain.rs. A arte vem do bundle do jogo.
+do mesmo tamanho, cortados na altura das janelas do notice.rs. A arte vem do bundle do jogo.
 
 Uso: python tools/make_monsters.py ["<caminho do bundle.game_data>"]
 """
@@ -13,9 +13,10 @@ from pathlib import Path
 BUNDLE = r"C:\Program Files (x86)\Steam\steamapps\common\Teamfight Manager2\bundle.game_data"
 OUT = Path(__file__).resolve().parent.parent / "mod/tfm2_esports_scoreboards/aseprite_resources/ui"
 PATH = b"asset/base/aseprite_resources/ingame/"
-W, H = 100, 42
-# Nome, arquivo no jogo, ampliação e quanto do quadro fica acima do centro do sprite.
-MONSTERS = [("morgard", b"epic", 1, 34), ("serpen", b"serpen", 1, 37)]
+W, H = 150, 94
+LOW = 68  # os avisos do centro ficam embaixo da barra, onde há menos altura: <nome>_low_...
+# Nome, arquivo no jogo, ampliação e quanto do quadro fica acima do centro do sprite, no inteiro e no baixo.
+MONSTERS = [("morgard", b"epic", 1, (74, 60)), ("serpen", b"serpen", 2, (82, 72))]
 
 
 def entry(m, name, magic):
@@ -68,20 +69,21 @@ with open(sys.argv[1] if len(sys.argv) > 1 else BUNDLE, "rb") as f, mmap.mmap(f.
 frames = [(f"{who}_{a}_{i}", zoom, up, sheet, f["data"]) for who, zoom, up, sheet, anims in found
           for a in ("idle", "dead") for i, f in enumerate(anims[a]["frames"])]
 total = H * len(frames)
-out, images = bytearray(), {}
-for i, (tag, zoom, up, sheet, r) in enumerate(frames):
+image, images = [bytearray(2 * W * 4) for _ in range(total)], {}
+for i, (tag, zoom, ups, sheet, r) in enumerate(frames):
     x, y, w, h = (int(r[k]) for k in "xywh")
-    left, top = (W - w * zoom) // 2, up - h * zoom // 2  # os quadros do jogo têm o mesmo centro
-    for row in range(H):
-        line = bytearray(W * 4)
-        if 0 <= row - top < h * zoom:
+    for column, (up, tall) in enumerate(zip(ups, (H, LOW))):
+        left, top = (W - w * zoom) // 2, up - h * zoom // 2  # os quadros do jogo têm o mesmo centro
+        for row in range(max(0, top), min(tall, top + h * zoom)):
             source = sheet[y + (row - top) // zoom]
             art = b"".join(source[c * 4:c * 4 + 4] * zoom for c in range(x, x + w))[max(0, -left) * 4:]
             art = art[:(W - max(0, left)) * 4]  # os cacos voam para fora do quadro
-            line[max(0, left) * 4:max(0, left) * 4 + len(art)] = art
-        out += b"\0" + line
-    images[tag] = {"x": 0, "y": i * H / total, "w": 1, "h": H / total}
-png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, total, 8, 6, 0, 0, 0))
+            at = (column * W + max(0, left)) * 4
+            image[i * H + row][at:at + len(art)] = art
+        name = tag.replace("_", "_low_", 1) if column else tag
+        images[name] = {"x": column / 2, "y": i * H / total, "w": 0.5, "h": tall / total}
+out = b"".join(b"\0" + line for line in image)
+png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 2 * W, total, 8, 6, 0, 0, 0))
 (OUT / "monsters#sheet.png").write_bytes(png + chunk(b"IDAT", zlib.compress(bytes(out), 9)) + chunk(b"IEND", b""))
 (OUT / "monsters#data.sprite_sheet").write_text(json.dumps({"images": images}, indent=1) + "\n")
 print(len(frames), "quadros")

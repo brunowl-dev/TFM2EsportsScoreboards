@@ -12,7 +12,7 @@ use crate::focus::{clock_seconds, screen_second, team_gold};
 use crate::theme::{self, font, narrow_font, place, put, put_at, set, show, Theme};
 use crate::lang::say;
 use crate::slain::{self, Monster};
-use crate::{data_dir, log_line, REFRESH, SIDES};
+use crate::{data_dir, log_line, notice, REFRESH, SIDES};
 
 const W: f32 = 210.0;
 const H: f32 = 62.0;
@@ -209,7 +209,7 @@ impl PowerPlay {
     }
 
     fn announce(&mut self, ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize) {
-        slain::start(ctx, t, monster, s, self.names[s].as_deref(), self.logos[s].as_deref());
+        notice::start(ctx, t, monster, s, self.names[s].as_deref(), self.logos[s].as_deref());
         self.slain = Some((monster, s, 0.0, Instant::now()));
     }
 
@@ -237,8 +237,8 @@ impl PowerPlay {
             self.announce(ctx, t, monster, s);
         }
         let Some((monster, s, time, last)) = self.slain else { return };
-        slain::draw(ctx, t, monster, s, time);
-        if time < slain::TIME {
+        notice::draw(ctx, time);
+        if time < notice::TIME {
             self.slain = Some((monster, s, time + last.elapsed().as_secs_f32().clamp(0.001, 0.1), Instant::now()));
         } else {
             self.slain = None;

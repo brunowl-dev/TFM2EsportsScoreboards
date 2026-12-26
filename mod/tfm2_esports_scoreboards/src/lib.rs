@@ -10,6 +10,7 @@ mod focus;
 mod intro;
 mod lang;
 mod logos;
+mod notice;
 mod opening;
 mod patch;
 mod powerplay;
@@ -509,8 +510,7 @@ fn animate_champs(ctx: &mut StableClient<'_>, st: &mut State) {
 fn build(ctx: &mut StableClient<'_>) {
     log_line("---- tela de partida nova");
     theme::forget();
-    buff::spawn(ctx, MOD_ID);
-    slain::spawn(ctx, MOD_ID);
+    notice::spawn(ctx, MOD_ID);
     theme::spawn_header(ctx, MOD_ID);
     series::spawn(ctx);
     opening::spawn(ctx);

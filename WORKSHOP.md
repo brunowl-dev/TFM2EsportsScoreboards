@@ -6,7 +6,7 @@ O placar das transmissões de LoL dentro do Teamfight Manager 2, em pixel art.
 [list]
 [*][b]11 placares[/b]: SCRIM (neutro), Worlds, MSI, Challengers Cup West e East, LCK, LPL, LEC, LCS, LCP e CBLOL. Troque até com a partida aberta.
 [*][b]Animação de entrada[/b]: a barra, os jogadores, o painel e as câmeras entram na tela no começo da partida.
-[*][b]Morgard e Serpen[/b]: quando um time mata um deles, um aviso animado aparece no placar, com o logo do time e o buff que ele ganhou.
+[*][b]Morgard e Serpen[/b]: quando um time mata um deles, um aviso animado aparece no placar, com o logo do time e o buff que ele ganhou. Cada placar tem o seu, com arte e animação próprias.
 [*][b]Cores dos times[/b]: a barra e as animações usam a cor do logo de cada time do seu save. Não gostou de uma? Troque no seletor, em "Cores dos times".
 [*][b]Relógio dos objetivos[/b]: quanto falta para o Morgard e o Serpen nascerem.
 [*][b]Patch[/b]: o patch de balanceamento atual do seu save aparece em cima do jogador em foco.
@@ -55,7 +55,7 @@ LoL broadcast scoreboards inside Teamfight Manager 2, in pixel art.
 [list]
 [*][b]11 scoreboards[/b]: SCRIM (neutral), Worlds, MSI, Challengers Cup West and East, LCK, LPL, LEC, LCS, LCP and CBLOL. Switch even during a match.
 [*][b]Intro animation[/b]: the bar, the players, the panel and the cams slide in when the match starts.
-[*][b]Morgard and Serpen[/b]: an animated banner shows which team slayed them, with its logo and the buff it earned.
+[*][b]Morgard and Serpen[/b]: an animated banner shows which team slayed them, with its logo and the buff it earned. Every scoreboard has its own, with unique art and animation.
 [*][b]Team colors[/b]: the bar and the animations use the color of each team's logo in your save. Change any of them in the picker, under "Team colors".
 [*][b]Objective timers[/b]: time until Morgard and Serpen spawn.
 [*][b]Patch[/b]: the current balance patch of your save is shown above the focused player.

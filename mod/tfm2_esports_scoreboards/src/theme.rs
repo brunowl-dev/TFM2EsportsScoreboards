@@ -87,11 +87,7 @@ pub fn blend(from: &str, to: &str, k: f32) -> String {
     format!("#{r:02x}{g:02x}{b:02x}ff")
 }
 
-/// Fundo escuro na cor de um lado, para um logo da mesma cor aparecer nele.
-pub fn shade(color: &str) -> String {
-    darken(color, 0.8)
-}
-
+/// Uma cor escurecida, para fundo de texto claro.
 pub fn darken(color: &str, k: f32) -> String {
     let [r, g, b] = mix(rgb(color), DARK, k);
     format!("#{r:02x}{g:02x}{b:02x}ff")
@@ -231,6 +227,12 @@ fn parse(table: &'static str) -> Vec<Theme> {
         .collect()
 }
 
+/// Os visuais do mod, para os testes.
+#[cfg(test)]
+pub fn builtin() -> Vec<Theme> {
+    parse(include_str!("themes.tsv"))
+}
+
 /// custom.tsv: no lugar do cabeçalho, a pasta onde o exe gravou as imagens.
 fn parse_custom(text: &'static str, has_image: impl Fn(&str, &str) -> bool) -> Vec<Theme> {
     let dir = text.lines().next().unwrap_or_default();
@@ -256,7 +258,7 @@ pub fn smooth(t: &Theme) -> bool {
     t.hd && current(false).is_some()
 }
 
-fn hd_image(t: &Theme, kind: &str) -> String {
+pub fn hd_image(t: &Theme, kind: &str) -> String {
     let (file, tag) = if t.id.starts_with(USER) { (t.id.to_string(), kind) } else { (format!("{kind}s"), t.id) };
     format!(r#"sample_linear: true; source: "asset/{}/aseprite_resources/ui/{file}_hd"; rect_tag: "{tag}";"#, crate::MOD_ID)
 }
@@ -385,6 +387,13 @@ pub fn put(ctx: &mut StableClient<'_>, path: &str, props: &str) {
 /// `place` para usar a cada quadro.
 pub fn put_at(ctx: &mut StableClient<'_>, path: &str, side: usize, r: (f32, f32, f32, f32), extra: &str) {
     put(ctx, path, &rect(side, r, extra));
+}
+
+/// `ui_set_text` para usar a cada quadro.
+pub fn write(ctx: &mut StableClient<'_>, path: &str, text: &str) {
+    if changed(&format!("{path} text"), text) {
+        ctx.ui_set_text(path, text);
+    }
 }
 
 /// `ui_set_visible` para usar a cada quadro.
@@ -675,6 +684,11 @@ pub fn fit(text: &str, width: f32, max: u32) -> (u32, String) {
 /// O mesmo, com a fonte do topo.
 pub fn fit_title(text: &str, width: f32, max: u32) -> (u32, String) {
     fit_in(current(true), text, width, max)
+}
+
+/// O mesmo, com a `narrow_font`.
+pub fn fit_narrow(text: &str, width: f32, max: u32) -> (u32, String) {
+    fit_in(current(false).and_then(|_| face("barlow_condensed")), text, width, max)
 }
 
 fn fit_in(face: Option<&Face>, text: &str, width: f32, max: u32) -> (u32, String) {

@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.21.0 (2026-12-26): um aviso de Morgard e Serpen diferente para cada placar (ver "Morgard e Serpen mortos"). **Falta ver** no jogo (log: `aviso de monstro`, `lista de abates:`, `perf:`).
+
 v0.20.1 (2026-12-26): aviso ainda mais baixo, para acabar antes da lista de abates, que fica parada. **Falta ver** no jogo (log: `lista de abates:`).
 
 v0.20.0 (2026-12-26): aviso menor e mais rápido, menos custo por quadro, siglas próprias, idioma da liga e patrocinadores. **Falta ver** no jogo
@@ -206,7 +208,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   próxima publicação cria outro item.
 - Depois de publicar e assinar, tirar a cópia local de `mods\` e abrir o seletor da pasta do Workshop, que refaz os `user_*`.
 - `preview.png`: `tools/make_preview.ps1`, a partir dos cartões do seletor.
-- `previews/`: montagens de divulgação de 6 placares, de `tools/make_previews.py` (precisa dos logos que o mod grava ao abrir um save). Não são prints
+- `previews/`: `avisos.html` e as montagens de divulgação de 6 placares, de `tools/make_previews.py` (precisa dos logos que o mod grava ao abrir um save). Não são prints
   do jogo, e a imagem diz isso.
 
 ## Jogador em foco
@@ -256,30 +258,30 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - Teste sem esperar o Morgard: criar `teste_morgard.txt` na pasta do log (o azul finge ter o buff).
   Apagar depois: o autor achou que era erro.
 
-## Morgard e Serpen mortos (`slain.rs`)
+## Morgard e Serpen mortos (`notice.rs`)
 
-- Pedido do autor, como nas transmissões: uma faixa sai de trás da barra com o monstro, que vira pedra, e o nome do time (5,7 s), e volta para
-  trás da barra. Depois da do Morgard entra o Power Play (`draw_entry`), refeito em 2026-12-26 porque ele achou a entrada mal construída: uma linha
-  desce e constrói o quadro, outra o atravessa e revela tudo já no lugar, e o raio do aviso (`slain::draw_ray`) deixa a moldura na cor do time. No fim do
-  buff ele sobe para fora da tela. O autor não quis a faixa voando até o canto.
-- Logo do time (pedido do autor): quando o monstro se desfaz, uma linha na cor do time atravessa o quadro e o revela (uma tampa
-  por cima encolhe, porque o jogo não recorta). Ele não quis o logo viajando nem se montando em blocos: quer limpo.
-  Vem do campo `logo` do registro `Team`, por `ui_set_team_logo`. Não sabemos se a `color` vale num nó preenchido assim: os clarões são nós à parte.
-- Caixa do buff (`buff.rs`, pedido do autor, como a dos dragões na LoL; com moldura e encostada no aviso; as pontas em degradê ele achou feias): desce de
-  trás do aviso com o que o time ganhou. Os valores mudam com o patch do save: Serpen = `epic_permanent_stat` do `GameSetting` ("Serpen Champion Buff"
-  no editor do jogo), permanente para o time; Morgard = o buff `epic_minion_buff` que está nos minions da simulação ou, sem ele, a regra: a base mais o
-  `_increase` por Morgard já nascido, de qualquer time. Conferido no log: 40, 60 e 80 AD nos três primeiros, igual à regra. O do Serpen vem da regra e
-  também bateu (linha `buff do serpen:`): os campeões recebem um `serpen_permanent_buff` igual a cada Serpen.
+- Pedido do autor (2026-12-26): **um aviso por placar**, cada um com arte, lugar e entrada próprios. O melhor é o do Worlds, e o segundo, o do MSI. O de
+  50 px, igual para todos, ele achou pequeno demais.
+- **Nenhum passa da linha da lista de abates do jogo** (`ingame.kills`, y=141), que não pode ser movida nem coberta: todos acabam em y=138. Há um teste
+  que confere todos os nós, em todos os quadros. O painel nunca passa do lugar para baixo.
+- Onde aparecem: Worlds na barra inteira (abre do meio); MSI (lâminas), LEC (equalizador), LCP (onda), Challengers East (pergaminho) e SCRIM (falha de
+  sinal) do lado do time; LCK (cai em V) e CBLOL (fogo) no meio, com o monstro no centro; LCS (desliza) e Challengers West (portão) no meio, com o
+  monstro do lado do time; LPL em duas lanternas, uma em cada ponta. Placares do jogador: o do SCRIM, com as cores dele.
+- Sequência igual em todos (5,9 s): painel na cor do monstro, símbolo da liga (só com `hd`), nome e título, o monstro vira pedra, a cor do time toma o painel, o
+  logo dele entra na janela, e o buff entra no lugar do título. A saída é a entrada de trás para a frente.
+- `frame` faz a conta de um quadro sem chamar o jogo. `python tools/make_notice_preview.py [8bit] [<segundos>...]` mostra todos os avisos com ela, em
+  `previews/avisos.html` (animado). **Mexeu em um aviso, olhar ali antes de instalar.**
+- Arte: `tools/make_notices.py`, em 25 tiras por painel (o jogo não recorta nem gira). A camada `_tint` é a que recebe a cor. `ui/monsters` é a
+  arte do próprio jogo: `python tools/make_monsters.py` a tira do bundle; os `_low` são os dos avisos do meio.
+- Logo: campo `logo` do registro `Team`, por `ui_set_team_logo`. O aviso usa o nome completo do time, não a sigla (pedido do autor).
+- Buff (`buff.rs`): os valores mudam com o patch do save: Serpen = `epic_permanent_stat` do `GameSetting`, permanente para o time; Morgard = o buff
+  `epic_minion_buff` que está nos minions da simulação ou, sem ele, a regra: a base mais o `_increase` por Morgard já nascido, de qualquer time.
+  Conferido no log: 40, 60 e 80 AD nos três primeiros. O do Serpen vem da regra e também bateu (linha `buff do serpen:`).
 - Os números do Morgard ficam (decisão do autor): ele cogitou um texto fixo, mas os valores diferentes eram do patch do save dele.
-- A linha que revela o logo segue até o fim do aviso e da caixa do buff e pinta só o **interior** na cor do time (`FILL` = quanto escurece, para o nome
-  e o logo aparecerem). Fina, de 2 px: a grossa ele achou forte demais. As molduras quem pinta é um raio de luz da cor do time, um em cada caixa
-  (`draw_ray`), que sai com a linha no meio do caminho e fecha a volta depois dela ("pra dar um tchan").
-- Menor e mais rápido desde a v0.20.0. **A lista de abates do jogo (`ingame.kills`, y=141) não pode ser movida nem coberta** (pedido do autor): o aviso, com a
-  caixa do buff, acaba em y=138. Por isso ele tem só 50 px; há um teste para isso.
+- Depois do aviso do Morgard entra o Power Play (`draw_entry`): uma linha desce e constrói o quadro, outra o atravessa e revela tudo já no lugar, e um raio
+  (`slain::draw_ray`) deixa a moldura na cor do time. No fim do buff ele sobe para fora da tela.
 - Gatilhos: Morgard = o aviso de buff apareceu; Serpen = o contador do topo subiu. Nos 3 s depois de a tela abrir, não há aviso.
-- Mortes quase juntas entram numa fila (`queue`), um aviso depois do outro. Antes, a segunda se perdia (o autor viu: Morgard e Serpen com 4 s de diferença). O do Morgard vai para a frente da
-  fila (pedido do autor). O aviso usa o nome completo do time, não a sigla (pedido do autor).
-- `ui/monsters` é a arte do próprio jogo: `python tools/make_monsters.py` a tira do bundle.
+- Mortes quase juntas entram numa fila (`queue`), um aviso depois do outro. O do Morgard vai para a frente da fila (pedido do autor).
 - Teste com a partida aberta: criar `teste_morgard.txt` ou `teste_serpen.txt` na pasta do log. Apagar depois.
 
 ## Câmeras dos jogadores (pedido do autor)

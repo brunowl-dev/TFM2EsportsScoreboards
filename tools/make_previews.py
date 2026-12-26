@@ -13,7 +13,10 @@ import re
 import struct
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from make_notice_preview import dump
 
 ROOT = Path(__file__).resolve().parent.parent
 MOD = ROOT / "mod/tfm2_esports_scoreboards"
@@ -32,7 +35,6 @@ SCENES = [
 ]
 SCALE = {"barlow": .92, "barlow_condensed": 1.05, "bebas_neue": 1.1, "encode_expanded": .7}
 COLUMN = {"lck": 1, "lpl": 2, "cblol": 3}
-BUFF = {"morgard": [("AD", "40"), ("HP", "200+200%"), ("AS/MS", "20%")], "serpen": [("AD/AP/ARMOR/MR", "3%"), ("MOVE SPEED", "1%")]}
 
 themes = {t["id"]: t for t in csv.DictReader(open(MOD / "src/themes.tsv", encoding="utf8"), delimiter="\t")}
 sponsors = dict(l.split("\t") for l in (MOD / "src/sponsors.tsv").read_text(encoding="utf8").split("\n") if l.strip())
@@ -61,7 +63,7 @@ def skills():
         return load(space["entry"](m, path + b"#sheet", b"\x89PNG"), json.loads(space["entry"](m, path + b"#data", b"{")))
 
 
-sheets = {n: sheet(n) for n in ("bars_plain", "glow", "icons", "logos", "logos_hd", "symbols_hd", "monsters", "sponsors", "sponsors_hd")}
+sheets = {n: sheet(n) for n in ("bars_plain", "glow", "icons", "logos", "logos_hd", "symbols_hd", "monsters", "notices", "sponsors", "sponsors_hd")}
 sheets["skills"] = skills()
 
 
@@ -98,7 +100,7 @@ def scene(theme, blue, red, winner, monster, player, pixel):
     hd = "" if pixel else "_hd"
 
     def text(s, x, y, w, h, size, align="center", c="#f4f4f4", title=False):
-        name = ("p10" if size % 10 == 0 else "p12") if pixel else t["title" if title else "font"]
+        name = ("pixel10" if size % 10 == 0 else "pixel12") if pixel else t["title" if title else "font"]
         px = size if pixel else max(10, round(size * SCALE[name]))
         return box(x, y, w, h, f"font:{px}px/{h}px {name},sc,kr;text-align:{align};color:{c};white-space:nowrap;", s)
 
@@ -150,18 +152,25 @@ def scene(theme, blue, red, winner, monster, player, pixel):
     inner += sprite("logos" + hd, theme, 0, 128, 350, 128, smooth=not pixel)
     f += box(0, 28, 350, 256, inner=inner)
 
-    # ---- aviso, caixa do buff, Power Play e relógio
-    s, c = winner, color[winner]
-    dark = mix(c, "#06070b", .6)
-    put = lambda x, w, total: x if s == 0 else total - x - w
-    near = ("left", "right")[s]
+    # ---- aviso: um quadro do mod (notice.rs), com o monstro ou já com o logo do time
+    def notice(at):
+        out = ""
+        for node, x, y, w, h, c, tag, s, size, name, align in frames[theme][round(at * 30)]:
+            x, tint = 1300 - x - w if winner else x, None if c.startswith("#ffffff") else c[:7]
+            if s:
+                out += box(x, y, w, h, f"font:{size}px/{h}px {name},sc,kr;text-align:{align};color:{c};white-space:nowrap;", s)
+            elif node.startswith("logo"):
+                out += logo(winner, x, y, w)
+            elif not tag:
+                out += box(x, y, w, h, f"background:{c};")
+            else:
+                name = "monsters" if node == "face" else "notices"
+                out += sprite(name, tag, x, y, w, h) if not tint else f'<div style="left:{x}px;top:{y}px;width:{w}px;height:{h}px;isolation:isolate">{sprite(name, tag, 0, 0, w, h, tint)}</div>'
+        return box(0, 40, 1300, 98, inner=out)
+
+    # ---- Power Play e relógio. Embaixo, a escala das barras deixa cada tira do aviso com um número inteiro de pixels.
+    c = color[winner]
     frame = lambda w, h, edge, back: box(0, 0, w, h, "background:#06070b;") + box(2, 2, w - 4, h - 4, f"background:{edge};") + box(4, 4, w - 8, h - 8, f"background:{back};")
-    n = frame(512, 50, "#7a3fc0" if monster == "morgard" else "#3c8f42", dark) + box(put(0, 6, 512), 0, 6, 50, f"background:{c};")
-    n += box(put(6, 100, 512), 4, 100, 42, f"background:{'#2a1a48' if monster == 'morgard' else '#16301d'};") + sprite("monsters", monster + "_idle_0", put(6, 100, 512), 4, 100, 42)
-    n += text(sides[s][0], put(118, 380, 512), 4, 380, 23, 24, near, title=True)
-    n += text(say(f"SLAYED THE {monster.upper()}"), put(118, 380, 512), 26, 380, 21, 20, near, mix(c, "#ffffff", .6), True)
-    gains = ", ".join(f"{v} {'/'.join(say(w) for w in names.split('/'))}" for names, v in BUFF[monster])
-    b = frame(512, 26, c, dark) + text((say("MINIONS") + ": " if monster == "morgard" else "") + gains, 0, 4, 512, 18, 20, c=mix(c, "#ffffff", .7))
     p = frame(210, 62, c, "#14131f") + box(4, 4, 36, 36, "background:#2a1a48;") + sprite("icons", "morgard", 11, 13, 22, 18, "#c08cff")
     p += sprite("icons", "gold", 50, 7, 18, 18, "#ffd35a") + text("+3,400", 74, 4, 128, 25, 24, "left")
     p += box(46, 31, 124, 6, "background:#2a1a3c;") + box(46, 31, 78, 6, "background:#9a3df2;") + text("1:14", 170, 27, 34, 12, 12, "right")
@@ -181,8 +190,8 @@ def scene(theme, blue, red, winner, monster, player, pixel):
         tiles += box(x, y, wide, tall, f"background:{panel};") + sprite("sponsors" + hd, f"{theme}_{i}", x, y, wide, tall, smooth=not pixel) + box(x, y, wide - 4, tall - 4, f"border:2px solid {line};")
     top = 0 if brands else 60
     return f"""<body style="background:radial-gradient(circle at 50% 0,{mix(panel, line, .45)},{panel} 60%,#07080c)">
-{big(20, 36, 1.2, bar)}{big(40, 180, 1.95, f)}{big(766, 235 + top, 1.55, box(0, 48, 512, 26, inner=b) + n)}
-{big(766, 410 + top, 1.62, p)}{big(1132, 420 + top, 1.56, clocks)}{tiles}
+{big(0, 0, 32 / 26, notice(4.5) + bar)}{big(40, 210, 1.95, f)}{big(766, 210 + top, 16 / 26, notice(1.4) + bar)}
+{big(766, 385 + top, 1.62, p)}{big(1132, 395 + top, 1.56, clocks)}{tiles}
 <div style="left:0;top:{H - 92}px;width:{W}px;text-align:center;font:600 34px barlow_condensed;color:#fff">ESPORTS SCOREBOARDS &nbsp;·&nbsp; {t['event']}</div>
 <div style="left:0;top:{H - 46}px;width:{W}px;text-align:center;font:18px barlow;color:#ffffff90">Prévia montada com a arte do mod · Mock-up made with the mod's art</div>"""
 
@@ -191,14 +200,20 @@ def face(name, file):
     return f"@font-face{{font-family:{name};src:url({uri((MOD / 'font' / file).read_bytes(), 'font/ttf')})}}"
 
 
-FONTS = "".join([face(n, n + ".ttf") for n in SCALE] + [face("p10", "fusion_pixel_10.ttf"), face("p12", "fusion_pixel_12.ttf")])
+FONTS = "".join([face("pixel10", "fusion_pixel_10.ttf"), face("pixel12", "fusion_pixel_12.ttf")] + [face(n, n + ".ttf") for n in SCALE])
 FONTS += '@font-face{font-family:sc;src:local("Microsoft YaHei Bold"),local("Microsoft YaHei")}@font-face{font-family:kr;src:local("Malgun Gothic Bold"),local("Malgun Gothic")}'
+frames = {}
+for pixel in (False, True):
+    frames |= dump([(t, w, int(m == "serpen"), (a, b)[w][0], teams[(a, b)[w][0]][0]) for t, a, b, w, m, _, p in SCENES if p == pixel], pixel)
 out = ROOT / "previews"
 out.mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-    for s in SCENES:
+    def shot(s):
         page = Path(tmp) / f"{s[0]}.html"
         page.write_text(f"<!doctype html><meta charset=utf8><style>{FONTS}body{{margin:0;width:{W}px;height:{H}px;overflow:hidden}}div{{position:absolute}}</style>{scene(*s)}", encoding="utf8")
         png = out / f"{s[0]}.png"
-        subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tmp}/edge", f"--window-size={W},{H}", f"--screenshot={png}", page.as_uri()], check=True, capture_output=True, timeout=40)
+        subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={tmp}/{s[0]}", f"--window-size={W},{H}", f"--screenshot={png}", page.as_uri()], check=True, capture_output=True, timeout=40)
         print(png.name, png.stat().st_size // 1024, "KB")
+
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(shot, SCENES))

@@ -22,6 +22,7 @@
 - **Jogador em foco**: vida, atributos, KDA e habilidades com a recarga, junto do logo do campeonato.
 - **Patrocinadores**: o logo do campeonato se reveza com os dos patrocinadores da liga.
 - **Idioma da liga** (opcional): LCK em coreano, LPL em chinês e CBLOL em português.
+- **Morgard e Serpen**: um aviso animado quando um time mata um deles, diferente em cada placar.
 - **Morgard Power Play**: enquanto um time tem o buff, mostra o tempo que falta e o ouro que o time fez com ele.
 - **Botões dos jogadores e janelas do mouse**: os do jogo, no mesmo estilo do placar.
 - **Placar da série**: um quadrado por vitória necessária, preenchido a cada mapa vencido.
@@ -79,6 +80,7 @@ pasta padrão da Steam, passe o caminho: `install.bat "D:\Jogos\Teamfight Manage
 - **Player in focus**: health, stats, KDA and skills with their cooldowns, with the event logo.
 - **Sponsors**: the event logo takes turns with the logos of the league's sponsors.
 - **League language** (optional): LCK in Korean, LPL in Chinese and CBLOL in Portuguese.
+- **Morgard and Serpen**: an animated banner when a team slays one of them, different on every scoreboard.
 - **Morgard Power Play**: while a team has the buff, shows the time left and the gold the team made with it.
 - **Player buttons and hover windows**: the game's own, restyled to match the scoreboard.
 - **Series score**: one box per win needed, filled in as each game is won.
