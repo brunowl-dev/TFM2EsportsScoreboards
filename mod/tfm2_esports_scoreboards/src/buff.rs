@@ -12,9 +12,11 @@ use crate::{focus, lock, log_line, timer};
 
 const ROOT: &str = "ingame.header.blue_bar.sb_buff";
 const W: f32 = slain::W;
-pub const H: f32 = 30.0;
+pub const H: f32 = 26.0;
 /// Encostada: a borda preta de cima é a de baixo do aviso.
 const JOIN: f32 = 2.0;
+/// Quanto aparece embaixo do aviso.
+pub const DEPTH: f32 = H - JOIN;
 /// Borda preta e moldura, 2 px cada.
 const EDGE: f32 = 4.0;
 const TEXT_W: f32 = W - 44.0;
@@ -155,7 +157,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
   #trail:color {{ width: 0px; ignore_event: true; }}
   #beam:color {{ width: 0px; ignore_event: true; }}
   #shine:color {{ y: {EDGE}px; width: 0px; height: {inner}px; color: #ffffff70; ignore_event: true; }}
-  #icon:image {{ y: 6px; width: 22px; height: 18px; sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/icons"; rect_tag: "serpen"; ignore_event: true; }}
+  #icon:image {{ y: {EDGE}px; width: 22px; height: 18px; sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/icons"; rect_tag: "serpen"; ignore_event: true; }}
   #text:label {{ @"asset/base/style/main#bold_label"; align_x: Center; align_y: Center; text: ""; ignore_event: true; }}
   {}
 }}"##,
@@ -191,14 +193,14 @@ fn out(t: f32, leave: f32) -> f32 {
 
 /// Um quadro: `bottom` = onde o aviso termina; `leave` = quando ele começa a sair; `x` = até onde a linha do
 /// aviso pintou, do lado `s`; `ray` = quanto o raio da borda já andou. Cores da moldura, das letras e do fundo,
-/// antes e depois da linha. Devolve quanto da caixa aparece embaixo do aviso.
-pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32, s: usize, (x, ray): (f32, f32), [old, new]: [&[&str; 3]; 2]) -> f32 {
+/// antes e depois da linha.
+pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32, s: usize, (x, ray): (f32, f32), [old, new]: [&[&str; 3]; 2]) {
     let k = out(time, leave);
     show(ctx, ROOT, k > 0.0);
     if k == 0.0 {
-        return 0.0;
+        return;
     }
-    put(ctx, ROOT, &format!("y: {}px;", (bottom - H + (H - JOIN) * k).round()));
+    put(ctx, ROOT, &format!("y: {}px;", (bottom - H + DEPTH * k).round()));
     // O ícone fica na ponta esquerda, e o texto no meio: mudam quando a linha passa por eles.
     let icon = if s == 0 { x / 40.0 } else { (x - W + 40.0) / 40.0 };
     let (icon, text) = (theme::blend(old[1], new[1], icon), theme::blend(old[1], new[1], (x - W * 0.25) / (W * 0.5)));
@@ -216,7 +218,6 @@ pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32, s: u
     let (from, room) = (EDGE, W - 2.0 * EDGE);
     let (a, b) = ((run * (room + SHINE_W) - SHINE_W).clamp(0.0, room).round(), (run * (room + SHINE_W)).clamp(0.0, room).round());
     put(ctx, &format!("{ROOT}.shine"), &format!("x: {}px; width: {}px;", from + a, b - a));
-    (H - JOIN) * k
 }
 
 #[cfg(test)]

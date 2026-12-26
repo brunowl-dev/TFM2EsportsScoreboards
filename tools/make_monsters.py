@@ -13,9 +13,9 @@ from pathlib import Path
 BUNDLE = r"C:\Program Files (x86)\Steam\steamapps\common\Teamfight Manager2\bundle.game_data"
 OUT = Path(__file__).resolve().parent.parent / "mod/tfm2_esports_scoreboards/aseprite_resources/ui"
 PATH = b"asset/base/aseprite_resources/ingame/"
-W, H = 150, 76
+W, H = 100, 42
 # Nome, arquivo no jogo, ampliação e quanto do quadro fica acima do centro do sprite.
-MONSTERS = [("morgard", b"epic", 1, 67), ("serpen", b"serpen", 2, 74)]
+MONSTERS = [("morgard", b"epic", 1, 34), ("serpen", b"serpen", 1, 37)]
 
 
 def entry(m, name, magic):

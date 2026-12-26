@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.20.1 (2026-12-26): aviso ainda mais baixo, para acabar antes da lista de abates, que fica parada. **Falta ver** no jogo (log: `lista de abates:`).
+
 v0.20.0 (2026-12-26): aviso menor e mais rápido, menos custo por quadro, siglas próprias, idioma da liga e patrocinadores. **Falta ver** no jogo
 (log: `perf:`, `recusado`).
 
@@ -272,8 +274,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - A linha que revela o logo segue até o fim do aviso e da caixa do buff e pinta só o **interior** na cor do time (`FILL` = quanto escurece, para o nome
   e o logo aparecerem). Fina, de 2 px: a grossa ele achou forte demais. As molduras quem pinta é um raio de luz da cor do time, um em cada caixa
   (`draw_ray`), que sai com a linha no meio do caminho e fecha a volta depois dela ("pra dar um tchan").
-- Menor e mais rápido desde a v0.20.0 (pedido do autor: cobria os abates numa teamfight). A lista de abates do jogo (`ingame.kills`) desce enquanto ele
-  está na tela e volta depois.
+- Menor e mais rápido desde a v0.20.0. **A lista de abates do jogo (`ingame.kills`, y=141) não pode ser movida nem coberta** (pedido do autor): o aviso, com a
+  caixa do buff, acaba em y=138. Por isso ele tem só 50 px; há um teste para isso.
 - Gatilhos: Morgard = o aviso de buff apareceu; Serpen = o contador do topo subiu. Nos 3 s depois de a tela abrir, não há aviso.
 - Mortes quase juntas entram numa fila (`queue`), um aviso depois do outro. Antes, a segunda se perdia (o autor viu: Morgard e Serpen com 4 s de diferença). O do Morgard vai para a frente da
   fila (pedido do autor). O aviso usa o nome completo do time, não a sigla (pedido do autor).

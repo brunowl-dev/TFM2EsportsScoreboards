@@ -3,13 +3,11 @@
 //! fim, pintando o interior na cor do time, e um raio de luz corre nas bordas. No fim a faixa volta para trás da
 //! barra; depois da do Morgard, entra o Power Play.
 
-use std::sync::Mutex;
-
 use mod_api_stable::StableClient;
 
 use crate::theme::{self, crisp, place, put, put_at, set, show, title_font, Theme};
 use crate::lang::say;
-use crate::{buff, lock, log_line, SIDES};
+use crate::{buff, log_line, SIDES};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Monster {
@@ -38,32 +36,26 @@ impl Monster {
 /// Filha do `blue_bar`, criada antes da barra: fica atrás dela.
 const ROOT: &str = "ingame.header.blue_bar.sb_slain";
 pub const W: f32 = 512.0;
-const H: f32 = 84.0;
+/// Com a caixa do buff, acaba antes da lista de abates do jogo (KILLS_Y).
+const H: f32 = 50.0;
 /// No lugar, encostada embaixo da barra.
 const X: f32 = 960.0 - W / 2.0;
 const Y: f32 = theme::HEIGHT - 2.0;
 /// Quadro do monstro (tools/make_monsters.py) e a faixa da cor do time ao lado dele.
-const FACE: (f32, f32) = (150.0, 76.0);
+const FACE: (f32, f32) = (100.0, 42.0);
 const BAND: f32 = 6.0;
 const BACK: &str = "#14131fff";
 const TEXT_X: f32 = BAND + FACE.0 + 12.0;
 const TEXT_W: f32 = W - TEXT_X - 14.0;
-/// Linha entre o nome do time e o título.
-const LINE_Y: f32 = 46.0;
 
 /// Fim de cada etapa: desce, o monstro respira, morre, e a faixa vai embora.
 const DROP: f32 = 0.35;
 const IDLE: f32 = 1.2;
 const LEAVE: f32 = 5.3;
 pub const TIME: f32 = 5.7;
-/// Vão entre o aviso e a lista de abates do jogo, que desce enquanto ele está na tela.
-const KILLS: &str = "ingame.kills";
-const KILLS_GAP: f32 = 6.0;
-/// Onde o jogo põe a lista. None = não deu para medir, e ela fica onde está.
-static KILLS_Y: Mutex<Option<f32>> = Mutex::new(None);
 const IDLE_FRAME: f32 = 0.16;
 /// Lado do logo no quadro do monstro.
-const LOGO: f32 = 70.0;
+const LOGO: f32 = 38.0;
 /// Quanto a linha leva para atravessar tudo, a grossura dela e o rastro.
 const SWEEP: f32 = 1.1;
 pub const BEAM: f32 = 2.0;
@@ -94,8 +86,6 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
   #in:empty {{ width: 100%; height: 100%; ignore_event: true;
     #band:color {{ color: #ffffffff; ignore_event: true; }}
     #team:color {{ width: 0px; ignore_event: true; }}
-    #line:color {{ color: #7a3fc0ff; ignore_event: true; }}
-    #paint:color {{ width: 0px; color: #ffffffff; ignore_event: true; }}
     #logo:image {{ sample_linear: false; visible: false; ignore_event: true; }}
     #cover:color {{ width: 0px; ignore_event: true; }}
     #face:image {{ sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/monsters"; rect_tag: "morgard_idle_0"; ignore_event: true; }}
@@ -193,16 +183,12 @@ fn top(t: f32) -> f32 {
     (Y - H * hidden).round()
 }
 
-/// `y` da lista de abates com o aviso terminando em `bottom`.
-fn kills_y(home: f32, bottom: f32) -> f32 {
-    home.max(bottom + KILLS_GAP)
-}
-
 /// Prepara a faixa do monstro para o time do lado `s`, com o nome completo dele ou, sem ele, o que está no topo.
 pub fn start(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, name: Option<&str>, logo: Option<&str>) {
     let look = monster.look();
     theme::forget();
-    *lock(&KILLS_Y) = ctx.ui_node_rect(KILLS).map(|r| r.1).filter(|y| *y > 0.0);
+    // A lista fica onde o jogo a põe (pedido do autor); o log confere se o aviso não chega nela.
+    log_line(&format!("lista de abates: {:?}, aviso ate y={}", ctx.ui_node_rect("ingame.kills"), Y + H + buff::DEPTH));
     let name = name.map(String::from).or_else(|| ctx.ui_text(&format!("ingame.header.sb_name_{}", SIDES[s]))).unwrap_or_default();
     let align = if s == 0 { "Left" } else { "Right" };
     let inside = |node: &str| format!("{ROOT}.in.{node}");
@@ -213,12 +199,11 @@ pub fn start(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, 
     ctx.ui_set_visible(&inside("logo"), filled);
     place(ctx, &inside("logo"), s, (BAND + ((FACE.0 - LOGO) / 2.0).round(), 4.0 + (FACE.1 - LOGO) / 2.0, LOGO, LOGO), "");
     log_line(&format!("{} morto por {} ({name}) logo={logo:?} {filled}", look.id, SIDES[s]));
-    let (size, name) = theme::fit_title(&name, TEXT_W, 36);
+    let (size, name) = theme::fit_title(&name, TEXT_W, 24);
     place(ctx, &inside("band"), s, (0.0, 0.0, BAND, H), &format!("color: {};", t.side[s]));
     place(ctx, &inside("face"), s, (BAND, 4.0, FACE.0, FACE.1), "");
-    place(ctx, &inside("line"), s, (TEXT_X, LINE_Y, TEXT_W, 2.0), &format!("color: {};", look.colors[0]));
-    place(ctx, &inside("name"), s, (TEXT_X, 8.0, TEXT_W, crisp(size, 36.0)), &format!("align_x: {align}; color: #f4f4f4ff; {}", title_font(size)));
-    place(ctx, &inside("title"), s, (TEXT_X, 51.0, TEXT_W, 25.0), &format!("align_x: {align}; color: {}; {}", look.colors[2], title_font(20)));
+    place(ctx, &inside("name"), s, (TEXT_X, 4.0, TEXT_W, crisp(size, 23.0)), &format!("align_x: {align}; color: #f4f4f4ff; {}", title_font(size)));
+    place(ctx, &inside("title"), s, (TEXT_X, 26.0, TEXT_W, 21.0), &format!("align_x: {align}; color: {}; {}", look.colors[2], title_font(20)));
     ctx.ui_set_text(&inside("name"), &name);
     ctx.ui_set_text(&inside("title"), say(look.title));
     let has_buff = buff::start(ctx, monster, s, look.id);
@@ -238,7 +223,6 @@ pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, t
     // As letras não têm como mudar pela metade: mudam enquanto a linha passa por elas.
     let title = theme::blend(colors[2], &theme::blend(&theme::readable(color), "#ffffff", 0.6), (x - TEXT_X) / TEXT_W);
     put(ctx, &inside("title"), &format!("color: {title};"));
-    put_at(ctx, &inside("paint"), s, (TEXT_X, LINE_Y, (x - TEXT_X).clamp(0.0, TEXT_W), 2.0), &format!("color: {color}ff;"));
     let x_in = (x - BAND).clamp(0.0, ROOM);
     let on = if x_in < ROOM { 1.0 } else { 0.0 };
     let mut strip = |node: &str, from: f32, to: f32, color: &str| {
@@ -250,12 +234,8 @@ pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, t
     strip("trail", (x_in - TRAIL * on).max(0.0), x_in, &format!("{color}{}", SOFT[1]));
     strip("beam", (x_in - BEAM * on).max(0.0), x_in, &format!("{color}{}", SOFT[0]));
     put(ctx, ROOT, &format!("y: {}px;", top(time)));
-    let mut bottom = top(time) + H;
     if has_buff {
-        bottom += buff::draw(ctx, time, top(time) + H, LEAVE, s, (x, ray), [&colors, &[color, &theme::shade(color), &theme::readable(color)]]);
-    }
-    if let Some(y) = *lock(&KILLS_Y) {
-        put(ctx, KILLS, &format!("y: {}px;", kills_y(y, bottom)));
+        buff::draw(ctx, time, top(time) + H, LEAVE, s, (x, ray), [&colors, &[color, &theme::shade(color), &theme::readable(color)]]);
     }
     let tag = face(monster, time);
     show(ctx, &format!("{ROOT}.in.face"), tag.is_some());
@@ -277,8 +257,8 @@ mod tests {
 
     #[test]
     fn kill_feed_is_never_covered() {
-        assert_eq!((kills_y(141.0, top(0.0) + H), kills_y(141.0, top(TIME) + H)), (141.0, 141.0));
-        assert!(kills_y(141.0, Y + H + buff::H) >= Y + H + buff::H);
+        // `y` do #kills no ingame.ui e no ingame_c.ui do jogo.
+        assert!(Y + H + buff::DEPTH < 141.0);
     }
 
     #[test]
@@ -288,7 +268,7 @@ mod tests {
             // A moldura vai atrás da ponta do raio, e as duas pontas se encontram no meio do outro lado.
             assert_eq!(light(h / 2.0 + 100.0, 30.0, w, h)[1], (70.0, 0.0, 30.0, LIGHT_H));
             assert_eq!(painted(h / 2.0 + 100.0, w, h), 100.0 - 2.0);
-            assert_eq!(light(w + h, 15.0, w, h)[2], (w - LIGHT_H, h / 2.0 - 15.0, LIGHT_H, 15.0));
+            assert_eq!(light(w + h, 10.0, w, h)[2], (w - LIGHT_H, h / 2.0 - 10.0, LIGHT_H, 10.0));
             // O rastro opaco cobre o outro lado até ele ser pintado, e no fim não sobra luz.
             assert!(LIGHTS[1].1 >= h / 2.0);
             assert!(LIGHTS.iter().all(|(_, length, ..)| light(front(1.0, w, h), *length, w, h).iter().all(|(_, _, wide, tall)| *wide == 0.0 || *tall == 0.0)));

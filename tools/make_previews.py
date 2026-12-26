@@ -156,13 +156,12 @@ def scene(theme, blue, red, winner, monster, player, pixel):
     put = lambda x, w, total: x if s == 0 else total - x - w
     near = ("left", "right")[s]
     frame = lambda w, h, edge, back: box(0, 0, w, h, "background:#06070b;") + box(2, 2, w - 4, h - 4, f"background:{edge};") + box(4, 4, w - 8, h - 8, f"background:{back};")
-    n = frame(512, 84, "#7a3fc0" if monster == "morgard" else "#3c8f42", dark) + box(put(0, 6, 512), 0, 6, 84, f"background:{c};")
-    n += box(put(6, 150, 512), 4, 150, 76, f"background:{'#2a1a48' if monster == 'morgard' else '#16301d'};") + sprite("monsters", monster + "_idle_0", put(6, 150, 512), 4, 150, 76)
-    size = 36 if len(sides[s][0]) < 13 else 24
-    n += text(sides[s][0], put(168, 330, 512), 8, 330, 36, size, near, title=True) + box(put(168, 330, 512), 46, 330, 2, f"background:{c};")
-    n += text(say(f"SLAYED THE {monster.upper()}"), put(168, 330, 512), 51, 330, 25, 20, near, mix(c, "#ffffff", .6), True)
+    n = frame(512, 50, "#7a3fc0" if monster == "morgard" else "#3c8f42", dark) + box(put(0, 6, 512), 0, 6, 50, f"background:{c};")
+    n += box(put(6, 100, 512), 4, 100, 42, f"background:{'#2a1a48' if monster == 'morgard' else '#16301d'};") + sprite("monsters", monster + "_idle_0", put(6, 100, 512), 4, 100, 42)
+    n += text(sides[s][0], put(118, 380, 512), 4, 380, 23, 24, near, title=True)
+    n += text(say(f"SLAYED THE {monster.upper()}"), put(118, 380, 512), 26, 380, 21, 20, near, mix(c, "#ffffff", .6), True)
     gains = ", ".join(f"{v} {'/'.join(say(w) for w in names.split('/'))}" for names, v in BUFF[monster])
-    b = frame(512, 30, c, dark) + text((say("MINIONS") + ": " if monster == "morgard" else "") + gains, 0, 4, 512, 22, 20, c=mix(c, "#ffffff", .7))
+    b = frame(512, 26, c, dark) + text((say("MINIONS") + ": " if monster == "morgard" else "") + gains, 0, 4, 512, 18, 20, c=mix(c, "#ffffff", .7))
     p = frame(210, 62, c, "#14131f") + box(4, 4, 36, 36, "background:#2a1a48;") + sprite("icons", "morgard", 11, 13, 22, 18, "#c08cff")
     p += sprite("icons", "gold", 50, 7, 18, 18, "#ffd35a") + text("+3,400", 74, 4, 128, 25, 24, "left")
     p += box(46, 31, 124, 6, "background:#2a1a3c;") + box(46, 31, 78, 6, "background:#9a3df2;") + text("1:14", 170, 27, 34, 12, 12, "right")
@@ -182,7 +181,7 @@ def scene(theme, blue, red, winner, monster, player, pixel):
         tiles += box(x, y, wide, tall, f"background:{panel};") + sprite("sponsors" + hd, f"{theme}_{i}", x, y, wide, tall, smooth=not pixel) + box(x, y, wide - 4, tall - 4, f"border:2px solid {line};")
     top = 0 if brands else 60
     return f"""<body style="background:radial-gradient(circle at 50% 0,{mix(panel, line, .45)},{panel} 60%,#07080c)">
-{big(20, 36, 1.2, bar)}{big(40, 180, 1.95, f)}{big(766, 190 + top, 1.55, box(0, 82, 512, 30, inner=b) + n)}
+{big(20, 36, 1.2, bar)}{big(40, 180, 1.95, f)}{big(766, 235 + top, 1.55, box(0, 48, 512, 26, inner=b) + n)}
 {big(766, 410 + top, 1.62, p)}{big(1132, 420 + top, 1.56, clocks)}{tiles}
 <div style="left:0;top:{H - 92}px;width:{W}px;text-align:center;font:600 34px barlow_condensed;color:#fff">ESPORTS SCOREBOARDS &nbsp;·&nbsp; {t['event']}</div>
 <div style="left:0;top:{H - 46}px;width:{W}px;text-align:center;font:18px barlow;color:#ffffff90">Prévia montada com a arte do mod · Mock-up made with the mod's art</div>"""
