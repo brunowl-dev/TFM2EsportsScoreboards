@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.17.1 (2026-12-26): fila de avisos para mortes quase juntas. **Falta ver** no jogo.
+
 v0.17.0 (2026-12-26): a linha do aviso pinta a caixa inteira na cor do time, com luzes na borda. **Falta ver** no jogo.
 
 v0.16.1 (2026-12-26): chat abaixo dos botões de tempo e Auto Camera fina, com os jogadores no meio da tela. **Falta ver** no jogo.
@@ -213,6 +215,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   logo aparecerem), e duas luzes contornam as duas caixas juntas até se encontrarem (pedido do autor). Uma frente só (`front`) comanda tudo. Linha de
   2 px e luzes em cima da moldura: a versão grossa ele achou forte demais, quer sutil.
 - Gatilhos: Morgard = o aviso de buff apareceu; Serpen = o contador do topo subiu. Nos 3 s depois de a tela abrir, não há aviso.
+- Mortes quase juntas entram numa fila (`queue`), um aviso depois do outro. Antes, a segunda se perdia (o autor viu: Morgard e Serpen com 4 s de diferença).
 - `ui/monsters` é a arte do próprio jogo: `python tools/make_monsters.py` a tira do bundle.
 - Teste com a partida aberta: criar `teste_morgard.txt` ou `teste_serpen.txt` na pasta do log. Apagar depois.
 

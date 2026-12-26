@@ -54,6 +54,8 @@ pub struct PowerPlay {
     since: Option<Instant>,
     /// Aviso de monstro morto na tela: qual, lado, segundos e o último quadro.
     slain: Option<(Monster, usize, f32, Instant)>,
+    /// Mortes à espera do aviso que está na tela.
+    queue: Vec<(Monster, usize)>,
     /// Serpens de cada lado na última leitura do topo.
     serpens: [Option<u32>; 2],
     /// Logo de cada time, do save.
@@ -236,6 +238,10 @@ impl PowerPlay {
                 self.entering[s] = None;
             }
         }
+        if self.slain.is_none() && !self.queue.is_empty() {
+            let (monster, s) = self.queue.remove(0);
+            self.announce(ctx, t, monster, s);
+        }
         let Some((monster, s, time, last)) = self.slain else { return };
         slain::draw(ctx, t, monster, s, time);
         if time < slain::TIME {
@@ -256,8 +262,11 @@ impl PowerPlay {
             let count = ctx.ui_text(&format!("ingame.header.{side}_stat.serpen.value")).and_then(|v| v.trim().parse::<u32>().ok());
             // Só para teste: criar este arquivo conta como um Serpen a mais do azul.
             let count = count.map(|n| n + u32::from(s == 0 && data_dir().join("teste_serpen.txt").exists()));
-            if settled && self.slain.is_none() && killed(self.serpens[s], count) {
-                self.announce(ctx, t, Monster::Serpen, s);
+            if settled && killed(self.serpens[s], count) {
+                self.queue.push((Monster::Serpen, s));
+            } else if killed(count, self.serpens[s]) {
+                // Voltaram no tempo: essa morte ainda não aconteceu.
+                self.queue.retain(|q| *q != (Monster::Serpen, s));
             }
             self.serpens[s] = count;
             let game = format!("ingame.header.{side}_morgard_buff");
@@ -266,6 +275,7 @@ impl PowerPlay {
             if !real && !(fake && settled && s == 0) {
                 if self.active[s].take().is_some() {
                     ctx.ui_set_visible(&root, false);
+                    self.queue.retain(|q| *q != (Monster::Morgard, s));
                 }
                 continue;
             }
@@ -276,10 +286,8 @@ impl PowerPlay {
             if is_new(&self.active[s], real) {
                 self.active[s] = None;
                 log_line(&format!("power play {side}: aviso={text:?} falta={left:?} ouro={now:?}"));
-                // Um aviso de cada vez, e o do Morgard passa na frente do Serpen.
-                let announce = settled && !matches!(self.slain, Some((Monster::Morgard, ..)));
-                if announce {
-                    self.announce(ctx, t, Monster::Morgard, s);
+                if settled {
+                    self.queue.push((Monster::Morgard, s));
                 } else {
                     self.enter(ctx, t, s);
                 }
