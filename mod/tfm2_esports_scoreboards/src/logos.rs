@@ -281,6 +281,7 @@ fn hsv(c: Rgb) -> (f32, f32, f32) {
     (h * 60.0, if max > 0.0 { d / max } else { 0.0 }, max)
 }
 
+#[cfg(test)]
 fn hue(c: Rgb) -> f32 {
     hsv(c).0
 }
