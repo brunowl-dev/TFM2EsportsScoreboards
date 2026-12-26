@@ -10,20 +10,26 @@ use mod_api_stable::StableClient;
 
 use crate::focus::{clock_seconds, screen_second, team_gold};
 use crate::theme::{font, place, set, Theme};
+use crate::opening::COLORS;
 use crate::slain::{self, Monster};
 use crate::{data_dir, log_line, SIDES};
 
 const W: f32 = 210.0;
 const H: f32 = 62.0;
-/// Entrada, no estilo da abertura da barra: duas pontas caem juntas, abrem o quadro do meio para os lados, e
-/// cada peça cai no lugar. Fim de cada etapa e duração da queda das peças.
-const FALL: f32 = 0.15;
-const OPEN: f32 = 0.5;
+/// Entrada (pedido do autor): uma linha na cor do time desce e constrói o quadro de cima para baixo, as peças
+/// caem no lugar, e dois brilhos correm de ponta a ponta: um roxo e depois um na cor do time.
+const BUILD: f32 = 0.45;
 const DROP: f32 = 0.25;
-const TIP_W: f32 = 10.0;
+const TIP_H: f32 = 8.0;
 /// Peça, `y` final e quando começa a cair.
-const PIECES: [(&str, f32, f32); 5] = [("face", 4.0, OPEN), ("coin", 7.0, 0.56), ("gold", 4.0, 0.56), ("track", 31.0, 0.62), ("time", 27.0, 0.62)];
-const ENTER: f32 = 0.9;
+const PIECES: [(&str, f32, f32); 5] = [("face", 4.0, BUILD), ("coin", 7.0, 0.51), ("gold", 4.0, 0.51), ("track", 31.0, 0.57), ("time", 27.0, 0.57)];
+/// Fim da tarja se esticando.
+const STRIP: f32 = 0.75;
+/// Começo de cada brilho, quanto ele leva para atravessar o quadro e a largura.
+const GLINTS: [f32; 2] = [0.85, 1.3];
+const RUN: f32 = 0.45;
+const GLINT_W: f32 = 44.0;
+const ENTER: f32 = 1.75;
 /// Logo que a tela abre, um buff que já existia não é um Morgard que acabou de morrer.
 const SETTLE: Duration = Duration::from_secs(3);
 const BAR_W: f32 = 124.0;
@@ -59,31 +65,41 @@ fn ease(time: f32, from: f32, to: f32) -> f32 {
     1.0 - (1.0 - ((time - from) / (to - from)).clamp(0.0, 1.0)).powi(3)
 }
 
-/// Largura do quadro se abrindo.
-fn width(time: f32) -> f32 {
-    // Par, para o quadro abrir por igual para os dois lados.
-    ((TIP_W + (W / 2.0 - TIP_W) * ease(time, FALL, OPEN)).round()) * 2.0
+/// Altura do quadro se construindo.
+fn height(time: f32) -> f32 {
+    let k = (time / BUILD).clamp(0.0, 1.0);
+    (TIP_H + (H - TIP_H) * k * k * (3.0 - 2.0 * k)).round()
+}
+
+/// Começo e largura do brilho `i`, a partir da ponta de onde ele sai. Não passa das bordas do quadro.
+fn glint(i: usize, time: f32) -> (f32, f32) {
+    let front = (W + GLINT_W) * ((time - GLINTS[i]) / RUN).clamp(0.0, 1.0);
+    let start = (front - GLINT_W).clamp(0.0, W).round();
+    (start, front.min(W).round() - start)
 }
 
 /// Um quadro da entrada. Em `ENTER`, tudo está no lugar.
 fn draw_entry(ctx: &mut StableClient<'_>, t: &Theme, s: usize, time: f32) {
     let root = format!("ingame.header.sb_power_{}", SIDES[s]);
-    let w = width(time);
-    let y = (-H * (1.0 - ease(time, 0.0, FALL))).round();
-    place(ctx, &root, s, (home(t) + (W - w) / 2.0, y, w, H), "");
-    set(ctx, &format!("{root}.frame"), &format!("width: {}px;", w - 4.0));
-    set(ctx, &format!("{root}.bg"), &format!("width: {}px;", w - 8.0));
-    let tip = (TIP_W * (1.0 - ease(time, OPEN, OPEN + 0.2))).round();
-    for i in 0..2 {
-        set(ctx, &format!("{root}.tip{i}"), &format!("width: {tip}px;"));
-    }
+    let h = height(time);
+    place(ctx, &root, s, (home(t), 0.0, W, h), "");
+    set(ctx, &format!("{root}.frame"), &format!("height: {}px;", h - 4.0));
+    set(ctx, &format!("{root}.bg"), &format!("height: {}px;", h - 8.0));
+    let tip = (TIP_H * (1.0 - ease(time, BUILD, BUILD + 0.2))).round();
+    set(ctx, &format!("{root}.tip"), &format!("height: {tip}px;"));
     for (node, y, start) in PIECES {
         // Antes da hora, acima da tela.
         let y = if time < start { -100.0 } else { (y - 40.0 * (1.0 - ease(time, start, start + DROP))).round() };
         set(ctx, &format!("{root}.{node}"), &format!("y: {y}px;"));
     }
-    set(ctx, &format!("{root}.strip"), &format!("width: {}px;", ((W - 8.0) * ease(time, OPEN, 0.75)).round()));
-    ctx.ui_set_visible(&format!("{root}.strip.title"), time >= 0.75);
+    set(ctx, &format!("{root}.strip"), &format!("width: {}px;", ((W - 8.0) * ease(time, BUILD, STRIP)).round()));
+    ctx.ui_set_visible(&format!("{root}.strip.title"), time >= STRIP);
+    for i in 0..GLINTS.len() {
+        let (x, w) = glint(i, time);
+        let node = format!("{root}.glint{i}");
+        set(ctx, &node, &format!("x: {}px; width: {w}px;", if s == 0 { x } else { -x }));
+        ctx.ui_set_visible(&node, w > 0.0);
+    }
 }
 
 pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
@@ -93,7 +109,20 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
             font(size)
         )
     };
-    for side in SIDES {
+    for (s, side) in SIDES.iter().enumerate() {
+        let color = COLORS[s];
+        // Correm da borda da tela para o placar, com a frente mais clara.
+        let glints: String = ["#b06cff", color]
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                format!(
+                    r##"#glint{i}:color {{ visible: false; anchor_x: {s}; pivot_x: {s}; width: 0px; height: 100%; color: {c}90; ignore_event: true;
+    #lit:color {{ anchor_x: {front}; pivot_x: {front}; width: 4px; height: 100%; color: #ffffffd0; ignore_event: true; }} }} "##,
+                    front = 1 - s
+                )
+            })
+            .collect();
         let source = format!(
             r##"sb_power_{side}:empty {{ visible: false; ignore_event: true;
   #edge:color {{ width: 100%; height: 100%; color: #06070bff; ignore_event: true; }}
@@ -110,8 +139,8 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
   #strip:color {{ x: 4px; y: 38px; width: {}px; height: 20px; color: #2a1a48ff; ignore_event: true;
     {title}
   }}
-  #tip0:color {{ width: 0px; height: 100%; color: #c08cffff; ignore_event: true; }}
-  #tip1:color {{ anchor_x: 1; pivot_x: 1; width: 0px; height: 100%; color: #c08cffff; ignore_event: true; }}
+  #tip:color {{ anchor_y: 1; pivot_y: 1; width: 100%; height: 0px; color: {color}ff; ignore_event: true; }}
+  {glints}
 }}"##,
             W - 4.0,
             W - 8.0,
@@ -271,9 +300,12 @@ mod tests {
 
     #[test]
     fn entry_ends_in_place() {
-        assert_eq!((width(0.0), width(FALL), width(OPEN), width(ENTER)), (TIP_W * 2.0, TIP_W * 2.0, W, W));
-        assert!(PIECES.iter().all(|(_, _, start)| *start >= OPEN && start + DROP <= ENTER));
-        assert_eq!(ease(ENTER, OPEN, 0.75), 1.0);
+        assert_eq!((height(0.0), height(BUILD), height(ENTER)), (TIP_H, H, H));
+        assert!(PIECES.iter().all(|(_, _, start)| *start >= BUILD && start + DROP <= ENTER) && STRIP <= ENTER);
+        for i in 0..GLINTS.len() {
+            assert_eq!((glint(i, GLINTS[i]).1, glint(i, ENTER).1), (0.0, 0.0));
+            assert!((0..200).map(|n| glint(i, n as f32 / 100.0)).all(|(x, w)| x >= 0.0 && w >= 0.0 && x + w <= W));
+        }
     }
 
     #[test]

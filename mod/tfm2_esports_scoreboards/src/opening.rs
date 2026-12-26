@@ -18,7 +18,7 @@ const SETTLE: f32 = 0.15;
 pub const TIME: f32 = RUN + DROP;
 
 /// Iguais em todos os visuais, a pedido do autor.
-const COLORS: [&str; 2] = ["#3f6bff", "#f0404f"];
+pub const COLORS: [&str; 2] = ["#3f6bff", "#f0404f"];
 
 /// Metade da placa do meio, na tela.
 const PLATE_W: f32 = 88.0;
