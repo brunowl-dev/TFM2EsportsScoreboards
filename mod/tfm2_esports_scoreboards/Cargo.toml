@@ -1,0 +1,15 @@
+[package]
+name = "tfm2_esports_scoreboards"
+version = "0.3.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Copiado de <jogo>/mod-sdk-stable/mod-api-stable pelo install.bat.
+mod-api-stable = { path = "../mod-api-stable" }
+
+[profile.release]
+opt-level = 3
+lto = true

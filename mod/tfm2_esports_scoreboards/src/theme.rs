@@ -1,0 +1,334 @@
+//! Visuais (themes.tsv) e o topo do placar. As cores saem da tabela; a barra e os logos, das
+//! imagens geradas em tools/. Tudo em pixels fixos: serve igual para `ingame` e `ingame_c`.
+
+use std::sync::LazyLock;
+
+use mod_api_stable::StableClient;
+
+use crate::{log_line, LANES, SIDES};
+
+/// Fora do vetor de cores por lado: azul = 0, vermelho = 1.
+pub struct Theme {
+    pub id: &'static str,
+    pub event: &'static str,
+    pub width: f32,
+    pub tag: [&'static str; 2],
+    pub num: [&'static str; 2],
+    pub icon: [&'static str; 2],
+    pub side: [&'static str; 2],
+    pub lead: [&'static str; 2],
+    pub lead_bg: [&'static str; 2],
+    pub panel: &'static str,
+    pub line: &'static str,
+    /// Quadrados da série: mapa vencido (por lado), contorno e fundo do vazio.
+    pub won: [&'static str; 2],
+    pub slot: &'static str,
+    pub slot_bg: &'static str,
+    /// `condensed` (letra estreita, do mod) ou `bold` (a do jogo).
+    font: &'static str,
+    /// Fundo do cabeçalho do bloco do jogador em foco.
+    pub head: &'static str,
+}
+
+impl Theme {
+    /// Propriedade `font` dos nossos textos e dos números do topo.
+    pub fn font(&self) -> String {
+        let owner = if self.font == "bold" { "base" } else { crate::MOD_ID };
+        format!(r#"font: "asset/{owner}/font/set/{}";"#, self.font)
+    }
+}
+
+pub static THEMES: LazyLock<Vec<Theme>> = LazyLock::new(|| {
+    include_str!("themes.tsv")
+        .lines()
+        .skip(1)
+        .filter_map(|l| {
+            let c: [&'static str; 23] = l.split('\t').collect::<Vec<_>>().try_into().ok()?;
+            Some(Theme {
+                id: c[0],
+                event: c[1],
+                width: c[2].parse().ok()?,
+                tag: [c[3], c[4]],
+                num: [c[5], c[6]],
+                icon: [c[7], c[8]],
+                side: [c[9], c[10]],
+                lead: [c[11], c[12]],
+                lead_bg: [c[13], c[14]],
+                panel: c[15],
+                line: c[16],
+                won: [c[17], c[18]],
+                slot: c[19],
+                slot_bg: c[20],
+                font: c[21],
+                head: c[22],
+            })
+        })
+        .collect()
+});
+
+/// `theme=<id>` do config.ini, gravado pelo exe. Sem arquivo ou com id desconhecido: o primeiro.
+pub fn theme_index(config: &str) -> usize {
+    config
+        .lines()
+        .filter_map(|l| l.trim_start_matches('\u{feff}').split_once('='))
+        .find(|(k, _)| k.trim() == "theme")
+        .and_then(|(_, v)| THEMES.iter().position(|t| t.id == v.trim()))
+        .unwrap_or(0)
+}
+
+/// Aplica propriedades e registra no log só o que o jogo recusou.
+pub fn set(ctx: &mut StableClient<'_>, path: &str, props: &str) {
+    if !ctx.ui_set_properties(path, props) {
+        log_line(&format!("recusado {path}: {props}"));
+    }
+}
+
+/// Posiciona um nó a `x` pixels da borda de fora do lado dele (espelha o vermelho).
+pub fn place(ctx: &mut StableClient<'_>, path: &str, side: usize, r: (f32, f32, f32, f32), extra: &str) {
+    let (x, y, w, h) = r;
+    let x = if side == 0 { x } else { -x };
+    set(
+        ctx,
+        path,
+        &format!("anchor_x: {side}; pivot_x: {side}; anchor_y: 0; pivot_y: 0; x: {x}px; y: {y}px; width: {w}px; height: {h}px; {extra}"),
+    );
+}
+
+/// Placar de abates e relógio: brancos em todas as transmissões.
+const WHITE: &str = "#f4f4f4ff";
+const ROW1: f32 = 40.0;
+pub const HEIGHT: f32 = 62.0;
+pub const NAME_X: f32 = 64.0;
+
+pub fn name_width(t: &Theme) -> f32 {
+    146.0 + extra(t) * 0.5
+}
+
+/// Sobra de cada lado em relação à barra comum, de 900 px.
+fn extra(t: &Theme) -> f32 {
+    t.width / 2.0 - 450.0
+}
+
+/// Cria os nós próprios do topo. A barra é filha do `blue_bar`, o primeiro nó do header, para
+/// ser desenhada atrás de tudo.
+pub fn spawn_header(ctx: &mut StableClient<'_>, mod_id: &str) {
+    let ok = ctx.ui_spawn_source(
+        "ingame.header.blue_bar",
+        &format!(
+            r#"sb_bar:image {{ width: 900px; height: {HEIGHT}px; sample_linear: true; ignore_event: true; source: "asset/{mod_id}/aseprite_resources/ui/bars"; rect_tag: "worlds"; }}"#
+        ),
+    );
+    log_line(&format!("barra: {ok}"));
+    for side in SIDES {
+        for (name, size) in [("name", 20), ("sub", 12)] {
+            ctx.ui_spawn_source(
+                "ingame.header",
+                &format!(r#"sb_{name}_{side}:label {{ @"asset/base/style/main#bold_label"; size: {size}; align_y: Center; text: ""; ignore_event: true; }}"#),
+            );
+        }
+        ctx.ui_spawn_source(
+            "ingame.header",
+            &format!(
+                r##"sb_lead_{side}:empty {{ visible: false; ignore_event: true;
+  #bg:color {{ width: 100%; height: 100%; color: #00000000; ignore_event: true; }}
+  #t:label {{ @"asset/base/style/main#bold_label"; width: 100%; height: 100%; size: 11; align_x: Center; align_y: Center; text: ""; ignore_event: true; }} }}"##
+            ),
+        );
+    }
+}
+
+pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
+    let h = "ingame.header";
+    let bar_x = 960.0 - t.width / 2.0;
+    let half = t.width / 2.0;
+    let e = extra(t);
+    set(ctx, h, "color: #00000000;");
+    set(ctx, &format!("{h}.blue_bar"), "color: #00000000;");
+    set(ctx, &format!("{h}.red_bar"), "color: #00000000;");
+    set(
+        ctx,
+        &format!("{h}.blue_bar.sb_bar"),
+        &format!(
+            r#"x: {bar_x}px; y: 0px; width: {}px; height: {HEIGHT}px; source: "asset/{mod_id}/aseprite_resources/ui/bars"; rect_tag: "{}";"#,
+            t.width, t.id
+        ),
+    );
+    // O jogo volta a mostrar as espadas a cada quadro: ficam fora da tela.
+    set(ctx, &format!("{h}.battle"), "y: -300px;");
+    let font = t.font();
+    set(ctx, &format!("{h}.game_time"), &format!("y: {ROW1}px; width: 90px; height: 22px; color: #00000000;"));
+    set(ctx, &format!("{h}.game_time.value"), &format!("size: 16; color: {WHITE}; {font}"));
+
+    for (s, side) in SIDES.iter().enumerate() {
+        let (near, far) = if s == 0 { ("Left", "Right") } else { ("Right", "Left") };
+        let info = format!("{h}.{side}_info");
+        place(ctx, &info, s, (bar_x, 0.0, half, HEIGHT), "");
+        place(ctx, &format!("{info}.logo"), s, (26.0, 4.0, 32.0, 32.0), "");
+        // O nome original sai da tela (o nosso usa a sigla), mas não some: os sets são filhos dele
+        // e o EsportsNames lê o texto.
+        place(ctx, &format!("{info}.team_name"), s, (0.0, -300.0, 300.0, 40.0), "");
+        place(ctx, &format!("{info}.team_name.sets"), s, (10.0, 303.0, 8.0, 34.0), "child_type: TopToBottom { spacing: 2px; }");
+
+        let stat = format!("{h}.{side}_stat");
+        place(ctx, &stat, s, (bar_x, 0.0, half, HEIGHT), "");
+        for (name, x, y, icon, size, w) in [
+            ("tower", 216.0 + e * 0.75, 7.0, 18.0, 19, 28.0),
+            ("gold", 274.0 + e * 0.8, 4.0, 18.0, 20, 70.0),
+            ("serpen", 216.0 + e * 0.75, ROW1, 15.0, 14, 28.0),
+            ("morgard", 274.0 + e * 0.8, ROW1, 15.0, 14, 28.0),
+        ] {
+            let height = if y < ROW1 { 24.0 } else { 22.0 };
+            place(ctx, &format!("{stat}.{name}"), s, (x, y, w + 23.0, height), "");
+            place(
+                ctx,
+                &format!("{stat}.{name}.icon"),
+                s,
+                (0.0, (height - icon) / 2.0, icon, icon),
+                &format!("color: {};", t.icon[s]),
+            );
+            place(
+                ctx,
+                &format!("{stat}.{name}.value"),
+                s,
+                (23.0, 0.0, w, height),
+                &format!("size: {size}; align_x: {near}; color: {}; {font}", t.num[s]),
+            );
+        }
+        place(
+            ctx,
+            &format!("{stat}.kill"),
+            s,
+            (half - 76.0 - e * 0.1, 3.0, 50.0, 34.0),
+            &format!("size: 30; align_x: {far}; color: {WHITE}; {font}"),
+        );
+
+        // Aviso do Morgard: fora da tela, porque o powerplay.rs mostra o nosso.
+        place(ctx, &format!("{h}.{side}_morgard_buff"), s, (bar_x - 220.0, -300.0, 210.0, 32.0), "");
+        place(
+            ctx,
+            &format!("{h}.sb_lead_{side}"),
+            s,
+            (bar_x + 274.0 + e * 0.8 + 21.0, 27.0, 46.0, 12.0),
+            "",
+        );
+        set(ctx, &format!("{h}.sb_lead_{side}.bg"), &format!("color: {};", t.lead_bg[s]));
+        set(ctx, &format!("{h}.sb_lead_{side}.t"), &format!("color: {}; {font}", t.lead[s]));
+    }
+}
+
+/// Nome (sigla ou nome inteiro) e linha de baixo (liga e seed, se houver).
+pub fn write_name(ctx: &mut StableClient<'_>, t: &Theme, s: usize, name: &str, sub: &str) {
+    let bar_x = 960.0 - t.width / 2.0;
+    let w = name_width(t);
+    let side = SIDES[s];
+    let align = if s == 0 { "Left" } else { "Right" };
+    let (y, h) = if sub.is_empty() { (4.0, 32.0) } else { (2.0, 22.0) };
+    let size = font_size(name, w, if sub.is_empty() { 26.0 } else { 21.0 });
+    let font = t.font();
+    let path = format!("ingame.header.sb_name_{side}");
+    place(ctx, &path, s, (bar_x + NAME_X, y, w, h), &format!("size: {size}; align_x: {align}; color: {}; {font}", t.tag[s]));
+    ctx.ui_set_text(&path, name);
+    let path = format!("ingame.header.sb_sub_{side}");
+    let size = font_size(sub, w, 12.0);
+    place(ctx, &path, s, (bar_x + NAME_X, 23.0, w, 14.0), &format!("size: {size}; align_x: {align}; color: #dcdcdcff; {font}"));
+    ctx.ui_set_text(&path, sub);
+}
+
+/// Maior fonte (até `max`) em que o texto cabe em uma linha, por estimativa da largura da letra.
+fn font_size(text: &str, width: f32, max: f32) -> u32 {
+    let n = text.chars().map(|c| if c.is_ascii() { 0.6 } else { 1.0 }).sum::<f32>().max(1.0);
+    (width / n).min(max).max(8.0) as u32
+}
+
+/// "T1 LCK #3" com o time "T1" = ("T1", "LCK #3"). A sigla, se houver, substitui o nome.
+pub fn split_name(label: &str, team: Option<&str>, tag: Option<&str>) -> (String, String) {
+    let label = label.trim();
+    let (base, sub) = match team.and_then(|t| label.strip_prefix(t)) {
+        Some(rest) => (&label[..label.len() - rest.len()], rest.trim()),
+        None => (label, ""),
+    };
+    // O jogo deixa espaço duplo entre a liga e o seed.
+    let sub = sub.split_whitespace().collect::<Vec<_>>().join(" ");
+    (tag.unwrap_or(base).trim().to_string(), sub)
+}
+
+/// "24.9K" = 24900.
+pub fn parse_gold(s: &str) -> Option<f32> {
+    let s = s.trim();
+    match s.strip_suffix(['K', 'k']) {
+        Some(n) => n.trim().parse::<f32>().ok().map(|v| v * 1000.0),
+        None => s.parse().ok(),
+    }
+}
+
+/// Lado na frente em ouro e o texto da vantagem ("+2.8K").
+pub fn gold_lead(blue: &str, red: &str) -> Option<(usize, String)> {
+    let diff = parse_gold(blue)? - parse_gold(red)?;
+    // O placar só mostra centenas: menos que isso é arredondamento.
+    (diff.abs() >= 99.0).then(|| (usize::from(diff < 0.0), format!("+{:.1}K", diff.abs() / 1000.0)))
+}
+
+/// Cor de fundo dos campeões nos dois painéis de rotas. false = as linhas ainda não existem.
+pub fn paint_rows(ctx: &mut StableClient<'_>, t: &Theme) -> bool {
+    let panels = ["ingame.wide_data.player_info", "ingame.player_info"];
+    if !panels.iter().all(|p| ctx.ui_exists(&format!("{p}.support.red_player.champion"))) {
+        return false;
+    }
+    for p in panels {
+        for lane in LANES {
+            for (s, side) in SIDES.iter().enumerate() {
+                set(ctx, &format!("{p}.{lane}.{side}_player.champion"), &format!("color: {};", t.side[s]));
+            }
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_theme_is_complete() {
+        let rows = include_str!("themes.tsv").lines().count() - 1;
+        assert_eq!((THEMES.len(), rows), (8, 8));
+        let bars = include_str!("../aseprite_resources/ui/bars#data.sprite_sheet");
+        let logos = include_str!("../aseprite_resources/ui/logos#data.sprite_sheet");
+        for t in THEMES.iter() {
+            let tag = format!("\"{}\"", t.id);
+            assert!(bars.contains(&tag) && logos.contains(&tag), "sem imagem: {}", t.id);
+            let pairs = [t.tag, t.num, t.icon, t.side, t.lead, t.lead_bg, [t.panel, t.line], t.won, [t.slot, t.slot_bg]];
+            for c in pairs.iter().flatten() {
+                assert!(c.len() == 9 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit()), "{c}");
+            }
+            assert!(["bold", "condensed"].contains(&t.font) && t.head.len() == 9, "{}", t.id);
+            assert!(logos.contains(&format!("\"{}_s\"", t.id)));
+            // Nome, torres e ouro não se sobrepõem.
+            let e = extra(t);
+            assert!(NAME_X + name_width(t) <= 216.0 + e * 0.75);
+            assert!(274.0 + e * 0.8 + 93.0 <= t.width / 2.0 - 76.0 - e * 0.1 + 10.0, "{}", t.id);
+        }
+    }
+
+    #[test]
+    fn config_picks_theme() {
+        assert_eq!(THEMES[theme_index("\u{feff}theme = lck\r\n")].id, "lck");
+        assert_eq!(theme_index(""), 0);
+        assert_eq!(theme_index("theme=nada"), 0);
+    }
+
+    #[test]
+    fn names_and_gold() {
+        let s = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(split_name("T1", Some("T1"), None), s("T1", ""));
+        assert_eq!(split_name("KaBuM! IDL  #6", Some("KaBuM! IDL"), Some("KBM")), s("KBM", "#6"));
+        assert_eq!(split_name("MAWAI Esports CBLOL #3", Some("MAWAI Esports"), None), s("MAWAI Esports", "CBLOL #3"));
+        assert_eq!(split_name("Time X", None, None), s("Time X", ""));
+        assert_eq!(gold_lead("38.0K", "35.2K"), Some((0, "+2.8K".into())));
+        assert_eq!(gold_lead("980", "1.3K"), Some((1, "+0.3K".into())));
+        assert_eq!(gold_lead("1.3K", "1.3K"), None);
+        assert_eq!(gold_lead("?", "1.3K"), None);
+        assert_eq!(font_size("T1", 146.0, 23.0), 23);
+        assert!(font_size("Movistar KOI Academy", 146.0, 23.0) <= 12);
+    }
+}

@@ -1,0 +1,8 @@
+# conteúdo do jogo e prints de transmissão: não publicar
+original/
+referencias/
+target/
+*.exe
+mod/mod-api-stable/
+# gerado por uma extensão do VS Code
+.github/modernize/

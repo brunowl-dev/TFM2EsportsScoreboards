@@ -1,0 +1,142 @@
+# TFM2 Esports Scoreboards — contexto para o Claude Code
+
+Mod para **Teamfight Manager 2** que troca o visual do placar da partida pelo estilo de
+transmissões de LoL (Mundial, LEC, LCK, LPL). O jogador escolhe o placar em um `.exe`.
+Mod separado do `../EsportsNames` (tags e nomes de ligas): ler o CLAUDE.md dele para as regras da
+API, o install e a publicação no Workshop.
+
+Repositório: https://github.com/brunowl-dev/TFM2EsportsScoreboards
+
+**Modo: vibecoding** (decidido pelo autor em 2026-12-25): o Claude implementa tudo; perguntar só o que
+for decisão do autor.
+
+## Estado (2026-12-25)
+
+v0.3.0: logos oficiais no centro do topo, bloco de foco refeito na proporção das transmissões, ícones de skill
+com recarga e Morgard Power Play. Passa nos testes, mas **falta testar no jogo**. Log de cada passo:
+`%APPDATA%\TFM2EsportsScoreboards\mod.log` (linhas `recusado` = propriedade que o jogo não aceitou).
+
+Visto nos prints da v0.2.0 (Worlds, LCK, LEC): barra, câmeras seguindo o foco, troca de visual com a partida
+aberta. Corrigido por causa deles: espadas do jogo por cima do símbolo (o jogo religa a visibilidade: mover para
+fora da tela), chat em cima dos botões de câmera (o jogo ignora o `x`), logos sem proporção.
+
+Confirmado no jogo (v0.1.0): `ui_set_properties` move e recolore o header; imagem própria aparece;
+`ui_set_team_logo` desenha as fotos; câmeras coladas no painel de 6 itens; fundo preto; "Hide Info UI";
+segunda partida sem fechar o jogo; rosto do campeão e nome centralizado.
+
+Falta conferir: tudo da v0.3.0, quadrados da série (nenhuma linha `serie:` no log; ver as linhas `origem:`), câmeras com 4 itens, `ingame_c`, resoluções diferentes de 1920x1080.
+
+## Visuais
+
+- `src/themes.tsv`: uma linha por visual, com as cores. Usada pela DLL, pelo exe e por `tools/`.
+- `tools/make_bars.py` desenha as barras; `tools/make_logos.ps1` põe o símbolo no meio delas e monta os quadros
+  do evento (720x262). Rodar sempre os dois, nesta ordem.
+- Símbolos oficiais: `referencias/simbolos/<id>.png`, de `static.lolesports.com/leagues/`. Letreiros: recortes das
+  referências, ampliados e com a borda refeita. LCS e LEC: arquivos do autor em `referencias/logos`.
+- Fonte `condensed` (`font/set/condensed.font_set`): Roboto Condensed do próprio jogo. LCK e LCP usam a `bold`.
+- `theme.rs` = topo; `series.rs` = quadrados da série; `focus.rs` = bloco do jogador em foco; `powerplay.rs` = Morgard; `lib.rs` = câmeras e ciclo da tela.
+- A barra é filha do `ingame.header.blue_bar` (primeiro nó do header) para ficar atrás dos textos.
+- O `team_name` original vai para fora da tela, mas continua visível: os sets são filhos dele e o
+  EsportsNames lê o texto. A sigla do topo sai do label do jogador ("GEN Kiin" menos "Kiin").
+- Quadrados da série (`series.rs`): `need_win` quadrados por lado, preenchidos a cada mapa vencido (brancos; no
+  CBLOL, a cor do lado). `sim_origin` dá a partida e o mapa; os vencedores saem de `replays` da partida e de
+  `blue_team_id`/`blue_team_win` do `MatchReplay`. Se a conta não fecha, ficam os quadrados do jogo.
+- `config.ini` (`theme=<id>`) é relido a cada 0,5 s: o visual troca com a partida aberta.
+
+## Jogador em foco
+
+- **A API não informa quem a câmera segue** (conferido no SDK 0.8.0). O Champion Panel lê isso com um gancho
+  na memória do jogo; não fazer: quebra a cada atualização.
+- Escolha manual (clique no botão de câmera, F1 a F10) é exata. Na automática é estimativa: rota com mais
+  abates e vida perdida perto do relógio da tela (`action_at`), segurando 5 s. Sem ação, reveza a cada 8 s.
+- As câmeras mostram sempre a rota do jogador em foco, nos dois times (pedido do autor).
+- Dados: a simulação roda à frente da tela; `SNAPS` guarda um retrato por segundo e a tela lê pelo relógio.
+  A vida é ao vivo, pela largura de `hp_bg.hp_bar` do botão de câmera.
+- O bloco tem 257 px de altura e passa do topo das câmeras: é o que dá ao logo a proporção das transmissões.
+- Ícones de skill: `UI_aseprite/skill_icon`, tags `<campeão>_0` (skill 1), `_1` (skill 2) e `_2` (ultimate). Ordem
+  deduzida pelas imagens: conferir no jogo. `src/skill_icons.txt` lista os campeões que têm; os outros mostram letras.
+- O chat vai para acima dos botões de câmera na visão ampla, porque o bloco cobre o lugar dele.
+
+## Morgard Power Play
+
+- Pedido do autor: como o Baron Power Play, com o logo da Red Bull (`referencias/patrocinio`, recorte do print dele).
+- O aviso do jogo (`<lado>_morgard_buff`) sai da tela, mas dá o tempo que falta e quando o buff acaba.
+- Números: vantagem ganha sobre o adversário e ouro feito pelo time, desde que o buff apareceu na tela.
+- Teste sem esperar o Morgard: criar `teste_morgard.txt` na pasta do log (o azul finge ter o buff).
+
+## Câmeras dos jogadores (pedido do autor)
+
+Nas transmissões, dois quadros ao lado do painel de baixo mostram o jogador de cada time. A maioria
+dos placares deve ter. No mod:
+
+- Um quadro por time, com a mesma rota dos dois lados: a do jogador em foco (ver "Jogador em foco").
+- Conteúdo: a foto do jogador na database; sem foto, o ícone do campeão que ele está jogando.
+- Foto: `face.custom_image` do registro `Athlete` (`custom:custom_athlete_face/0`) via `ui_set_team_logo`.
+- Fundo preto sólido e nome do save, sem a tag do EsportsNames (pedidos do autor).
+- Sem foto: rosto do campeão (`ui_set_champion_icon`, 14x14 px no sprite) subindo e descendo 1 pixel.
+  Pedir sempre na escala 2 e ampliar o nó depois: a posição do rosto (`asset/base/style/champion_view`) está em
+  pixels da escala 2, e em outra escala o recorte pega o corpo.
+- Posição: medida com `ui_node_rect` de `ingame.wide_data.player_info` e `ingame.wide_bottom`, nunca fixa. O
+  Riot Items (Workshop 3739568852, 6 itens) alarga o painel de x=616/l=689 para x=555/l=810; o `ingame_c`
+  usa x=512/l=896. No primeiro quadro visível o retângulo vem zerado: esperar.
+- Teste sem foto: com `teste_sem_foto.txt` na pasta do log, o lado vermelho finge não ter fotos.
+- Boneco pixelado: não feito. O jogo o desenha num nó `canvas` (`#face:canvas`). O registro só tem os números das peças (`hair`, `hair_color`, `glasses`,
+  `top_color`...), a API não tem função para desenhá-lo e o jogo recolore com shader.
+- Técnicos: não feito. O autor quer; falta achar o registro deles (provável `Staff`, com o mesmo `face`).
+- Só aparecem na visão ampla (`ingame.wide_data` visível): na normal não há espaço ao lado do painel.
+
+## Referência do Mundial 2026 (print do autor)
+
+- Topo: barra central estreita em 2 linhas. Linha 1: logo, sigla, liga e seed, torres, ouro, placar de
+  kills no meio. Linha 2: rotas/objetivos, tempo de jogo no centro.
+- Baixo: painel com as 5 rotas, itens, KDA, CS e diferença de ouro no meio; câmeras dos dois lados;
+  minimapa à direita; bloco com o logo do evento à esquerda.
+- A diferença de ouro por rota já existe no jogo: `ingame.player_info.<rota>.diff.gold_diff`.
+
+## O que as 8 referências têm em comum
+
+Worlds, MSI, CBLOL, LCP, LCS, LEC e LPL usam **a mesma estrutura** (a do Mundial, acima): mudam cores,
+fonte, logo do evento e detalhes (seed ou não, linha de rotas). Plano: um layout base + um tema por liga.
+
+- Só a **LCK** é diferente: barra do topo mais larga, em degradê roxo/rosa; painel de baixo mais
+  estreito, com título e a diferença de ouro entre os ícones dos campeões; retratos nas laterais.
+- Cor dos lados: Worlds e MSI azul/vermelho; CBLOL e LEC pintam o fundo de cada lado com outra cor
+  (CBLOL preto/laranja, LEC verde-água/laranja).
+- A vantagem de ouro (`+2.8K`) aparece embaixo do ouro do time que está na frente.
+
+## Pastas
+
+- `referencias/<liga>/`: prints das transmissões, trazidos pelo autor (fora do git).
+- `mod/tfm2_esports_scoreboards/`: o mod (Rust). `install.bat` testa, compila e instala no jogo.
+- `editor/`: o seletor (C# 5, WinForms), compilado pelo `build.bat` direto na pasta do mod.
+- `original/`: layouts do jogo (fora do git). Gerar com `python tools/extract_layout.py`.
+
+## Arquitetura
+
+- A DLL aplica o placar com a partida aberta: `ui_set_properties` move e recolore os nós do jogo e
+  `ui_spawn_source` cria os nossos. O exe só grava o `config.ini`.
+- Motivo: não substitui o `ingame.ui`, então não disputa o arquivo com o `riot_items_tfm2`, que faz isso.
+
+## Mod de referência: Champion Panel (Workshop 3851587806)
+
+Interface estilo Dota 2, DLL nativa, sem override de layout (só da imagem `gauge`). Visto pelos
+arquivos e pelos textos dentro da DLL (não há código-fonte):
+
+- Imagem própria = par `nome#sheet.png` + `nome#data.sprite_sheet` em `aseprite_resources/ui/`. O
+  `.sprite_sheet` é JSON: `{"images": {"tag": {"x","y","w","h"}}}`, com valores de 0 a 1 relativos
+  ao PNG. No `.ui`: `source: "asset/<mod_id>/aseprite_resources/ui/nome"; rect_tag: "tag";`.
+- Fonte própria: `font/*.ttf` + `font/set/*.font_set`, usada como `asset/<mod_id>/font/set/nome`.
+- Os valores (kills, ouro, tempo, sets) parecem vir dos labels originais de `ingame.header`, com os
+  nós originais escondidos.
+- Também redesenha o topo: não dá para usar junto com o nosso. Avisar na página do Workshop.
+- Usar só como referência técnica: não copiar arte nem código.
+
+## Regras
+
+- Não remover nem renomear nós originais: o jogo e o EsportsNames os acham pelo caminho
+  (`ingame.header.blue_info.team_name` etc.). Para sumir com um, usar `visible: false`.
+- Existem `ingame.ui` (header de 50px) e `ingame_c.ui` (60px, fontes maiores), com os mesmos ids de
+  topo. Não se sabe quando o jogo usa cada um: o placar tem que funcionar nos dois.
+- As barras são arte própria. Os logos oficiais dos campeonatos e o da Red Bull entram a pedido do autor
+  (2026-12-25; antes a regra era não usar). Rever isso antes de publicar no Workshop.
+- O autor liberou commits e pushes quando fizer sentido (2026-12-25). Usar o e-mail noreply do GitHub.

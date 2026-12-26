@@ -1,0 +1,9 @@
+id	event	width	tag_b	tag_r	num_b	num_r	icon_b	icon_r	side_b	side_r	lead_b	lead_r	leadbg_b	leadbg_r	panel	line	won_b	won_r	slot	slotbg	font	head
+worlds	WORLDS	900	#2e97f2ff	#ea3a40ff	#efeae0ff	#efeae0ff	#a39b8cff	#a39b8cff	#2486e8ff	#e0303aff	#efeae0ff	#efeae0ff	#1c62b0ff	#b02630ff	#0b0c10ff	#302d28ff	#f4f4f4ff	#f4f4f4ff	#ffffff4a	#00000000	condensed	#050506ff
+msi	MSI	900	#2f93ebff	#e6353cff	#f2f2f2ff	#f2f2f2ff	#97999eff	#97999eff	#2f7fe0ff	#dc3038ff	#ffffffff	#ffffffff	#2466b8ff	#d22f36ff	#0d1016ff	#2a2f3aff	#f4f4f4ff	#f4f4f4ff	#ffffff4a	#00000000	condensed	#050506ff
+lck	LCK	1080	#ffffffff	#ffffffff	#ece8ffff	#ece8ffff	#7f7bffff	#f0588cff	#5a50e0ff	#d0418cff	#a9a6ffff	#ff78a8ff	#00000000	#00000000	#170d38ff	#35236bff	#f4f4f4ff	#f4f4f4ff	#1d1247ff	#1d1247ff	bold	#0a1413ff
+lpl	LPL	900	#ffffffff	#ffffffff	#ffffffff	#ffffffff	#9a948bff	#9a948bff	#7da2f5ff	#ea4a34ff	#8fb0ffff	#ff6a50ff	#00000000	#00000000	#08090cff	#2b2d33ff	#f4f4f4ff	#f4f4f4ff	#ffffff45	#00000000	condensed	#0d1214ff
+lec	LEC	900	#ffffffff	#ffffffff	#ffffffff	#ffffffff	#ffffffff	#ffffffff	#22c4b0ff	#ef8230ff	#06221fff	#2a1202ff	#21dcc0ff	#ff9a45ff	#0c1524ff	#24505aff	#f4f4f4ff	#f4f4f4ff	#ffffffe0	#00000030	condensed	#2f8f93ff
+lcs	LCS	900	#4aa6e6ff	#cdb186ff	#ffffffff	#ffffffff	#f0f0f0ff	#f0f0f0ff	#2f8ad0ff	#c9a878ff	#ffffffff	#ffffffff	#00000000	#00000000	#090b0fff	#29303aff	#f4f4f4ff	#f4f4f4ff	#ffffff45	#00000000	condensed	#050506ff
+lcp	LCP	900	#ffffffff	#ffffffff	#7fb0eaff	#f2683cff	#6f9fdcff	#ee6236ff	#6a9be0ff	#ee6236ff	#0d1a2cff	#2a0e04ff	#7fb0eaff	#f2683cff	#0e1013ff	#2c3038ff	#f4f4f4ff	#f4f4f4ff	#ffffffd0	#00000030	bold	#050506ff
+cblol	CBLOL	900	#ffffffff	#ffffffff	#f4f4f4ff	#f4f4f4ff	#ffffffff	#ffffffff	#c4c6caff	#ff6a14ff	#ffffffff	#ffb070ff	#00000000	#00000000	#0b0b0dff	#2e2c2aff	#c4c6caff	#ff6a14ff	#ffffff4a	#00000000	condensed	#050506ff

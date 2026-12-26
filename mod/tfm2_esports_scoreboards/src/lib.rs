@@ -1,0 +1,636 @@
+//! TFM2 Esports Scoreboards: placar da partida no estilo das transmissões de LoL.
+//!
+//! `theme` cuida dos visuais e do topo; `focus`, do bloco do jogador em foco; aqui ficam as
+//! câmeras dos jogadores, que trocam de rota sozinhas, e o ciclo da tela da partida.
+//! O que acontece vai para %APPDATA%\TFM2EsportsScoreboards\mod.log.
+
+mod focus;
+mod powerplay;
+mod series;
+mod theme;
+
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use theme::{set, THEMES};
+
+use mod_api_stable::{
+    declare_stable_mod, RecordKindV1, SimOriginKindV1, StableClient, StableExtension, StableHost,
+    StableMatchHook, StableMod, StableSim,
+};
+
+const MOD_ID: &str = "tfm2_esports_scoreboards";
+const LANES: [&str; 5] = ["top", "jungle", "mid", "bottom", "support"];
+const SIDES: [&str; 2] = ["blue", "red"];
+/// Tempo de cada rota na câmera quando ninguém está em foco.
+const CAM_TIME: Duration = Duration::from_secs(8);
+/// Enquanto os nomes da partida não aparecem na tela, tenta de novo neste intervalo.
+const RETRY: Duration = Duration::from_secs(2);
+/// Nó nosso dentro do header: se sumiu, o jogo montou uma tela nova.
+const MARKER: &str = "ingame.header.blue_bar.sb_bar";
+/// Intervalo para reler o config.ini, os nomes e a vantagem de ouro.
+const REFRESH: Duration = Duration::from_millis(500);
+/// Onde o chat fica na visão ampla: acima dos botões de câmera, porque o bloco do jogador em foco
+/// cobre o lugar original. O jogo não aceita mudar o x.
+const CHAT_WIDE: &str = "y: 108px;";
+const PANEL: &str = "ingame.wide_data.player_info";
+const BOTTOM_BAR: &str = "ingame.wide_bottom";
+/// Distância entre a câmera e o painel.
+const GAP: f32 = 6.0;
+/// Altura da faixa com o nome, por cima da foto.
+const NAME_H: f32 = 34.0;
+/// Lado do rosto do campeão no sprite do jogo, em pixels.
+const FACE_PX: f32 = 14.0;
+/// Escala em que o jogo guarda a posição do rosto: em outra, o recorte pega o corpo.
+const GAME_SCALE: f32 = 2.0;
+/// Meio ciclo da animação do campeão (sobe / desce um pixel do sprite).
+const BOB_TIME: Duration = Duration::from_millis(450);
+
+fn init(_host: &StableHost) -> StableMod {
+    log_line("==== init");
+    let mut decl = StableMod::new(MOD_ID);
+    decl.set_extension(Client::default());
+    decl.set_match_hook(ChampionWatcher);
+    decl
+}
+
+declare_stable_mod!(init);
+
+fn data_dir() -> PathBuf {
+    std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_default().join("TFM2EsportsScoreboards")
+}
+
+fn log_line(msg: &str) {
+    let dir = data_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("mod.log")) {
+        let _ = writeln!(f, "{msg}");
+    }
+}
+
+/// Visual escolhido no exe.
+fn read_theme() -> usize {
+    theme::theme_index(&std::fs::read_to_string(data_dir().join("config.ini")).unwrap_or_default())
+}
+
+/// Só para teste: com este arquivo na pasta do log, o lado vermelho finge não ter fotos.
+fn test_no_photo() -> bool {
+    data_dir().join("teste_sem_foto.txt").exists()
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+// ================================================================ campeões (só leitura)
+
+type Champions = [[Option<String>; 5]; 2];
+/// Campeão de cada [lado][rota] da partida na tela.
+static CHAMPIONS: Mutex<Champions> = Mutex::new([const { [const { None }; 5] }; 2]);
+
+struct ChampionWatcher;
+
+fn is_screen_sim(sim: &StableSim<'_>) -> bool {
+    sim.sim_origin().is_some_and(|o| {
+        matches!(
+            SimOriginKindV1::from_code(o.kind),
+            Some(SimOriginKindV1::ClientMatchView) | Some(SimOriginKindV1::ClientSpectate)
+        )
+    })
+}
+
+impl StableMatchHook for ChampionWatcher {
+    fn on_match_start(&self, sim: &mut StableSim<'_>) {
+        if is_screen_sim(sim) {
+            *lock(&CHAMPIONS) = Default::default();
+            focus::reset();
+        }
+    }
+
+    fn on_match_tick(&self, sim: &mut StableSim<'_>, _rng_seed: u64) {
+        // Uma vez por segundo de jogo basta.
+        if sim.tick() % 60 != 1 || !is_screen_sim(sim) {
+            return;
+        }
+        focus::record(sim);
+        series::record(sim);
+        let mut champs = lock(&CHAMPIONS);
+        if champs.iter().flatten().all(Option::is_some) {
+            return;
+        }
+        for p in (0..sim.player_count()).filter_map(|i| sim.player_at(i)) {
+            let (Some(lane), Some(champ)) = (p.lane(), p.champion()) else { continue };
+            if let Some(slot) = champs.get_mut(p.team()).and_then(|t| t.get_mut(lane as usize)) {
+                *slot = champ.name();
+            }
+        }
+    }
+}
+
+// ================================================================ cliente
+
+#[derive(Clone, Debug, PartialEq)]
+struct Player {
+    name: String,
+    /// "custom:custom_athlete_face/0"; None = sem foto na database.
+    photo: Option<String>,
+}
+
+type Players = [[Option<Player>; 5]; 2];
+
+#[derive(Default)]
+struct State {
+    /// Jogadores da partida por [lado][rota]; None = ainda não identificados.
+    players: Option<Players>,
+    /// Sigla e nome de cada time, para o topo.
+    tags: [Option<String>; 2],
+    teams: [Option<String>; 2],
+    /// Time do lado azul da tela.
+    left_team: Option<usize>,
+    series: Option<series::Series>,
+    theme: usize,
+    refreshed: Option<Instant>,
+    /// Últimos textos escritos no topo (time de cada lado) e quantidade de sets.
+    header_text: [String; 2],
+    set_slots: [usize; 2],
+    rows_painted: bool,
+    block: focus::Block,
+    power: powerplay::PowerPlay,
+    auto: focus::Auto,
+    /// Lado do jogador em foco (a rota é `lane`).
+    side: usize,
+    /// Posição original do chat e se ele está na da visão ampla.
+    chat_home: Option<(f32, f32)>,
+    chat_wide: bool,
+    last_try: Option<Instant>,
+    lane: usize,
+    lane_since: Option<Instant>,
+    cams_visible: Option<bool>,
+    /// Painel e barra de baixo na última vez em que as câmeras foram posicionadas.
+    measured: Option<(Rect, Rect)>,
+    cams: Option<[Rect; 2]>,
+    /// Câmeras mostrando o campeão (sem foto), que precisam de animação.
+    champ_shown: [bool; 2],
+    bob: bool,
+    bob_since: Option<Instant>,
+}
+
+/// x, y, largura, altura.
+type Rect = (f32, f32, f32, f32);
+
+/// Câmeras coladas nos dois lados do painel, do topo dele até a barra de baixo. Medir o painel
+/// (em vez de fixar valores) cobre mods que o alargam, como o de 6 itens, e o `ingame_c`.
+/// None = o jogo ainda não calculou o layout ou não há espaço.
+fn cam_rects(panel: Rect, bar: Rect) -> Option<[Rect; 2]> {
+    let (px, py, pw, _) = panel;
+    if pw <= 0.0 || bar.2 <= 0.0 {
+        return None;
+    }
+    let h = bar.1 - py;
+    let right = px + pw + GAP;
+    // A barra de baixo termina onde começa o minimapa.
+    let w = h.min(bar.0 + bar.2 - GAP - right).min(px - GAP);
+    (w >= 60.0 && h >= 60.0).then(|| [(px - GAP - w, py, w, h), (right, py, w, h)])
+}
+
+/// Escala inteira do rosto do campeão (pixel art) que cabe acima da faixa do nome.
+fn face_scale(cam: Rect) -> f32 {
+    (cam.2.min(cam.3 - NAME_H) / FACE_PX).floor().max(1.0)
+}
+
+#[derive(Default)]
+struct Client {
+    st: Mutex<State>,
+}
+
+impl StableExtension for Client {
+    fn post_update(&self, ctx: &mut StableClient<'_>, _dt_micros: u64) {
+        if !ctx.ui_exists("ingame.header") {
+            return;
+        }
+        let mut st = lock(&self.st);
+        if !ctx.ui_exists(MARKER) {
+            *st = State { theme: read_theme(), ..State::default() };
+            build(ctx);
+            apply_theme(ctx, &mut st);
+        }
+        focus::read_keys(ctx);
+        if st.refreshed.map_or(true, |t| t.elapsed() >= REFRESH) {
+            st.refreshed = Some(Instant::now());
+            refresh(ctx, &mut st);
+        }
+        // As câmeras ficam dos lados do painel de baixo, que só existe na visão ampla.
+        let wide = ctx.ui_visible("ingame.wide_data").unwrap_or(false) && ctx.ui_visible(PANEL).unwrap_or(false);
+        if wide {
+            place_cams(ctx, &mut st);
+        }
+        let show = wide && st.cams.is_some();
+        if st.cams_visible != Some(show) {
+            st.cams_visible = Some(show);
+            for side in SIDES {
+                ctx.ui_set_visible(&format!("ingame.sb_cam_{side}"), show);
+            }
+            ctx.ui_set_visible("ingame.wide_data.sb_lines", show);
+            log_line(&format!("cameras visiveis: {show}"));
+        }
+        st.block.show(ctx, show);
+        move_chat(ctx, &mut st, show);
+        if st.players.is_none() {
+            if st.last_try.is_some_and(|t| t.elapsed() < RETRY) {
+                return;
+            }
+            st.last_try = Some(Instant::now());
+            find_players(ctx, &mut st);
+            if st.players.is_some() {
+                focus::listen(ctx);
+                st.header_text = Default::default();
+            }
+        }
+        if st.players.is_none() || !show {
+            return;
+        }
+        animate_champs(ctx, &mut st);
+        follow(ctx, &mut st);
+        {
+            let State { block, players, theme, lane, side, .. } = &mut *st;
+            let name = |s: usize, l: usize| players.as_ref()?[s][l].as_ref().map(|p| p.name.clone());
+            let champ = |s: usize, l: usize| lock(&CHAMPIONS)[s][l].clone();
+            block.update(ctx, &THEMES[*theme], (*side, *lane), name, champ);
+        }
+    }
+}
+
+/// Escolhe a rota das câmeras: a do jogador em foco, com o adversário direto do outro lado. Sem
+/// ninguém em foco, reveza as rotas.
+fn follow(ctx: &mut StableClient<'_>, st: &mut State) {
+    let (side, lane) = match (st.auto.target(ctx), st.lane_since) {
+        (Some(target), _) => target,
+        (None, Some(t)) if t.elapsed() < CAM_TIME => return,
+        (None, Some(_)) => (0, (st.lane + 1) % LANES.len()),
+        (None, None) => (0, st.lane),
+    };
+    let redraw = lane != st.lane || st.lane_since.is_none();
+    (st.side, st.lane) = (side, lane);
+    st.lane_since = Some(Instant::now());
+    if redraw {
+        show_lane(ctx, st);
+    }
+}
+
+fn cam_source(side: &str, color: &str) -> String {
+    // z alto: acima dos painéis do jogo. ignore_event: não rouba o clique do mapa.
+    // fit_width encolhe o label até o texto: quem centraliza o nome é a âncora, não o align_x.
+    // Posição e tamanho: place_cams. O fundo é um filho porque a cor na raiz não apareceu no jogo.
+    format!(
+        r##"sb_cam_{side}:empty {{
+  z: 50; width: 180px; height: 183px; visible: false; ignore_event: true;
+  #bg:color {{ width: 100%; height: 100%; color: #000000ff; ignore_event: true; }}
+  #photo:image {{ anchor_x: 0.5; pivot_x: 0.5; anchor_y: 1; pivot_y: 1; width: 180px; height: 180px; sample_linear: false; ignore_event: true; }}
+  #champ:empty {{
+    anchor_x: 0.5; pivot_x: 0.5; width: 140px; height: 140px; visible: false; ignore_event: true;
+    #icon:image {{ anchor_x: 0.5; pivot_x: 0.5; anchor_y: 0.5; pivot_y: 0.5; width: 140px; height: 140px; sample_linear: false; ignore_event: true; }}
+  }}
+  #strip:color {{
+    anchor_y: 1; pivot_y: 1; width: 100%; height: {NAME_H}px; color: #000000d9; ignore_event: true;
+    #name:label {{ @"asset/base/style/main#bold_label"; anchor_x: 0.5; pivot_x: 0.5; width: 100%; height: 30px; size: 20; align_x: Center; align_y: Center; fit_width: true; text: ""; ignore_event: true; }}
+    #bar:color {{ anchor_y: 1; pivot_y: 1; width: 100%; height: 4px; color: {color}; ignore_event: true; }}
+  }}
+}}"##
+    )
+}
+
+/// Reposiciona as câmeras quando o painel muda de lugar ou de tamanho.
+fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
+    let (Some(panel), Some(bar)) = (ctx.ui_node_rect(PANEL), ctx.ui_node_rect(BOTTOM_BAR)) else { return };
+    // Largura 0 = primeiro quadro depois de aparecer: o jogo ainda não calculou o layout.
+    if panel.2 <= 0.0 || bar.2 <= 0.0 || st.measured == Some((panel, bar)) {
+        return;
+    }
+    st.measured = Some((panel, bar));
+    st.cams = cam_rects(panel, bar);
+    log_line(&format!("painel={panel:?} barra={bar:?} cameras={:?}", st.cams));
+    let Some(cams) = st.cams else { return };
+    for (side, cam) in SIDES.iter().zip(cams) {
+        let (x, y, w, h) = cam;
+        let (photo, face) = (w.min(h), face_scale(cam) * FACE_PX);
+        let root = format!("ingame.sb_cam_{side}");
+        ctx.ui_set_properties(&root, &format!("x: {x}px; y: {y}px; width: {w}px; height: {h}px;"));
+        ctx.ui_set_properties(&format!("{root}.photo"), &format!("width: {photo}px; height: {photo}px;"));
+        ctx.ui_set_properties(
+            &format!("{root}.champ"),
+            &format!("y: {}px; width: {face}px; height: {face}px;", h - NAME_H - face),
+        );
+    }
+    let (blue_x, y, _, h) = cams[0];
+    st.block.place(ctx, (0.0, blue_x - GAP), y + h);
+    // O painel tem 194 px de altura no `ingame` e é ampliado por igual no `ingame_c`.
+    let k = panel.3 / 194.0;
+    for i in 0..4 {
+        let line_y = panel.1 + (42.5 + 36.0 * i as f32) * k;
+        set(
+            ctx,
+            &format!("ingame.wide_data.sb_lines.l{i}"),
+            &format!("x: {}px; y: {line_y}px; width: {}px; height: 1px;", panel.0, panel.2),
+        );
+    }
+    for (i, dx) in [(4, -46.0), (5, 46.0)] {
+        let x = panel.0 + panel.2 / 2.0 + dx * k;
+        set(ctx, &format!("ingame.wide_data.sb_lines.l{i}"), &format!("x: {x}px; y: {y}px; width: 1px; height: {h}px;"));
+    }
+    // O ícone do campeão depende do tamanho: redesenha a rota atual.
+    if st.lane_since.is_some() && st.players.is_some() {
+        show_lane(ctx, st);
+    }
+}
+
+/// O campeão "respira": desce e sobe um pixel do sprite, por trás da faixa do nome.
+fn animate_champs(ctx: &mut StableClient<'_>, st: &mut State) {
+    let Some(cams) = st.cams else { return };
+    if st.champ_shown == [false; 2] || st.bob_since.is_some_and(|t| t.elapsed() < BOB_TIME) {
+        return;
+    }
+    st.bob_since = Some(Instant::now());
+    st.bob = !st.bob;
+    for (s, side) in SIDES.iter().enumerate() {
+        if st.champ_shown[s] {
+            let scale = face_scale(cams[s]);
+            let y = cams[s].3 - NAME_H - scale * FACE_PX + if st.bob { scale } else { 0.0 };
+            ctx.ui_set_properties(&format!("ingame.sb_cam_{side}.champ"), &format!("y: {y}px;"));
+        }
+    }
+}
+
+/// Cria os nossos nós numa tela de partida recém-montada.
+fn build(ctx: &mut StableClient<'_>) {
+    log_line("---- tela de partida nova");
+    theme::spawn_header(ctx, MOD_ID);
+    series::spawn(ctx);
+    powerplay::spawn(ctx, MOD_ID);
+    for (side, color) in [("blue", "#5b73ffff"), ("red", "#ef6471ff")] {
+        log_line(&format!("camera {side}: {}", ctx.ui_spawn_source("ingame", &cam_source(side, color))));
+    }
+    focus::spawn(ctx, MOD_ID);
+    // Divisórias do painel de rotas: 4 entre as rotas e 2 ao lado da diferença de ouro.
+    let lines: String =
+        (0..6).map(|i| format!("#l{i}:color {{ width: 0px; height: 0px; color: #302d28ff; ignore_event: true; }} ")).collect();
+    let ok = ctx.ui_spawn_source(
+        "ingame.wide_data",
+        &format!("sb_lines:empty {{ width: 100%; height: 100%; visible: false; ignore_event: true; {lines} }}"),
+    );
+    log_line(&format!("divisorias: {ok}"));
+}
+
+/// Aplica o visual escolhido. Também serve para trocar com a partida aberta.
+fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
+    let t = &THEMES[st.theme];
+    log_line(&format!("visual: {} ({})", t.id, t.event));
+    theme::apply_header(ctx, t, MOD_ID);
+    focus::apply_theme(ctx, t, MOD_ID);
+    powerplay::apply_theme(ctx, t);
+    set(ctx, PANEL, &format!("color: {}; rounding: Uniform {{ rounding: 0; }}", t.panel));
+    set(ctx, BOTTOM_BAR, &format!("color: {};", t.panel));
+    set(ctx, "ingame.player_info", &format!("color: {};", t.panel));
+    for (s, side) in SIDES.iter().enumerate() {
+        set(ctx, &format!("ingame.sb_cam_{side}.strip.bar"), &format!("color: {};", t.side[s]));
+        set(ctx, &format!("ingame.sb_cam_{side}.strip.name"), &t.font());
+    }
+    for i in 0..6 {
+        set(ctx, &format!("ingame.wide_data.sb_lines.l{i}"), &format!("color: {};", t.line));
+    }
+    st.header_text = Default::default();
+    st.set_slots = [0; 2];
+    st.series = None;
+    st.rows_painted = false;
+    st.block.repaint();
+}
+
+/// O que muda devagar: visual escolhido no exe, nomes dos times, vantagem de ouro e sets.
+fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
+    let theme = read_theme();
+    if theme != st.theme {
+        st.theme = theme;
+        apply_theme(ctx, st);
+    }
+    let t = &THEMES[st.theme];
+    if !st.rows_painted {
+        st.rows_painted = theme::paint_rows(ctx, t);
+    }
+    for (s, side) in SIDES.iter().enumerate() {
+        let label = ctx.ui_text(&format!("ingame.header.{side}_info.team_name")).unwrap_or_default();
+        if label != st.header_text[s] {
+            let (name, sub) = theme::split_name(&label, st.teams[s].as_deref(), st.tags[s].as_deref());
+            theme::write_name(ctx, t, s, &name, &sub);
+            st.header_text[s] = label;
+        }
+        let sets = format!("ingame.header.{side}_info.team_name.sets");
+        let slots = ctx.ui_child_names(&sets);
+        if slots.len() != st.set_slots[s] {
+            st.set_slots[s] = slots.len();
+            let h = series::box_height(slots.len());
+            for slot in slots {
+                set(ctx, &format!("{sets}.{slot}"), &format!("width: 9px; height: {h}px;"));
+            }
+        }
+    }
+    if let (None, Some(left)) = (st.series, st.left_team) {
+        st.series = series::read(ctx, left);
+        if let Some(series) = st.series {
+            series::draw(ctx, t, series);
+        }
+    }
+    st.power.update(ctx);
+    let gold = |side: &str| ctx.ui_text(&format!("ingame.header.{side}_stat.gold.value")).unwrap_or_default();
+    let lead = theme::gold_lead(&gold("blue"), &gold("red"));
+    for (s, side) in SIDES.iter().enumerate() {
+        let text = lead.as_ref().filter(|(ahead, _)| *ahead == s).map(|(_, text)| text);
+        ctx.ui_set_visible(&format!("ingame.header.sb_lead_{side}"), text.is_some());
+        if let Some(text) = text {
+            ctx.ui_set_text(&format!("ingame.header.sb_lead_{side}.t"), text);
+        }
+    }
+}
+
+/// Tira o chat de trás do bloco na visão ampla e devolve ao lugar ao sair dela.
+fn move_chat(ctx: &mut StableClient<'_>, st: &mut State, wide: bool) {
+    if st.chat_home.is_none() {
+        st.chat_home = ctx.ui_node_rect("ingame.chat_list").filter(|r| r.3 > 0.0).map(|r| (r.0, r.1));
+    }
+    let Some((x, y)) = st.chat_home else { return };
+    if st.chat_wide != wide {
+        st.chat_wide = wide;
+        let home = format!("x: {x}px; y: {y}px;");
+        set(ctx, "ingame.chat_list", if wide { CHAT_WIDE } else { &home });
+    }
+}
+
+/// O nome mais longo de `names` que aparece como palavra inteira em `label`
+/// ("GEN Kiin", "Lv.2 Kiin (F1)"). Devolve o índice.
+fn longest_name(label: &str, names: &[String]) -> Option<usize> {
+    let edge = |c: Option<char>| c.map_or(true, |c| !c.is_alphanumeric());
+    let mut best: Option<usize> = None;
+    for (i, raw) in names.iter().enumerate() {
+        let name = raw.trim();
+        if name.is_empty() || best.is_some_and(|b| names[b].trim().len() >= name.len()) {
+            continue;
+        }
+        let whole = label.match_indices(name).any(|(at, _)| {
+            edge(label[..at].chars().next_back()) && edge(label[at + name.len()..].chars().next())
+        });
+        if whole {
+            best = Some(i);
+        }
+    }
+    best
+}
+
+/// Time de um lado do placar. O texto pode ter liga e seed depois do nome ("T1 LCK #3").
+fn side_team(ctx: &StableClient<'_>, side: &str, teams: &[(usize, String)]) -> Option<usize> {
+    let text = ctx.ui_text(&format!("ingame.header.{side}_info.team_name"))?;
+    let text = text.trim();
+    teams
+        .iter()
+        .filter(|(_, n)| {
+            text.strip_prefix(n.as_str()).is_some_and(|r| r.is_empty() || r.starts_with(char::is_whitespace))
+        })
+        .max_by_key(|(_, n)| n.len())
+        .map(|(id, _)| *id)
+}
+
+/// Identifica os times e os jogadores da partida. Deixa `players` vazio se a tela não está pronta.
+fn find_players(ctx: &mut StableClient<'_>, st: &mut State) {
+    let t0 = Instant::now();
+    let labels: Vec<Vec<String>> = SIDES
+        .iter()
+        .map(|side| {
+            LANES
+                .iter()
+                .map(|lane| {
+                    ctx.ui_text(&format!("ingame.player_detail.data.{lane}.{side}_player.name")).unwrap_or_default()
+                })
+                .collect()
+        })
+        .collect();
+    if labels.iter().flatten().any(|l| l.trim().is_empty()) {
+        return;
+    }
+    let teams: Vec<(usize, String)> = ctx
+        .team_ids()
+        .into_iter()
+        .filter_map(|id| Some((id, ctx.team_name(id)?.trim().to_string())))
+        .filter(|(_, n)| !n.is_empty())
+        .collect();
+    let team_of_side = [side_team(ctx, "blue", &teams), side_team(ctx, "red", &teams)];
+    let mut roster: [Vec<(usize, String)>; 2] = Default::default();
+    for id in ctx.athlete_ids() {
+        let team = ctx.record_get_i64(RecordKindV1::Athlete, id, "contract.InContract.team_id");
+        for (s, t) in team_of_side.iter().enumerate() {
+            if t.is_some() && team == t.map(|t| t as i64) {
+                roster[s].push((id, ctx.athlete_name(id).unwrap_or_default()));
+            }
+        }
+    }
+    let no_photo = test_no_photo();
+    let mut out: Players = Default::default();
+    for (s, side) in SIDES.iter().enumerate() {
+        let names: Vec<String> = roster[s].iter().map(|(_, n)| n.clone()).collect();
+        for (l, lane) in LANES.iter().enumerate() {
+            let label = &labels[s][l];
+            let found = longest_name(label, &names);
+            if st.tags[s].is_none() {
+                st.tags[s] = found.and_then(|i| tag_of(label, &names[i]));
+            }
+            let athlete = found.map(|i| roster[s][i].0);
+            // Nome do save: o label da tela pode ter a tag do EsportsNames ("GEN Kiin").
+            let name = found.map_or(label, |i| &names[i]).trim().to_string();
+            let photo = athlete
+                .and_then(|id| ctx.record_get_string(RecordKindV1::Athlete, id, "face.custom_image"))
+                .filter(|p| p.starts_with("custom:") && !(no_photo && s == 1));
+            log_line(&format!("{side} {lane}: {label:?} atleta={athlete:?} foto={photo:?}"));
+            out[s][l] = Some(Player { name, photo });
+        }
+    }
+    for (s, team) in team_of_side.iter().enumerate() {
+        st.teams[s] = team.and_then(|id| teams.iter().find(|(t, _)| *t == id)).map(|(_, n)| n.clone());
+    }
+    st.left_team = team_of_side[0];
+    log_line(&format!("times {:?} siglas {:?}, jogadores em {} ms", st.teams, st.tags, t0.elapsed().as_millis()));
+    st.players = Some(out);
+}
+
+/// A sigla que o EsportsNames põe antes do nome: "GEN Kiin" = "GEN".
+fn tag_of(label: &str, name: &str) -> Option<String> {
+    let tag = label.trim().strip_suffix(name.trim())?.trim();
+    (!tag.is_empty()).then(|| tag.to_string())
+}
+
+/// Mostra a rota atual nas duas câmeras: a foto do jogador ou, sem foto, o campeão dele.
+fn show_lane(ctx: &mut StableClient<'_>, st: &mut State) {
+    let (Some(players), Some(cams)) = (&st.players, st.cams) else { return };
+    for (s, side) in SIDES.iter().enumerate() {
+        let Some(player) = &players[s][st.lane] else { continue };
+        let cam = format!("ingame.sb_cam_{side}");
+        let photo = player.photo.as_ref().is_some_and(|p| ctx.ui_set_team_logo(&format!("{cam}.photo"), p));
+        let champ = lock(&CHAMPIONS)[s][st.lane].clone();
+        let scale = face_scale(cams[s]);
+        let face = scale * FACE_PX;
+        let icon_path = format!("{cam}.champ.icon");
+        let crop = FACE_PX * GAME_SCALE;
+        let icon = !photo
+            && champ.as_ref().is_some_and(|c| ctx.ui_set_champion_icon(&icon_path, c, crop, crop, GAME_SCALE));
+        if icon {
+            // Amplia depois do recorte, porque ele redefine o tamanho do nó.
+            ctx.ui_set_properties(&icon_path, &format!("width: {face}px; height: {face}px;"));
+        }
+        st.champ_shown[s] = icon;
+        ctx.ui_set_visible(&format!("{cam}.photo"), photo);
+        ctx.ui_set_visible(&format!("{cam}.champ"), icon);
+        ctx.ui_set_text(&format!("{cam}.strip.name"), &player.name.to_uppercase());
+        log_line(&format!(
+            "camera {side} {}: {} foto={photo} campeao={champ:?} icone={icon} escala={scale} rect={:?} rect_icone={:?}",
+            LANES[st.lane],
+            player.name,
+            ctx.ui_node_rect(&cam),
+            ctx.ui_node_rect(&icon_path)
+        ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cams_fit_beside_any_panel() {
+        let bar = (0.0, 1024.0, 1570.0, 56.0);
+        // Jogo puro (4 itens), mod de 6 itens e ingame_c.
+        for (panel, bar) in [
+            ((616.0, 841.0, 689.0, 194.0), bar),
+            ((555.0, 841.0, 810.0, 194.0), bar),
+            ((512.15, 759.8, 895.7, 252.2), (0.0, 1012.0, 1570.0, 68.0)),
+        ] {
+            let [blue, red] = cam_rects(panel, bar).unwrap();
+            assert!(blue.0 >= 0.0 && blue.0 + blue.2 <= panel.0, "{blue:?}");
+            assert!(red.0 >= panel.0 + panel.2 && red.0 + red.2 <= bar.2, "{red:?}");
+            assert!(blue.2 >= 140.0 && blue.1 + blue.3 <= bar.1, "{blue:?}");
+            assert!(face_scale(red) * FACE_PX <= red.3 - NAME_H);
+        }
+        assert_eq!(cam_rects((0.0, 0.0, 0.0, 0.0), bar), None);
+    }
+
+    #[test]
+    fn tag_comes_from_the_label() {
+        assert_eq!(tag_of("GEN Kiin", "Kiin "), Some("GEN".into()));
+        assert_eq!(tag_of("Kiin", "Kiin"), None);
+    }
+
+    #[test]
+    fn finds_whole_name_with_tag_or_level() {
+        let names: Vec<String> = ["Vi", "Viper", "Junhao "].iter().map(|s| s.to_string()).collect();
+        assert_eq!(longest_name("BLG Viper", &names), Some(1));
+        assert_eq!(longest_name("Lv.2 Junhao (F1)", &names), Some(2));
+        assert_eq!(longest_name("Vi", &names), Some(0));
+        assert_eq!(longest_name("Vision", &names), None);
+    }
+}

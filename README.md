@@ -1,2 +1,102 @@
-# TFM2EsportsScoreboards
-Mod de TFM2 que adicione scoreboards de torneios reais.
+# Esports Scoreboards — Teamfight Manager 2
+
+[Português](#português) · [English](#english)
+
+> 🤖 **Todo o código deste mod é escrito pelo Claude** (IA da Anthropic). O autor, Bruno Wai Lu, coordena: define o que o mod faz, traz as referências, testa no jogo e decide o que muda.  
+> **All of this mod's code is written by Claude** (Anthropic's AI). The author, Bruno Wai Lu, coordinates the project: defining what the mod does, providing the references, testing it in the game and deciding what changes.
+
+---
+
+## Português
+
+**O placar das transmissões de LoL dentro do Teamfight Manager 2.**
+
+> 🚧 Em desenvolvimento. A versão 0.3.0 ainda está em teste no jogo.
+
+- **8 placares**: Worlds, MSI, LCK, LPL, LEC, LCS, LCP e CBLOL. Dá para trocar com a partida aberta.
+- **Câmeras dos jogadores**: a foto do jogador em foco e a do adversário direto da rota. Sem foto na
+  database, aparece o campeão.
+- **Jogador em foco**: vida, atributos, KDA e habilidades com a recarga, junto do logo do campeonato.
+- **Morgard Power Play**: enquanto um time tem o buff, mostra o tempo que falta e o ouro ganho com ele.
+- **Placar da série**: um quadrado por vitória necessária, preenchido a cada mapa vencido.
+- **Painel de 6 itens**: as câmeras se ajustam ao Riot Games Item Expansion Pack.
+
+As câmeras e o jogador em foco aparecem na partida em tela cheia.
+
+### Como usar
+
+1. Ative o mod no menu Mods do jogo.
+2. Abra `TFM2ScoreboardPicker.exe`, na pasta do mod.
+3. Clique em um placar.
+
+### Limitações
+
+- **Câmera automática:** o jogo não informa aos mods quem ela está seguindo. O mod mostra a rota com mais
+  ação e pode errar. Ao clicar em um jogador ou usar F1 a F10, ele segue a sua escolha.
+- **Outros mods de interface:** não use junto com mods que redesenham o topo da partida, como o Champion
+  Panel (interface estilo Dota 2).
+- **Siglas dos times:** vêm do mod [Esports Names](https://github.com/brunowl-dev/EsportsNames). Sem ele, aparece
+  o nome completo.
+
+### Compilar
+
+Precisa do Windows, do jogo instalado e do [Rust](https://rustup.rs). Feche o jogo e rode:
+
+```bat
+install.bat
+```
+
+Ele copia o SDK do jogo, roda os testes, compila o mod e o seletor e instala tudo. Se o jogo não estiver na
+pasta padrão da Steam, passe o caminho: `install.bat "D:\Jogos\Teamfight Manager2"`.
+
+| Pasta | Conteúdo |
+|---|---|
+| `mod/tfm2_esports_scoreboards/` | o mod, em Rust |
+| `editor/` | o seletor de placar, em C# |
+| `tools/` | scripts que geram as imagens (as referências usadas por eles não estão no repositório) |
+
+---
+
+## English
+
+**LoL broadcast scoreboards inside Teamfight Manager 2.**
+
+> 🚧 Work in progress. Version 0.3.0 is still being tested in the game.
+
+- **8 scoreboards**: Worlds, MSI, LCK, LPL, LEC, LCS, LCP and CBLOL. You can switch during a match.
+- **Player cams**: the photo of the player in focus and of their direct lane opponent. If the database has
+  no photo, the champion is shown instead.
+- **Player in focus**: health, stats, KDA and skills with their cooldowns, with the event logo.
+- **Morgard Power Play**: while a team has the buff, shows the time left and the gold made with it.
+- **Series score**: one box per win needed, filled in as each game is won.
+- **6-item panel**: the cams adjust to the Riot Games Item Expansion Pack.
+
+The cams and the player in focus appear in the fullscreen match view.
+
+### How to use
+
+1. Enable the mod in the game's Mods menu.
+2. Open `TFM2ScoreboardPicker.exe`, in the mod folder.
+3. Click a scoreboard.
+
+### Limitations
+
+- **Auto camera:** the game does not tell mods who it is following. The mod shows the lane with the most
+  action and can be wrong. If you click a player or use F1 to F10, it follows your choice.
+- **Other interface mods:** do not use it with mods that redraw the top of the match screen, such as
+  Champion Panel (Dota 2 style interface).
+- **Team tags:** they come from the [Esports Names](https://github.com/brunowl-dev/EsportsNames) mod. Without it,
+  the full team name is shown.
+
+### Building
+
+You need Windows, the game and [Rust](https://rustup.rs). Close the game and run `install.bat`. It copies the
+game's SDK, runs the tests, builds the mod and the picker, and installs everything. If the game is not in
+Steam's default folder, pass its path: `install.bat "D:\Games\Teamfight Manager2"`.
+
+---
+
+Mod de fã, sem vínculo com a Riot Games, a Team Samoyed ou as ligas. Os nomes e logos dos campeonatos
+e do patrocinador que aparece no Power Play pertencem aos seus donos; não há patrocínio real.  
+Fan-made mod, not affiliated with Riot Games, Team Samoyed or the leagues. Event names and logos, and
+the sponsor logo in the Power Play panel, belong to their owners; there is no actual sponsorship.
