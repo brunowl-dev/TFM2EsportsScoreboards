@@ -151,7 +151,8 @@ pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, t
     let after = sweep - SWEEP;
     let colors = monster.look().colors;
     let color = t.accent[s];
-    let frame = if after >= 0.0 { format!("{color}ff") } else { colors[0].to_string() };
+    // A moldura muda de cor aos poucos (pedido do autor), do começo da linha até o nome sublinhado.
+    let frame = theme::blend(colors[0], color, sweep / (SWEEP + PAINT));
     set(ctx, &format!("{ROOT}.frame"), &format!("color: {frame};"));
     // A cor do time corre do quadro para o fim da linha.
     let paint = (TEXT_W * (after / PAINT).clamp(0.0, 1.0)).round();
@@ -186,6 +187,15 @@ mod tests {
     fn comes_from_behind_the_bar_and_goes_back() {
         assert!(top(0.0) + H <= theme::HEIGHT && top(TIME) + H <= theme::HEIGHT);
         assert_eq!((top(DROP), top(LEAVE)), (Y, Y));
+    }
+
+    #[test]
+    fn frame_changes_color_without_a_jump() {
+        let red = |k: f32| theme::rgb(&theme::blend("#3c8f42ff", "#f0404f", k))[0] as i32;
+        assert_eq!((theme::blend("#3c8f42ff", "#f0404f", -1.0), theme::blend("#3c8f42ff", "#f0404f", 2.0)), ("#3c8f42ff".into(), "#f0404fff".into()));
+        // A 60 quadros por segundo.
+        let frames = ((SWEEP + PAINT) * 60.0) as i32;
+        assert!((0..frames).all(|i| (red((i + 1) as f32 / frames as f32) - red(i as f32 / frames as f32)).abs() <= 4));
     }
 
     #[test]

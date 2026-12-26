@@ -81,6 +81,13 @@ pub fn rgb(hex: &str) -> Rgb {
     [1, 3, 5].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap_or(0))
 }
 
+/// Uma cor virando outra aos poucos, `k` de 0 a 1.
+pub fn blend(from: &str, to: &str, k: f32) -> String {
+    let k = k.clamp(0.0, 1.0);
+    let [r, g, b] = mix(rgb(from), rgb(to), k * k * (3.0 - 2.0 * k));
+    format!("#{r:02x}{g:02x}{b:02x}ff")
+}
+
 /// Fundo escuro na cor de um lado, para um logo da mesma cor aparecer nele.
 pub fn shade(color: &str) -> String {
     let [r, g, b] = mix(rgb(color), DARK, 0.8);
