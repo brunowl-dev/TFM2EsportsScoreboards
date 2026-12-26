@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.13.0 (2026-12-26): patch do save em cima do bloco do jogador. **Falta ver** no jogo (log: linhas `patch:` e `botoes:`).
+
 v0.12.0 (2026-12-26): logo do time na faixa do Morgard e do Serpen. **Falta ver** no jogo.
 
 v0.11.3 (2026-12-26): aviso de Morgard e Serpen mortos, Power Play com rastros de luz e logos lisos sem a 8-bit. O autor viu e aprovou.
@@ -131,6 +133,13 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - Ícones de skill: `UI_aseprite/skill_icon`, tags `<campeão>_0` (skill 1), `_1` (skill 2) e `_2` (ultimate). Ordem
   deduzida pelas imagens: conferir no jogo. `src/skill_icons.txt` lista os campeões que têm; os outros mostram letras.
 - O chat vai para acima dos botões de câmera na visão ampla, porque o bloco cobre o lugar dele.
+
+## Patch do save (`patch.rs`)
+
+- Pedido do autor: "PATCH 26.3" em cima do bloco do jogador. É o balanceamento que o jogo aplica no save, não a versão do jogo. Fora de um save: "PATCH 1.0".
+- O patch atual (`Database.version_year/major/minor`) não está na API. Vale o maior `version` ("2026.3.0") entre as últimas partidas de
+  `MatchReplay` e `SoloRankMatch`: logo depois de um patch, pode atrasar até a primeira partida jogada nele.
+- A faixa tem 28 px e cobriria o botão da câmera automática: a coluna de botões da visão ampla sobe 29 px (`focus::overlap`), e o chat também.
 
 ## Morgard Power Play
 

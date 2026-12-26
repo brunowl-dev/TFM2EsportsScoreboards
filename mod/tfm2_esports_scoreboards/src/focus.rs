@@ -8,8 +8,8 @@ use std::sync::Mutex;
 
 use mod_api_stable::{LaneV1, SkillSlotV1, StableClient, StableSim, UiEventKindV1};
 
-use crate::theme::{crisp, fit, font, logo, parse_gold, set, Theme};
-use crate::{lock, log_line, FACE_PX, GAME_SCALE, LANES, SIDES};
+use crate::theme::{crisp, fit, font, logo, parse_gold, set, title_font, Theme};
+use crate::{patch, lock, log_line, FACE_PX, GAME_SCALE, LANES, SIDES};
 
 /// [lado, rota] escolhido pelo usuário; None = câmera automática.
 static FOCUS: Mutex<Option<(usize, usize)>> = Mutex::new(None);
@@ -160,6 +160,8 @@ const ROOT: &str = "ingame.sb_focus";
 /// lado das câmeras nos três layouts do jogo.
 pub const BLOCK_W: f32 = 350.0;
 const BLOCK_H: f32 = 256.0;
+/// Faixa do patch, em cima do bloco.
+const PATCH_H: f32 = 28.0;
 /// Onde termina a ficha do jogador e começa o logo.
 const LOGO_Y: f32 = 128.0;
 const HP_W: f32 = 264.0;
@@ -239,12 +241,18 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     #level:label {{ @"asset/base/style/main#bold_label"; {} x: 36px; y: 38px; width: 24px; height: 23px; align_x: Center; align_y: Center; color: #ffd35aff; text: ""; ignore_event: true; }}
   }}
   {name} {kda} {body}
+  #patch:color {{ y: -{PATCH_H}px; width: 100%; height: {PATCH_H}px; color: #12131cff; ignore_event: true;
+    #line:color {{ width: 100%; height: 2px; ignore_event: true; }}
+    #text:label {{ @"asset/base/style/main#bold_label"; y: 2px; width: 100%; height: {}px; align_x: Center; align_y: Center; color: #f2f3f8ff; text: "{}"; ignore_event: true; }}
+  }}
   #f0:color {{ width: 100%; height: 2px; ignore_event: true; }}
   #f1:color {{ y: {}px; width: 100%; height: 2px; ignore_event: true; }}
   #team:color {{ y: 2px; width: 4px; height: {}px; ignore_event: true; }}
 }}"##,
         BLOCK_H - LOGO_Y,
         font(20),
+        crisp(20, PATCH_H - 2.0),
+        patch::NONE,
         LOGO_Y,
         LOGO_Y - 2.0,
         name = label("name", 76.0, 6.0, 170.0, 27.0, 24, "Left", "#f2f3f8ff"),
@@ -306,10 +314,13 @@ pub fn read_keys(ctx: &mut StableClient<'_>) {
 }
 
 pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
-    set(ctx, &format!("{ROOT}.bg"), &format!("color: {};", t.panel));
+    for node in ["bg", "patch"] {
+        set(ctx, &format!("{ROOT}.{node}"), &format!("color: {};", t.panel));
+    }
+    set(ctx, &format!("{ROOT}.patch.text"), &title_font(20));
     set(ctx, &format!("{ROOT}.logo"), &logo(t));
     let skill_edges = (0..3).flat_map(|k| (0..4).map(move |e| format!("k{k}.e{e}")));
-    for node in ["f0", "f1"].map(String::from).into_iter().chain(skill_edges) {
+    for node in ["f0", "f1", "patch.line"].map(String::from).into_iter().chain(skill_edges) {
         set(ctx, &format!("{ROOT}.{node}"), &format!("color: {};", t.line));
     }
     // A fonte do nome depende do tamanho dele: ver `update`.
@@ -323,6 +334,15 @@ pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
     for i in 0..STAT_ICONS.len() {
         set(ctx, &format!("{ROOT}.s{i}"), &font(20));
     }
+}
+
+pub fn write_patch(ctx: &mut StableClient<'_>, text: &str) {
+    ctx.ui_set_text(&format!("{ROOT}.patch.text"), text);
+}
+
+/// Quanto subir algo que termina em `end` para não ficar atrás do bloco, que vai até `bottom`.
+pub fn overlap(end: f32, bottom: f32) -> f32 {
+    (end + 2.0 - (bottom - BLOCK_H - PATCH_H)).max(0.0).ceil()
 }
 
 /// Afasta o bloco `x` pixels do canto da tela.
@@ -473,6 +493,12 @@ mod tests {
         assert_eq!(skill(true, 300), (0.5, "5".into()));
         assert_eq!(skill(true, 1), (0.05, "1".into()));
         assert_eq!(Skill { unlocked: true, left: 90, full: 0 }.overlay(), (1.0, "2".into()));
+    }
+
+    #[test]
+    fn buttons_make_room_for_the_patch() {
+        assert_eq!(overlap(767.0, 1024.0), 29.0);
+        assert_eq!(overlap(767.0 - 29.0, 1024.0), 0.0, "medir de novo não sobe outra vez");
     }
 
     #[test]

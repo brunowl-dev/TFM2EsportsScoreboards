@@ -8,6 +8,7 @@
 mod focus;
 mod intro;
 mod opening;
+mod patch;
 mod powerplay;
 mod series;
 mod slain;
@@ -39,7 +40,7 @@ const MARKER: &str = "ingame.header.blue_bar.sb_bar";
 const REFRESH: Duration = Duration::from_millis(500);
 /// Onde o chat fica na visão ampla: acima dos botões de câmera, porque o bloco do jogador em foco
 /// cobre o lugar original. O jogo não aceita mudar o x.
-const CHAT_WIDE: &str = "y: 108px;";
+const CHAT_WIDE: &str = "y: 79px;";
 const PANEL: &str = "ingame.wide_data.player_info";
 const BOTTOM_BAR: &str = "ingame.wide_bottom";
 /// A moldura do minimapa cobre o fim da barra de baixo. Ela não está no layout: medida no print.
@@ -265,6 +266,8 @@ impl StableExtension for Client {
             find_players(ctx, &mut st);
             if st.players.is_some() {
                 focus::listen(ctx);
+                let text = patch::read(ctx);
+                focus::write_patch(ctx, &text);
                 st.header_text = Default::default();
             }
         }
@@ -328,7 +331,8 @@ fn cam_source(side: &str, color: &str) -> String {
 /// Reposiciona as câmeras quando o painel muda de lugar ou de tamanho.
 fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
     let (Some(mut panel), Some(bar)) = (ctx.ui_node_rect(PANEL), ctx.ui_node_rect(BOTTOM_BAR)) else { return };
-    panel.1 -= st.intro.away();
+    let away = st.intro.away();
+    panel.1 -= away;
     // Largura 0 = primeiro quadro depois de aparecer: o jogo ainda não calculou o layout.
     if panel.2 <= 0.0 || bar.2 <= 0.0 || st.measured == Some((panel, bar)) {
         return;
@@ -337,7 +341,8 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
     st.cams = cam_rects(panel, bar);
     log_line(&format!("painel={panel:?} barra={bar:?} cameras={:?}", st.cams));
     let Some(cams) = st.cams else { return };
-    let auto_x = ctx.ui_node_rect("ingame.wide_data.auto").map_or(10.0, |r| r.0);
+    let auto = ctx.ui_node_rect("ingame.wide_data.auto");
+    let auto_x = auto.map_or(10.0, |r| r.0);
     st.intro.start_bottom(panel, &cams, auto_x);
     for (side, cam) in SIDES.iter().zip(cams) {
         let (x, y, w, h) = cam;
@@ -352,6 +357,15 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
     }
     let (blue_x, y, _, h) = cams[0];
     st.block.place(ctx, blue_x, y + h);
+    // A faixa do patch cobriria o botão da câmera automática: a coluna de botões sobe.
+    if let (Some(auto), Some(buttons)) = (auto, ctx.ui_node_rect("ingame.wide_data.camera_buttons")) {
+        let up = focus::overlap(auto.1 - away + auto.3, y + h);
+        if auto.3 > 0.0 && up > 0.0 {
+            set(ctx, "ingame.wide_data.auto", &format!("y: {}px;", auto.1 - away - up));
+            set(ctx, "ingame.wide_data.camera_buttons", &format!("y: {}px;", buttons.1 - away - up));
+        }
+        log_line(&format!("botoes: auto={auto:?} coluna={buttons:?} sobem {up}"));
+    }
     // O painel tem 194 px de altura no `ingame` e é ampliado por igual no `ingame_c`.
     let k = panel.3 / 194.0;
     for i in 0..4 {
