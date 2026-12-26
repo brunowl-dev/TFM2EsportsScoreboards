@@ -12,8 +12,7 @@ for decisão do autor.
 
 ## Estado (2026-12-25)
 
-v0.3.0: logos oficiais no centro do topo, bloco de foco refeito na proporção das transmissões, ícones de skill
-com recarga e Morgard Power Play. Passa nos testes, mas **falta testar no jogo**. Log de cada passo:
+v0.4.0: visual refeito em pixel art, sem vãos entre bloco, câmeras, painel e minimapa. Passa nos testes, mas **falta testar no jogo**. Log de cada passo:
 `%APPDATA%\TFM2EsportsScoreboards\mod.log` (linhas `recusado` = propriedade que o jogo não aceitou).
 
 Visto nos prints da v0.2.0 (Worlds, LCK, LEC): barra, câmeras seguindo o foco, troca de visual com a partida
@@ -24,16 +23,25 @@ Confirmado no jogo (v0.1.0): `ui_set_properties` move e recolore o header; image
 `ui_set_team_logo` desenha as fotos; câmeras coladas no painel de 6 itens; fundo preto; "Hide Info UI";
 segunda partida sem fechar o jogo; rosto do campeão e nome centralizado.
 
-Falta conferir: tudo da v0.3.0, quadrados da série (nenhuma linha `serie:` no log; ver as linhas `origem:`), câmeras com 4 itens, `ingame_c`, resoluções diferentes de 1920x1080.
+Visto no print da v0.3.0 (LCK): símbolo no topo, chat fora dos botões, ícones de skill, Power Play de teste.
+
+Falta conferir: tudo da v0.4.0, Morgard de verdade, nomes em copas, quadrados da série (em treino o jogo não
+informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficial), câmeras com 4 itens, `ingame_c`, resoluções diferentes de 1920x1080.
 
 ## Visuais
 
 - `src/themes.tsv`: uma linha por visual, com as cores. Usada pela DLL, pelo exe e por `tools/`.
 - `tools/make_bars.py` desenha as barras; `tools/make_logos.ps1` põe o símbolo no meio delas e monta os quadros
-  do evento (720x262). Rodar sempre os dois, nesta ordem.
+  do evento (175x64). Rodar sempre os dois, nesta ordem.
 - Símbolos oficiais: `referencias/simbolos/<id>.png`, de `static.lolesports.com/leagues/`. Letreiros: recortes das
   referências, ampliados e com a borda refeita. LCS e LEC: arquivos do autor em `referencias/logos`.
-- Fonte `condensed` (`font/set/condensed.font_set`): Roboto Condensed do próprio jogo. LCK e LCP usam a `bold`.
+- **Estilo** (pedido do autor em 2026-12-25: identidade pixelada, como a do Champion Panel, sem parecer PNG
+  colado): 1 pixel da imagem = 2 da tela, `sample_linear: false`, molduras de 2 px na cor `line` do tema, fundo
+  escuro (`panel`) e a cor do time só nas pontas. O logo não tem fundo: é desenhado direto no painel.
+- Fonte Fusion Pixel (OFL, do projeto oficial, só letras latinas, gregas e cirílicas; as outras caem na Noto).
+  Só fica nítida em tamanhos múltiplos de 10 ou 12: usar sempre `theme::font(tamanho)`.
+- Nomes: `theme::fit` diminui a letra e, no limite, corta com "...". Em copas o jogo escreve
+  "<time> <liga> #<seed>": o time vai em cima e o resto embaixo.
 - `theme.rs` = topo; `series.rs` = quadrados da série; `focus.rs` = bloco do jogador em foco; `powerplay.rs` = Morgard; `lib.rs` = câmeras e ciclo da tela.
 - A barra é filha do `ingame.header.blue_bar` (primeiro nó do header) para ficar atrás dos textos.
 - O `team_name` original vai para fora da tela, mas continua visível: os sets são filhos dele e o
@@ -52,7 +60,9 @@ Falta conferir: tudo da v0.3.0, quadrados da série (nenhuma linha `serie:` no l
 - As câmeras mostram sempre a rota do jogador em foco, nos dois times (pedido do autor).
 - Dados: a simulação roda à frente da tela; `SNAPS` guarda um retrato por segundo e a tela lê pelo relógio.
   A vida é ao vivo, pela largura de `hp_bg.hp_bar` do botão de câmera.
-- O bloco tem 257 px de altura e passa do topo das câmeras: é o que dá ao logo a proporção das transmissões.
+- O bloco tem 350x256 px e passa do topo das câmeras. 350 é o que sobra nos três layouts com as câmeras
+  coladas no painel e no minimapa.
+- O TFM2 não tem mana: a barra azul é a carga da ultimate.
 - Ícones de skill: `UI_aseprite/skill_icon`, tags `<campeão>_0` (skill 1), `_1` (skill 2) e `_2` (ultimate). Ordem
   deduzida pelas imagens: conferir no jogo. `src/skill_icons.txt` lista os campeões que têm; os outros mostram letras.
 - O chat vai para acima dos botões de câmera na visão ampla, porque o bloco cobre o lugar dele.
@@ -63,6 +73,7 @@ Falta conferir: tudo da v0.3.0, quadrados da série (nenhuma linha `serie:` no l
 - O aviso do jogo (`<lado>_morgard_buff`) sai da tela, mas dá o tempo que falta e quando o buff acaba.
 - Números: vantagem ganha sobre o adversário e ouro feito pelo time, desde que o buff apareceu na tela.
 - Teste sem esperar o Morgard: criar `teste_morgard.txt` na pasta do log (o azul finge ter o buff).
+  Apagar depois: o autor achou que era erro.
 
 ## Câmeras dos jogadores (pedido do autor)
 

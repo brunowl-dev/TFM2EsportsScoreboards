@@ -24,18 +24,12 @@ pub struct Theme {
     pub won: [&'static str; 2],
     pub slot: &'static str,
     pub slot_bg: &'static str,
-    /// `condensed` (letra estreita, do mod) ou `bold` (a do jogo).
-    font: &'static str,
-    /// Fundo do cabeçalho do bloco do jogador em foco.
-    pub head: &'static str,
 }
 
-impl Theme {
-    /// Propriedade `font` dos nossos textos e dos números do topo.
-    pub fn font(&self) -> String {
-        let owner = if self.font == "bold" { "base" } else { crate::MOD_ID };
-        format!(r#"font: "asset/{owner}/font/set/{}";"#, self.font)
-    }
+/// Fonte pixelada para um tamanho. Só fica nítida em múltiplos do desenho dela: 10 ou 12.
+pub fn font(size: u32) -> String {
+    let px = if size % 10 == 0 { 10 } else { 12 };
+    format!(r#"size: {size}; font: "asset/{}/font/set/pixel{px}";"#, crate::MOD_ID)
 }
 
 pub static THEMES: LazyLock<Vec<Theme>> = LazyLock::new(|| {
@@ -43,7 +37,7 @@ pub static THEMES: LazyLock<Vec<Theme>> = LazyLock::new(|| {
         .lines()
         .skip(1)
         .filter_map(|l| {
-            let c: [&'static str; 23] = l.split('\t').collect::<Vec<_>>().try_into().ok()?;
+            let c: [&'static str; 21] = l.split('\t').collect::<Vec<_>>().try_into().ok()?;
             Some(Theme {
                 id: c[0],
                 event: c[1],
@@ -59,8 +53,6 @@ pub static THEMES: LazyLock<Vec<Theme>> = LazyLock::new(|| {
                 won: [c[17], c[18]],
                 slot: c[19],
                 slot_bg: c[20],
-                font: c[21],
-                head: c[22],
             })
         })
         .collect()
@@ -101,7 +93,7 @@ pub const HEIGHT: f32 = 62.0;
 pub const NAME_X: f32 = 64.0;
 
 pub fn name_width(t: &Theme) -> f32 {
-    146.0 + extra(t) * 0.5
+    138.0 + extra(t) * 0.5
 }
 
 /// Sobra de cada lado em relação à barra comum, de 900 px.
@@ -115,7 +107,7 @@ pub fn spawn_header(ctx: &mut StableClient<'_>, mod_id: &str) {
     let ok = ctx.ui_spawn_source(
         "ingame.header.blue_bar",
         &format!(
-            r#"sb_bar:image {{ width: 900px; height: {HEIGHT}px; sample_linear: true; ignore_event: true; source: "asset/{mod_id}/aseprite_resources/ui/bars"; rect_tag: "worlds"; }}"#
+            r#"sb_bar:image {{ width: 900px; height: {HEIGHT}px; sample_linear: false; ignore_event: true; source: "asset/{mod_id}/aseprite_resources/ui/bars"; rect_tag: "worlds"; }}"#
         ),
     );
     log_line(&format!("barra: {ok}"));
@@ -155,9 +147,8 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
     );
     // O jogo volta a mostrar as espadas a cada quadro: ficam fora da tela.
     set(ctx, &format!("{h}.battle"), "y: -300px;");
-    let font = t.font();
     set(ctx, &format!("{h}.game_time"), &format!("y: {ROW1}px; width: 90px; height: 22px; color: #00000000;"));
-    set(ctx, &format!("{h}.game_time.value"), &format!("size: 16; color: {WHITE}; {font}"));
+    set(ctx, &format!("{h}.game_time.value"), &format!("color: {WHITE}; {}", font(20)));
 
     for (s, side) in SIDES.iter().enumerate() {
         let (near, far) = if s == 0 { ("Left", "Right") } else { ("Right", "Left") };
@@ -172,10 +163,10 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
         let stat = format!("{h}.{side}_stat");
         place(ctx, &stat, s, (bar_x, 0.0, half, HEIGHT), "");
         for (name, x, y, icon, size, w) in [
-            ("tower", 216.0 + e * 0.75, 7.0, 18.0, 19, 28.0),
-            ("gold", 274.0 + e * 0.8, 4.0, 18.0, 20, 70.0),
-            ("serpen", 216.0 + e * 0.75, ROW1, 15.0, 14, 28.0),
-            ("morgard", 274.0 + e * 0.8, ROW1, 15.0, 14, 28.0),
+            ("tower", 204.0 + e * 0.75, 7.0, 18.0, 24, 28.0),
+            ("gold", 266.0 + e * 0.8, 4.0, 18.0, 24, 70.0),
+            ("serpen", 204.0 + e * 0.75, ROW1, 15.0, 20, 28.0),
+            ("morgard", 266.0 + e * 0.8, ROW1, 15.0, 20, 28.0),
         ] {
             let height = if y < ROW1 { 24.0 } else { 22.0 };
             place(ctx, &format!("{stat}.{name}"), s, (x, y, w + 23.0, height), "");
@@ -191,7 +182,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
                 &format!("{stat}.{name}.value"),
                 s,
                 (23.0, 0.0, w, height),
-                &format!("size: {size}; align_x: {near}; color: {}; {font}", t.num[s]),
+                &format!("align_x: {near}; color: {}; {}", t.num[s], font(size)),
             );
         }
         place(
@@ -199,7 +190,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
             &format!("{stat}.kill"),
             s,
             (half - 76.0 - e * 0.1, 3.0, 50.0, 34.0),
-            &format!("size: 30; align_x: {far}; color: {WHITE}; {font}"),
+            &format!("align_x: {far}; color: {WHITE}; {}", font(36)),
         );
 
         // Aviso do Morgard: fora da tela, porque o powerplay.rs mostra o nosso.
@@ -208,11 +199,11 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
             ctx,
             &format!("{h}.sb_lead_{side}"),
             s,
-            (bar_x + 274.0 + e * 0.8 + 21.0, 27.0, 46.0, 12.0),
+            (bar_x + 266.0 + e * 0.8 + 21.0, 27.0, 46.0, 12.0),
             "",
         );
         set(ctx, &format!("{h}.sb_lead_{side}.bg"), &format!("color: {};", t.lead_bg[s]));
-        set(ctx, &format!("{h}.sb_lead_{side}.t"), &format!("color: {}; {font}", t.lead[s]));
+        set(ctx, &format!("{h}.sb_lead_{side}.t"), &format!("color: {}; {}", t.lead[s], font(10)));
     }
 }
 
@@ -222,28 +213,49 @@ pub fn write_name(ctx: &mut StableClient<'_>, t: &Theme, s: usize, name: &str, s
     let w = name_width(t);
     let side = SIDES[s];
     let align = if s == 0 { "Left" } else { "Right" };
-    let (y, h) = if sub.is_empty() { (4.0, 32.0) } else { (2.0, 22.0) };
-    let size = font_size(name, w, if sub.is_empty() { 26.0 } else { 21.0 });
-    let font = t.font();
+    let (y, h) = if sub.is_empty() { (4.0, 32.0) } else { (1.0, 24.0) };
+    let (size, name) = fit(name, w, 24);
     let path = format!("ingame.header.sb_name_{side}");
-    place(ctx, &path, s, (bar_x + NAME_X, y, w, h), &format!("size: {size}; align_x: {align}; color: {}; {font}", t.tag[s]));
-    ctx.ui_set_text(&path, name);
+    place(ctx, &path, s, (bar_x + NAME_X, y, w, h), &format!("align_x: {align}; color: {}; {}", t.tag[s], font(size)));
+    ctx.ui_set_text(&path, &name);
     let path = format!("ingame.header.sb_sub_{side}");
-    let size = font_size(sub, w, 12.0);
-    place(ctx, &path, s, (bar_x + NAME_X, 23.0, w, 14.0), &format!("size: {size}; align_x: {align}; color: #dcdcdcff; {font}"));
-    ctx.ui_set_text(&path, sub);
+    let (size, sub) = fit(sub, w, 12);
+    place(ctx, &path, s, (bar_x + NAME_X, 24.0, w, 13.0), &format!("align_x: {align}; color: #c8cad6ff; {}", font(size)));
+    ctx.ui_set_text(&path, &sub);
 }
 
-/// Maior fonte (até `max`) em que o texto cabe em uma linha, por estimativa da largura da letra.
-fn font_size(text: &str, width: f32, max: f32) -> u32 {
-    let n = text.chars().map(|c| if c.is_ascii() { 0.6 } else { 1.0 }).sum::<f32>().max(1.0);
-    (width / n).min(max).max(8.0) as u32
+/// Largura do texto em letras de meia altura, por estimativa: as da fonte pixelada têm metade do
+/// tamanho dela; as largas e as orientais, mais.
+fn text_width(text: &str, size: u32) -> f32 {
+    let em: f32 = text.chars().map(|c| if !c.is_ascii() { 1.0 } else if "MWmw@%".contains(c) { 0.85 } else { 0.55 }).sum();
+    em * size as f32
+}
+
+/// Maior tamanho até `max` em que o texto cabe em uma linha. Se nem no menor couber, corta com "...".
+pub fn fit(text: &str, width: f32, max: u32) -> (u32, String) {
+    for size in [24, 20, 12, 10] {
+        if size <= max && text_width(text, size) <= width {
+            return (size, text.to_string());
+        }
+    }
+    let mut cut: Vec<char> = text.chars().collect();
+    while !cut.is_empty() && text_width(&(cut.iter().collect::<String>() + "..."), 10) > width {
+        cut.pop();
+    }
+    (10, cut.into_iter().collect::<String>().trim_end().to_string() + "...")
 }
 
 /// "T1 LCK #3" com o time "T1" = ("T1", "LCK #3"). A sigla, se houver, substitui o nome.
 pub fn split_name(label: &str, team: Option<&str>, tag: Option<&str>) -> (String, String) {
     let label = label.trim();
-    let (base, sub) = match team.and_then(|t| label.strip_prefix(t)) {
+    // Em copas o jogo escreve "<time> <liga> #<seed>". Sem saber o time, corta nas duas últimas partes.
+    let seed = || {
+        let (head, seed) = label.rsplit_once(char::is_whitespace)?;
+        seed.strip_prefix('#')?.parse::<u32>().ok()?;
+        let (name, _) = head.trim_end().rsplit_once(char::is_whitespace)?;
+        Some(&label[name.len()..])
+    };
+    let (base, sub) = match team.and_then(|t| label.strip_prefix(t)).or_else(seed) {
         Some(rest) => (&label[..label.len() - rest.len()], rest.trim()),
         None => (label, ""),
     };
@@ -301,12 +313,10 @@ mod tests {
             for c in pairs.iter().flatten() {
                 assert!(c.len() == 9 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit()), "{c}");
             }
-            assert!(["bold", "condensed"].contains(&t.font) && t.head.len() == 9, "{}", t.id);
-            assert!(logos.contains(&format!("\"{}_s\"", t.id)));
             // Nome, torres e ouro não se sobrepõem.
             let e = extra(t);
-            assert!(NAME_X + name_width(t) <= 216.0 + e * 0.75);
-            assert!(274.0 + e * 0.8 + 93.0 <= t.width / 2.0 - 76.0 - e * 0.1 + 10.0, "{}", t.id);
+            assert!(NAME_X + name_width(t) <= 204.0 + e * 0.75);
+            assert!(266.0 + e * 0.8 + 93.0 <= t.width / 2.0 - 76.0 - e * 0.1 + 10.0, "{}", t.id);
         }
     }
 
@@ -328,7 +338,20 @@ mod tests {
         assert_eq!(gold_lead("980", "1.3K"), Some((1, "+0.3K".into())));
         assert_eq!(gold_lead("1.3K", "1.3K"), None);
         assert_eq!(gold_lead("?", "1.3K"), None);
-        assert_eq!(font_size("T1", 146.0, 23.0), 23);
-        assert!(font_size("Movistar KOI Academy", 146.0, 23.0) <= 12);
+        // Copas, sem o EsportsNames.
+        assert_eq!(split_name("Hanwha Life Esports LCK #2", None, None), s("Hanwha Life Esports", "LCK #2"));
+        assert_eq!(split_name("T1 LCK #1", None, Some("T1")), s("T1", "LCK #1"));
+    }
+
+    #[test]
+    fn long_names_never_leave_their_space() {
+        let w = 146.0;
+        assert_eq!(fit("T1", w, 24), (24, "T1".into()));
+        assert_eq!(fit("LCK #1", w, 12), (12, "LCK #1".into()));
+        for name in ["Hanwha Life Esports", "Movistar KOI", "Team Secret Whales", "Anyone's Legend", "MMMMMMMMMMMMMMMMMMMMMMMMM", "Um Time Com Nome Realmente Muito Comprido", "한화생명 이스포츠 챌린저스"] {
+            let (size, text) = fit(name, w, 24);
+            assert!(text_width(&text, size) <= w, "{name}: {size} {text}");
+        }
+        assert_eq!(fit("Hanwha Life Esports", w, 24).1, "Hanwha Life Esports");
     }
 }

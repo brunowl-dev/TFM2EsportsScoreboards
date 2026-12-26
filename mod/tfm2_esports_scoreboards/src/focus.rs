@@ -8,8 +8,7 @@ use std::sync::Mutex;
 
 use mod_api_stable::{LaneV1, SkillSlotV1, StableClient, StableSim, UiEventKindV1};
 
-use crate::theme::{parse_gold, set, Theme};
-use crate::series;
+use crate::theme::{fit, font, parse_gold, set, Theme};
 use crate::{lock, log_line, FACE_PX, GAME_SCALE, LANES, SIDES};
 
 /// [lado, rota] escolhido pelo usuário; None = câmera automática.
@@ -23,7 +22,7 @@ pub struct Snap {
     level: usize,
     gold: usize,
     kda: (usize, usize, usize),
-    /// AD, AP, defesa, resistência mágica, velocidade, crítico.
+    /// AD, AP, defesa, resistência mágica, velocidade de ataque (% da normal), velocidade.
     stats: [usize; 6],
     /// Habilidade 1, habilidade 2 e ultimate.
     skills: [Skill; 3],
@@ -70,7 +69,7 @@ pub fn record(sim: &StableSim<'_>) {
         if let Some(c) = p.champion() {
             let s = c.stat();
             (slot.hp, slot.hp_max) = c.hp();
-            slot.stats = [s.attack, s.magic_power, s.defence, s.magic_resistance, s.move_speed, s.crit_chance];
+            slot.stats = [s.attack, s.magic_power, s.defence, s.magic_resistance, c.attack_speed_mult(), s.move_speed];
             for (skill, id) in slot.skills.iter_mut().zip([SkillSlotV1::Skill, SkillSlotV1::Skill2, SkillSlotV1::Ult]) {
                 if let Some(c) = c.cooldown(id) {
                     // Com cargas, a habilidade só está em recarga quando não sobra nenhuma.
@@ -166,72 +165,99 @@ pub struct Block {
 }
 
 const ROOT: &str = "ingame.sb_focus";
-/// Altura do bloco: passa do topo das câmeras para o quadro do evento ter a proporção das transmissões.
-const BLOCK_H: f32 = 257.0;
-/// Onde começa o quadro do evento e a proporção da imagem dele (make_logos.ps1).
-const TILE_Y: f32 = 129.0;
-const TILE_RATIO: f32 = 720.0 / 262.0;
-const HP_W: f32 = 148.0;
-const SKILL_PX: f32 = 30.0;
+/// Tamanho do bloco: 175x128 pixels de arte, com 2 da tela por pixel. A largura é a que sobra ao
+/// lado das câmeras nos três layouts do jogo.
+pub const BLOCK_W: f32 = 350.0;
+const BLOCK_H: f32 = 256.0;
+/// Onde termina a ficha do jogador e começa o logo.
+const LOGO_Y: f32 = 128.0;
+const HP_W: f32 = 264.0;
+const SKILL_PX: f32 = 48.0;
 /// Campeões com ícones em `skill_icon` do jogo; os de outros mods ficam com uma letra.
 const SKILL_ICONS: &str = include_str!("skill_icons.txt");
 const SKILL_LETTERS: [&str; 3] = ["1", "2", "R"];
 /// Imagem de cada item de `Snap::stats` no jogo.
-const STAT_ICONS: [&str; 6] = ["ad_0", "ap_0", "armor_0", "magic resistance_0", "speed_0", ""];
+const STAT_ICONS: [&str; 6] = ["ad_0", "ap_0", "armor_0", "magic resistance_0", "attack_speed_0", "speed_0"];
+
+/// Barra em pixel art: luz em cima, sombra embaixo e uma divisão a cada décimo.
+fn bar(id: &str, y: f32, h: f32, colors: [&str; 4], text: u32) -> String {
+    let [back, light, main, dark] = colors;
+    let ticks: String = (1..10)
+        .map(|i| format!("#t{i}:color {{ x: {}px; width: 2px; height: {}px; color: #00000050; ignore_event: true; }} ", (HP_W / 10.0 * i as f32).round(), h / 2.0))
+        .collect();
+    format!(
+        r##"#{id}:color {{ x: 76px; y: {y}px; width: {HP_W}px; height: {h}px; color: {back}; ignore_event: true;
+    #bar:color {{ width: 0px; height: 100%; color: {main}; ignore_event: true;
+      #light:color {{ width: 100%; height: 2px; color: {light}; ignore_event: true; }}
+      #dark:color {{ y: {}px; width: 100%; height: 4px; color: {dark}; ignore_event: true; }} }}
+    {ticks}
+    #value:label {{ @"asset/base/style/main#bold_label"; {} width: 100%; height: 100%; outline: 1; outline_color: #000000ff; align_x: Center; align_y: Center; text: ""; ignore_event: true; }}
+  }} "##,
+        h - 4.0,
+        font(text)
+    )
+}
 
 pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
-    let label = |id: &str, x: f32, y: f32, w: f32, h: f32, size: u32, align: &str| {
+    let label = |id: &str, x: f32, y: f32, w: f32, h: f32, size: u32, align: &str, color: &str| {
         format!(
-            r#"#{id}:label {{ @"asset/base/style/main#bold_label"; x: {x}px; y: {y}px; width: {w}px; height: {h}px; size: {size}; align_x: {align}; align_y: Center; text: ""; ignore_event: true; }} "#
+            r#"#{id}:label {{ @"asset/base/style/main#bold_label"; {} x: {x}px; y: {y}px; width: {w}px; height: {h}px; align_x: {align}; align_y: Center; color: {color}; text: ""; ignore_event: true; }} "#,
+            font(size)
         )
     };
-    let mut body = String::new();
-    for (i, icon) in STAT_ICONS.iter().enumerate() {
-        let (x, y) = (232.0 + 62.0 * (i % 2) as f32, 34.0 + 20.0 * (i / 2) as f32);
-        // O jogo não tem ícone de crítico.
-        body += &if icon.is_empty() {
-            label("crit", x - 2.0, y, 20.0, 20.0, 10, "Left")
-        } else {
-            format!(r#"#i{i}:image {{ x: {x}px; y: {}px; width: 14px; height: 14px; source: "asset/base/ui/banpick/champion_stat_icon"; rect_tag: "{icon}"; ignore_event: true; }} "#, y + 3.0)
-        };
-        body += &label(&format!("s{i}"), x + 19.0, y, 42.0, 20.0, 14, "Left");
-    }
+    let mut body = bar("hp", 34.0, 22.0, ["#1c2a22ff", "#8fe08aff", "#3fae55ff", "#2b7f45ff"], 20);
+    body += &bar("ult", 58.0, 14.0, ["#1a2338ff", "#8fc4ffff", "#3f7fe0ff", "#2b58a8ff"], 10);
     for i in 0..3 {
+        // Moldura de 2 px em volta do ícone, que tem 24x24 e aparece no dobro.
         body += &format!(
-            r##"#k{i}:color {{ x: {}px; y: 95px; width: {SKILL_PX}px; height: {SKILL_PX}px; color: #1b1d26ff; ignore_event: true;
-      #letter:label {{ @"asset/base/style/main#bold_label"; width: 100%; height: 100%; size: 15; align_x: Center; align_y: Center; color: #9a9a9aff; text: "{}"; ignore_event: true; }}
-      #icon:image {{ width: 100%; height: 100%; visible: false; sample_linear: false; source: "asset/base/aseprite_resources/UI_aseprite/skill_icon"; rect_tag: "knight_0"; ignore_event: true; }}
-      #shade:color {{ width: 100%; height: 0px; color: #000000b8; ignore_event: true; }}
-      #cd:label {{ @"asset/base/style/main#bold_label"; width: 100%; height: 100%; size: 16; outline: 1; outline_color: #000000ff; align_x: Center; align_y: Center; text: ""; ignore_event: true; }}
-    }} "##,
-            8.0 + 34.0 * i as f32,
-            SKILL_LETTERS[i]
+            r##"#k{i}:color {{ x: {}px; y: 76px; width: {SKILL_PX}px; height: {SKILL_PX}px; color: #0a0b11ff; ignore_event: true;
+    #letter:label {{ @"asset/base/style/main#bold_label"; {} width: 100%; height: 100%; align_x: Center; align_y: Center; color: #8a8fa6ff; text: "{}"; ignore_event: true; }}
+    #icon:image {{ width: 100%; height: 100%; visible: false; sample_linear: false; source: "asset/base/aseprite_resources/UI_aseprite/skill_icon"; rect_tag: "knight_0"; ignore_event: true; }}
+    #shade:color {{ width: 100%; height: 0px; color: #06070bb8; ignore_event: true; }}
+    #cd:label {{ @"asset/base/style/main#bold_label"; {} width: 100%; height: 100%; outline: 2; outline_color: #000000ff; align_x: Center; align_y: Center; text: ""; ignore_event: true; }}
+    #e0:color {{ width: 100%; height: 2px; ignore_event: true; }}
+    #e1:color {{ y: {e}px; width: 100%; height: 2px; ignore_event: true; }}
+    #e2:color {{ width: 2px; height: 100%; ignore_event: true; }}
+    #e3:color {{ x: {e}px; width: 2px; height: 100%; ignore_event: true; }}
+  }} "##,
+            10.0 + 52.0 * i as f32,
+            font(24),
+            SKILL_LETTERS[i],
+            font(24),
+            e = SKILL_PX - 2.0,
         );
     }
+    for (i, icon) in STAT_ICONS.iter().enumerate() {
+        let (x, y) = (172.0 + 58.0 * (i / 2) as f32, 77.0 + 24.0 * (i % 2) as f32);
+        body += &format!(
+            r#"#i{i}:image {{ x: {x}px; y: {}px; width: 12px; height: 12px; sample_linear: false; source: "asset/base/ui/banpick/champion_stat_icon"; rect_tag: "{icon}"; ignore_event: true; }} "#,
+            y + 5.0
+        );
+        body += &label(&format!("s{i}"), x + 15.0, y, 43.0, 22.0, 20, "Left", "#e6e8f0ff");
+    }
     let source = format!(
-        r##"sb_focus:empty {{ z: 50; visible: false; ignore_event: true; width: 360px; height: {BLOCK_H}px;
-  #bg:color {{ width: 100%; height: 100%; color: #050506ff; ignore_event: true; }}
-  #data:color {{ x: 0px; y: 30px; width: 100%; height: 98px; color: #0b0c10ff; ignore_event: true; }}
-  #symbol:image {{ x: 8px; y: 4px; width: 44px; height: 22px; sample_linear: true; ignore_event: true; source: "asset/{mod_id}/aseprite_resources/ui/logos"; rect_tag: "worlds_s"; }}
-  {event} {game}
-  #face:color {{ x: 8px; y: 34px; width: 56px; height: 56px; color: #263cbfff; ignore_event: true;
+        r##"sb_focus:empty {{ z: 50; visible: false; ignore_event: true; width: {BLOCK_W}px; height: {BLOCK_H}px;
+  #bg:color {{ width: 100%; height: 100%; color: #12131cff; ignore_event: true; }}
+  #logo:image {{ y: {LOGO_Y}px; width: 100%; height: {}px; sample_linear: false; ignore_event: true; source: "asset/{mod_id}/aseprite_resources/ui/logos"; rect_tag: "worlds"; }}
+  #face:color {{ x: 10px; y: 10px; width: 60px; height: 60px; color: #263cbfff; ignore_event: true;
+    #in:color {{ x: 2px; y: 2px; width: 56px; height: 56px; color: #0a0b1180; ignore_event: true; }}
     #icon:image {{ anchor_x: 0.5; pivot_x: 0.5; anchor_y: 0.5; pivot_y: 0.5; width: 56px; height: 56px; sample_linear: false; ignore_event: true; }}
-    #level:label {{ @"asset/base/style/main#bold_label"; width: 53px; height: 55px; size: 15; outline: 2; outline_color: #000000ff; align_x: Right; align_y: Bottom; text: ""; ignore_event: true; }}
-  }}
-  #hp:color {{ x: 72px; y: 34px; width: {HP_W}px; height: 24px; color: #12301fff; ignore_event: true;
-    #bar:color {{ width: 0px; height: 100%; color: #2fae57ff; ignore_event: true; }}
-    #value:label {{ @"asset/base/style/main#bold_label"; width: 100%; height: 100%; size: 14; align_x: Center; align_y: Center; text: ""; ignore_event: true; }}
+    #badge:color {{ x: 36px; y: 38px; width: 24px; height: 22px; color: #0a0b11ff; ignore_event: true; }}
+    #level:label {{ @"asset/base/style/main#bold_label"; {} x: 36px; y: 38px; width: 24px; height: 22px; align_x: Center; align_y: Center; color: #ffd35aff; text: ""; ignore_event: true; }}
   }}
   {name} {kda} {body}
-  #logo:image {{ anchor_x: 0.5; pivot_x: 0.5; y: {TILE_Y}px; sample_linear: true; ignore_event: true; source: "asset/{mod_id}/aseprite_resources/ui/logos"; rect_tag: "worlds"; }}
+  #f0:color {{ width: 100%; height: 2px; ignore_event: true; }}
+  #f1:color {{ y: {}px; width: 100%; height: 2px; ignore_event: true; }}
+  #team:color {{ y: 2px; width: 4px; height: {}px; ignore_event: true; }}
 }}"##,
-        event = label("event", 58.0, 2.0, 150.0, 26.0, 17, "Left"),
-        game = label("game", 212.0, 2.0, 140.0, 26.0, 15, "Right"),
-        name = label("name", 72.0, 61.0, HP_W, 28.0, 18, "Left"),
-        kda = label("kda", 232.0, 95.0, 120.0, SKILL_PX, 17, "Left"),
+        BLOCK_H - LOGO_Y,
+        font(20),
+        LOGO_Y,
+        LOGO_Y - 2.0,
+        name = label("name", 76.0, 6.0, 170.0, 26.0, 24, "Left", "#f2f3f8ff"),
+        kda = label("kda", 240.0, 6.0, 100.0, 26.0, 20, "Right", "#ffd35aff"),
     );
     log_line(&format!("bloco de foco: {}", ctx.ui_spawn_source("ingame", &source)));
-    ctx.ui_set_text(&format!("{ROOT}.crit"), "CR");
 }
 
 /// Escuta os botões de câmera. Chamar uma vez por partida: os botões são recriados com a tela.
@@ -287,40 +313,20 @@ pub fn read_keys(ctx: &mut StableClient<'_>) {
 }
 
 pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
-    set(ctx, &format!("{ROOT}.bg"), &format!("color: {};", t.head));
-    set(ctx, &format!("{ROOT}.data"), &format!("color: {};", t.panel));
-    for (node, tag) in [("logo", t.id.to_string()), ("symbol", format!("{}_s", t.id))] {
-        let image = format!(r#"source: "asset/{mod_id}/aseprite_resources/ui/logos"; rect_tag: "{tag}";"#);
-        set(ctx, &format!("{ROOT}.{node}"), &image);
+    set(ctx, &format!("{ROOT}.bg"), &format!("color: {};", t.panel));
+    let logo = format!(r#"source: "asset/{mod_id}/aseprite_resources/ui/logos"; rect_tag: "{}";"#, t.id);
+    set(ctx, &format!("{ROOT}.logo"), &logo);
+    let skill_edges = (0..3).flat_map(|k| (0..4).map(move |e| format!("k{k}.e{e}")));
+    for node in ["f0", "f1"].map(String::from).into_iter().chain(skill_edges) {
+        set(ctx, &format!("{ROOT}.{node}"), &format!("color: {};", t.line));
     }
-    for node in ["event", "game", "name", "kda", "hp.value"] {
-        set(ctx, &format!("{ROOT}.{node}"), &t.font());
-    }
-    // O nome encosta no símbolo, que tem largura diferente em cada liga.
-    let symbol = match t.id {
-        "lck" => 44.0,
-        "lpl" => 38.0,
-        "worlds" | "msi" => 22.0,
-        _ => 15.0,
-    };
-    set(ctx, &format!("{ROOT}.event"), &format!("x: {}px;", 8.0 + symbol + 6.0));
-    ctx.ui_set_text(&format!("{ROOT}.event"), t.event);
-}
-
-/// Largura e altura do quadro do evento em um bloco com `w` de largura.
-fn tile(w: f32) -> (f32, f32) {
-    let h = (BLOCK_H - TILE_Y - 3.0).min((w - 16.0) / TILE_RATIO);
-    (h * TILE_RATIO, h)
 }
 
 impl Block {
-    /// Da borda da tela até a câmera azul (`x0` a `x1`), encostado na barra de baixo.
-    pub fn place(&mut self, ctx: &mut StableClient<'_>, (x0, x1): (f32, f32), bottom: f32) {
+    /// Do canto da tela até a câmera azul (`right`), encostado na barra de baixo.
+    pub fn place(&mut self, ctx: &mut StableClient<'_>, right: f32, bottom: f32) {
         self.placed = true;
-        let w = x1 - x0;
-        set(ctx, ROOT, &format!("x: {x0}px; y: {}px; width: {w}px; height: {BLOCK_H}px;", bottom - BLOCK_H));
-        let (lw, lh) = tile(w);
-        set(ctx, &format!("{ROOT}.logo"), &format!("width: {lw}px; height: {lh}px;"));
+        set(ctx, ROOT, &format!("x: 0px; y: {}px; width: {right}px; height: {BLOCK_H}px;", bottom - BLOCK_H));
     }
 
     pub fn show(&mut self, ctx: &mut StableClient<'_>, visible: bool) {
@@ -377,7 +383,9 @@ impl Block {
         }
         if self.written.map(|w| (w.0, w.1)) != Some((s, l)) {
             log_line(&format!("foco: {} {} {snap:?}", SIDES[s], LANES[l]));
-            set(ctx, &format!("{data}.face"), &format!("color: {};", t.side[s]));
+            for node in ["face", "team"] {
+                set(ctx, &format!("{data}.{node}"), &format!("color: {};", t.side[s]));
+            }
             self.face = None;
         }
         self.written = Some((s, l, second));
@@ -401,11 +409,20 @@ impl Block {
             }
             self.face = who;
         }
-        ctx.ui_set_text(&format!("{data}.name"), &name(s, l).unwrap_or_default());
+        let (size, who) = fit(&name(s, l).unwrap_or_default(), 160.0, 24);
+        set(ctx, &format!("{data}.name"), &font(size));
+        ctx.ui_set_text(&format!("{data}.name"), &who);
         ctx.ui_set_text(&format!("{data}.face.level"), &snap.level.to_string());
-        ctx.ui_set_text(&format!("{data}.kda"), &format!("{} / {} / {}", snap.kda.0, snap.kda.1, snap.kda.2));
-        let game = series::game_number().map(|n| format!("GAME {n}")).unwrap_or_default();
-        ctx.ui_set_text(&format!("{data}.game"), &game);
+        ctx.ui_set_text(&format!("{data}.kda"), &format!("{}/{}/{}", snap.kda.0, snap.kda.1, snap.kda.2));
+        // O TFM2 não tem mana: a barra azul é a carga da ultimate.
+        let (wait, text) = snap.skills[2].overlay();
+        let text = match snap.skills[2] {
+            Skill { unlocked: false, .. } => "ULT LV.5".to_string(),
+            Skill { left: 0, .. } => "ULT READY".to_string(),
+            _ => format!("ULT {text}s"),
+        };
+        set(ctx, &format!("{data}.ult.bar"), &format!("width: {}px;", ((1.0 - wait) * HP_W).round()));
+        ctx.ui_set_text(&format!("{data}.ult.value"), &text);
         for (i, skill) in snap.skills.iter().enumerate() {
             let (shade, text) = skill.overlay();
             set(ctx, &format!("{data}.k{i}.shade"), &format!("height: {}px;", (shade * SKILL_PX).round()));
@@ -448,15 +465,6 @@ mod tests {
         assert_eq!(skill(true, 300), (0.5, "5".into()));
         assert_eq!(skill(true, 1), (0.05, "1".into()));
         assert_eq!(Skill { unlocked: true, left: 90, full: 0 }.overlay(), (1.0, "2".into()));
-    }
-
-    #[test]
-    fn event_tile_fits_the_block() {
-        // Largura com 6 e com 4 itens.
-        for w in [360.0, 421.0] {
-            let (tw, th) = tile(w);
-            assert!(tw <= w && TILE_Y + th <= BLOCK_H && th > 120.0, "{tw}x{th}");
-        }
     }
 
     #[test]

@@ -11,9 +11,10 @@
 
 **O placar das transmissões de LoL dentro do Teamfight Manager 2.**
 
-> 🚧 Em desenvolvimento. A versão 0.3.0 ainda está em teste no jogo.
+> 🚧 Em desenvolvimento. A versão 0.4.0 ainda está em teste no jogo.
 
-- **8 placares**: Worlds, MSI, LCK, LPL, LEC, LCS, LCP e CBLOL. Dá para trocar com a partida aberta.
+- **8 placares**: Worlds, MSI, LCK, LPL, LEC, LCS, LCP e CBLOL. Dá para trocar com a partida aberta. O desenho é em
+  pixel art, para combinar com o jogo.
 - **Câmeras dos jogadores**: a foto do jogador em foco e a do adversário direto da rota. Sem foto na
   database, aparece o campeão.
 - **Jogador em foco**: vida, atributos, KDA e habilidades com a recarga, junto do logo do campeonato.
@@ -61,9 +62,10 @@ pasta padrão da Steam, passe o caminho: `install.bat "D:\Jogos\Teamfight Manage
 
 **LoL broadcast scoreboards inside Teamfight Manager 2.**
 
-> 🚧 Work in progress. Version 0.3.0 is still being tested in the game.
+> 🚧 Work in progress. Version 0.4.0 is still being tested in the game.
 
 - **8 scoreboards**: Worlds, MSI, LCK, LPL, LEC, LCS, LCP and CBLOL. You can switch during a match.
+  Everything is drawn in pixel art to match the game.
 - **Player cams**: the photo of the player in focus and of their direct lane opponent. If the database has
   no photo, the champion is shown instead.
 - **Player in focus**: health, stats, KDA and skills with their cooldowns, with the event logo.
@@ -95,6 +97,8 @@ game's SDK, runs the tests, builds the mod and the picker, and installs everythi
 Steam's default folder, pass its path: `install.bat "D:\Games\Teamfight Manager2"`.
 
 ---
+
+Fonte / Font: [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font), SIL OFL 1.1 (`font/OFL.txt`).
 
 Mod de fã, sem vínculo com a Riot Games, a Team Samoyed ou as ligas. Os nomes e logos dos campeonatos
 e do patrocinador que aparece no Power Play pertencem aos seus donos; não há patrocínio real.  

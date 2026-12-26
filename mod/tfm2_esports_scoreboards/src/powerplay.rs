@@ -7,7 +7,7 @@
 use mod_api_stable::StableClient;
 
 use crate::focus::{clock_seconds, screen_second, team_gold};
-use crate::theme::{place, set, Theme};
+use crate::theme::{font, place, set, Theme};
 use crate::{data_dir, log_line, SIDES};
 
 const W: f32 = 210.0;
@@ -28,30 +28,36 @@ pub struct PowerPlay([Option<Active>; 2]);
 pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     let label = |id: &str, x: f32, y: f32, w: f32, h: f32, size: u32, align: &str| {
         format!(
-            r#"#{id}:label {{ @"asset/base/style/main#bold_label"; font: "asset/{mod_id}/font/set/condensed"; x: {x}px; y: {y}px; width: {w}px; height: {h}px; size: {size}; align_x: {align}; align_y: Center; text: ""; ignore_event: true; }}"#
+            r#"#{id}:label {{ @"asset/base/style/main#bold_label"; {} x: {x}px; y: {y}px; width: {w}px; height: {h}px; align_x: {align}; align_y: Center; text: ""; ignore_event: true; }}"#,
+            font(size)
         )
     };
     for side in SIDES {
         let source = format!(
             r##"sb_power_{side}:empty {{ visible: false; ignore_event: true;
-  #bg:color {{ width: 100%; height: 40px; color: #0c0c10f2; ignore_event: true; }}
-  #face:color {{ width: 40px; height: 40px; color: #2a1240ff; ignore_event: true;
-    #icon:image {{ x: 6px; y: 6px; width: 28px; height: 28px; source: "asset/base/ui/icons/morgard"; color: #b57bffff; ignore_event: true; }}
+  #edge:color {{ width: 100%; height: 100%; color: #06070bff; ignore_event: true; }}
+  #frame:color {{ x: 2px; y: 2px; width: {}px; height: 58px; color: #7a3fc0ff; ignore_event: true; }}
+  #bg:color {{ x: 4px; y: 4px; width: {}px; height: 54px; color: #14131fff; ignore_event: true; }}
+  #face:color {{ x: 4px; y: 4px; width: 36px; height: 36px; color: #2a1a48ff; ignore_event: true;
+    #icon:image {{ x: 4px; y: 4px; width: 28px; height: 28px; sample_linear: false; source: "asset/base/ui/icons/morgard"; color: #c08cffff; ignore_event: true; }}
   }}
   {diff} {gold}
-  #sep:color {{ x: 131px; y: 6px; width: 1px; height: 16px; color: #ffffff40; ignore_event: true; }}
-  #track:color {{ x: 46px; y: 30px; width: {BAR_W}px; height: 6px; color: #2a1a3cff; ignore_event: true;
+  #sep:color {{ x: 131px; y: 8px; width: 1px; height: 16px; color: #ffffff40; ignore_event: true; }}
+  #track:color {{ x: 46px; y: 31px; width: {BAR_W}px; height: 6px; color: #2a1a3cff; ignore_event: true;
     #left:color {{ width: 0px; height: 100%; color: #9a3df2ff; ignore_event: true; }} }}
   {time}
-  #strip:color {{ y: 40px; width: 100%; height: 22px; color: #0a149cff; ignore_event: true;
-    #sponsor:image {{ width: 45px; height: 22px; sample_linear: true; source: "asset/{mod_id}/aseprite_resources/ui/logos"; rect_tag: "sponsor"; ignore_event: true; }}
+  #strip:color {{ x: 4px; y: 38px; width: {}px; height: 20px; color: #1b2280ff; ignore_event: true;
+    #sponsor:image {{ width: 41px; height: 20px; sample_linear: true; source: "asset/{mod_id}/aseprite_resources/ui/logos"; rect_tag: "sponsor"; ignore_event: true; }}
     {title}
   }}
 }}"##,
-            diff = label("diff", 42.0, 2.0, 86.0, 26.0, 22, "Center"),
-            gold = label("gold", 134.0, 2.0, 74.0, 26.0, 22, "Center"),
-            time = label("time", 172.0, 25.0, 35.0, 15.0, 13, "Center"),
-            title = label("title", 47.0, 0.0, 161.0, 22.0, 16, "Center"),
+            W - 4.0,
+            W - 8.0,
+            W - 8.0,
+            diff = label("diff", 42.0, 5.0, 88.0, 22.0, 20, "Center"),
+            gold = label("gold", 134.0, 5.0, 70.0, 22.0, 20, "Center"),
+            time = label("time", 170.0, 27.0, 36.0, 11.0, 12, "Center"),
+            title = label("title", 43.0, 0.0, 157.0, 20.0, 12, "Center"),
         );
         log_line(&format!("power play {side}: {}", ctx.ui_spawn_source("ingame.header", &source)));
         ctx.ui_set_text(&format!("ingame.header.sb_power_{side}.strip.title"), "MORGARD POWER PLAY");
@@ -60,7 +66,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
 
 /// Do lado de fora da barra, na altura dela, junto do time que tem o buff.
 pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
-    let x = 960.0 - t.width / 2.0 - W - 6.0;
+    let x = 960.0 - t.width / 2.0 - W;
     for (s, side) in SIDES.iter().enumerate() {
         place(ctx, &format!("ingame.header.sb_power_{side}"), s, (x, 0.0, W, crate::theme::HEIGHT), "");
     }

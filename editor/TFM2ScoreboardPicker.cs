@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -49,11 +50,12 @@ namespace TFM2ScoreboardPicker
         public readonly Dictionary<string, string> Theme;
         public bool Selected;
         readonly Image bars, logos;
+        readonly FontFamily[] pixel; // desenhos de 10 e de 12 pixels
         readonly int index;
 
-        public ThemeCard(Dictionary<string, string> theme, int index, Image bars, Image logos)
+        public ThemeCard(Dictionary<string, string> theme, int index, Image bars, Image logos, FontFamily[] pixel)
         {
-            Theme = theme; this.index = index; this.bars = bars; this.logos = logos;
+            this.pixel = pixel; Theme = theme; this.index = index; this.bars = bars; this.logos = logos;
             Size = new Size(1290, 74);
             DoubleBuffered = true;
             Cursor = Cursors.Hand;
@@ -79,7 +81,7 @@ namespace TFM2ScoreboardPicker
 
         void Write(Graphics g, string s, float size, Color c, RectangleF r, StringAlignment align)
         {
-            using (var f = new Font(Theme["font"] == "condensed" ? "Bahnschrift Condensed" : "Segoe UI", size, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var f = new Font(pixel[size % 10 == 0 ? 0 : 1], size, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var b = new SolidBrush(c))
             using (var sf = new StringFormat(StringFormatFlags.NoWrap) { Alignment = align, LineAlignment = StringAlignment.Center })
                 g.DrawString(s, f, b, r, sf);
@@ -88,16 +90,18 @@ namespace TFM2ScoreboardPicker
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
             g.Clear(Selected ? Color.FromArgb(44, 74, 60) : Color.FromArgb(38, 48, 40));
 
             // Mesmas medidas do theme.rs.
             int w = int.Parse(Theme["width"]);
             float half = w / 2f, extra = half - 450f, left = 196 + (1080 - w) / 2f, top = 6;
-            g.DrawImage(logos, new RectangleF(12, 6, 170, 62), new RectangleF(0, index * 266, 720, 262), GraphicsUnit.Pixel);
-            g.DrawImage(bars, new RectangleF(left, top, w, 62), new RectangleF(0, index * 128, w * 2, 124), GraphicsUnit.Pixel);
+            var tile = new Rectangle(10, 5, 175, 64);
+            using (var back = new SolidBrush(C("panel"))) g.FillRectangle(back, tile);
+            g.DrawImage(logos, tile, new Rectangle(0, index * 65, 175, 64), GraphicsUnit.Pixel);
+            g.DrawImage(bars, new RectangleF(left, top, w, 62), new RectangleF(0, index * 32, w / 2, 31), GraphicsUnit.Pixel);
             string[] tag = { "GEN", "T1" }, gold = { "38.0K", "35.2K" }, kills = { "5", "3" }, towers = { "3", "1" };
             string[] side = { "b", "r" };
             for (int s = 0; s < 2; s++)
@@ -109,8 +113,8 @@ namespace TFM2ScoreboardPicker
                 Color num = C("num_" + side[s]);
                 using (var icon = new SolidBrush(C("icon_" + side[s])))
                 {
-                    g.FillEllipse(icon, at(277 + extra * 0.8f, 10, 12, 12));
-                    g.FillRectangle(icon, at(219 + extra * 0.75f, 12, 12, 14));
+                    g.FillEllipse(icon, at(269 + extra * 0.8f, 10, 12, 12));
+                    g.FillRectangle(icon, at(207 + extra * 0.75f, 12, 12, 14));
                 }
                 using (var logo = new SolidBrush(Color.FromArgb(120, 200, 200, 200)))
                     g.FillEllipse(logo, at(28, 6, 28, 28));
@@ -121,17 +125,17 @@ namespace TFM2ScoreboardPicker
                     using (var fill = new SolidBrush(C(won ? "won_" + side[s] : "slotbg"))) g.FillRectangle(fill, r);
                     using (var line = new Pen(C(won ? "won_" + side[s] : "slot"))) g.DrawRectangle(line, r.X, r.Y, r.Width, r.Height);
                 }
-                Write(g, tag[s], 23, C("tag_" + side[s]), at(64, 4, 146 + extra * 0.5f, 32), near);
-                Write(g, towers[s], 19, num, at(239 + extra * 0.75f, 7, 28, 24), near);
-                Write(g, gold[s], 20, num, at(297 + extra * 0.8f, 4, 80, 24), near);
-                Write(g, kills[s], 27, Color.WhiteSmoke, at(half - 76 - extra * 0.1f, 4, 50, 32), far);
-                Write(g, "0", 14, num, at(239 + extra * 0.75f, 40, 28, 22), near);
-                Write(g, "0", 14, num, at(297 + extra * 0.8f, 40, 28, 22), near);
+                Write(g, tag[s], 24, C("tag_" + side[s]), at(64, 4, 138 + extra * 0.5f, 32), near);
+                Write(g, towers[s], 24, num, at(227 + extra * 0.75f, 7, 28, 24), near);
+                Write(g, gold[s], 24, num, at(289 + extra * 0.8f, 4, 80, 24), near);
+                Write(g, kills[s], 36, Color.WhiteSmoke, at(half - 76 - extra * 0.1f, 4, 50, 32), far);
+                Write(g, "0", 20, num, at(227 + extra * 0.75f, 40, 28, 22), near);
+                Write(g, "0", 20, num, at(289 + extra * 0.8f, 40, 28, 22), near);
             }
-            var lead = new RectangleF(left + 295 + extra * 0.8f, top + 27, 46, 12);
+            var lead = new RectangleF(left + 287 + extra * 0.8f, top + 27, 46, 12);
             using (var b = new SolidBrush(C("leadbg_b"))) g.FillRectangle(b, lead);
-            Write(g, "+2.8K", 11, C("lead_b"), lead, StringAlignment.Center);
-            Write(g, "20:42", 15, Color.WhiteSmoke, new RectangleF(left + half - 45, top + 40, 90, 22), StringAlignment.Center);
+            Write(g, "+2.8K", 10, C("lead_b"), lead, StringAlignment.Center);
+            Write(g, "20:42", 20, Color.WhiteSmoke, new RectangleF(left + half - 45, top + 40, 90, 22), StringAlignment.Center);
 
             if (Selected || Focused)
                 using (var p = new Pen(Selected ? Color.FromArgb(70, 220, 150) : Color.White, Selected ? 3 : 1))
@@ -143,6 +147,7 @@ namespace TFM2ScoreboardPicker
     {
         readonly List<ThemeCard> cards = new List<ThemeCard>();
         readonly Label status = new Label();
+        readonly List<PrivateFontCollection> fonts = new List<PrivateFontCollection>(); // vivas enquanto a janela existir
 
         static string L(string pt, string en, string ko, string zh)
         {
@@ -166,7 +171,15 @@ namespace TFM2ScoreboardPicker
             StartPosition = FormStartPosition.CenterScreen;
             AutoScroll = true;
 
-            string ui = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "aseprite_resources", "ui");
+            string mod = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+            string ui = Path.Combine(mod, "aseprite_resources", "ui");
+            FontFamily[] pixel = new[] { "10", "12" }.Select(n =>
+            {
+                var c = new PrivateFontCollection();
+                c.AddFontFile(Path.Combine(mod, "font", "fusion_pixel_" + n + ".ttf"));
+                fonts.Add(c);
+                return c.Families[0];
+            }).ToArray();
             Image bars = Image.FromFile(Path.Combine(ui, "bars#sheet.png"));
             Image logos = Image.FromFile(Path.Combine(ui, "logos#sheet.png"));
             string[] lines;
@@ -183,7 +196,7 @@ namespace TFM2ScoreboardPicker
             for (int i = 1; i < lines.Length; i++)
             {
                 string[] v = lines[i].TrimEnd('\r').Split('\t');
-                var card = new ThemeCard(keys.Select((k, n) => n).ToDictionary(n => keys[n], n => v[n]), i - 1, bars, logos);
+                var card = new ThemeCard(keys.Select((k, n) => n).ToDictionary(n => keys[n], n => v[n]), i - 1, bars, logos, pixel);
                 card.Location = new Point(12, 40 + (i - 1) * 80);
                 card.Click += delegate { Pick(card); };
                 cards.Add(card);

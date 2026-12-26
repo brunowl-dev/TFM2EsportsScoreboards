@@ -37,8 +37,6 @@ const REFRESH: Duration = Duration::from_millis(500);
 const CHAT_WIDE: &str = "y: 108px;";
 const PANEL: &str = "ingame.wide_data.player_info";
 const BOTTOM_BAR: &str = "ingame.wide_bottom";
-/// Distância entre a câmera e o painel.
-const GAP: f32 = 6.0;
 /// Altura da faixa com o nome, por cima da foto.
 const NAME_H: f32 = 34.0;
 /// Lado do rosto do campeão no sprite do jogo, em pixels.
@@ -189,10 +187,10 @@ fn cam_rects(panel: Rect, bar: Rect) -> Option<[Rect; 2]> {
         return None;
     }
     let h = bar.1 - py;
-    let right = px + pw + GAP;
-    // A barra de baixo termina onde começa o minimapa.
-    let w = h.min(bar.0 + bar.2 - GAP - right).min(px - GAP);
-    (w >= 60.0 && h >= 60.0).then(|| [(px - GAP - w, py, w, h), (right, py, w, h)])
+    let right = px + pw;
+    // Sem vãos: a câmera vai do painel até o fim da barra de baixo, onde começa o minimapa.
+    let w = (bar.0 + bar.2 - right).min(px);
+    (w >= 60.0 && h >= 60.0).then(|| [(px - w, py, w, h), (right, py, w, h)])
 }
 
 /// Escala inteira do rosto do campeão (pixel art) que cabe acima da faixa do nome.
@@ -280,6 +278,8 @@ fn follow(ctx: &mut StableClient<'_>, st: &mut State) {
 }
 
 fn cam_source(side: &str, color: &str) -> String {
+    // A borda do lado do painel é a do próprio painel.
+    let outer = usize::from(side == "red");
     // z alto: acima dos painéis do jogo. ignore_event: não rouba o clique do mapa.
     // fit_width encolhe o label até o texto: quem centraliza o nome é a âncora, não o align_x.
     // Posição e tamanho: place_cams. O fundo é um filho porque a cor na raiz não apareceu no jogo.
@@ -297,6 +297,8 @@ fn cam_source(side: &str, color: &str) -> String {
     #name:label {{ @"asset/base/style/main#bold_label"; anchor_x: 0.5; pivot_x: 0.5; width: 100%; height: 30px; size: 20; align_x: Center; align_y: Center; fit_width: true; text: ""; ignore_event: true; }}
     #bar:color {{ anchor_y: 1; pivot_y: 1; width: 100%; height: 4px; color: {color}; ignore_event: true; }}
   }}
+  #top:color {{ width: 100%; height: 2px; color: #00000000; ignore_event: true; }}
+  #outer:color {{ anchor_x: {outer}; pivot_x: {outer}; width: 2px; height: 100%; color: #00000000; ignore_event: true; }}
 }}"##
     )
 }
@@ -324,7 +326,7 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
         );
     }
     let (blue_x, y, _, h) = cams[0];
-    st.block.place(ctx, (0.0, blue_x - GAP), y + h);
+    st.block.place(ctx, blue_x, y + h);
     // O painel tem 194 px de altura no `ingame` e é ampliado por igual no `ingame_c`.
     let k = panel.3 / 194.0;
     for i in 0..4 {
@@ -334,6 +336,11 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
             &format!("ingame.wide_data.sb_lines.l{i}"),
             &format!("x: {}px; y: {line_y}px; width: {}px; height: 1px;", panel.0, panel.2),
         );
+    }
+    // Moldura do painel: em cima e dos dois lados, encostada na das câmeras.
+    let (px, pw) = (panel.0, panel.2);
+    for (i, x, w, h) in [(6, px, pw, 2.0), (7, px, 2.0, h), (8, px + pw - 2.0, 2.0, h)] {
+        set(ctx, &format!("ingame.wide_data.sb_lines.l{i}"), &format!("x: {x}px; y: {y}px; width: {w}px; height: {h}px;"));
     }
     for (i, dx) in [(4, -46.0), (5, 46.0)] {
         let x = panel.0 + panel.2 / 2.0 + dx * k;
@@ -372,9 +379,9 @@ fn build(ctx: &mut StableClient<'_>) {
         log_line(&format!("camera {side}: {}", ctx.ui_spawn_source("ingame", &cam_source(side, color))));
     }
     focus::spawn(ctx, MOD_ID);
-    // Divisórias do painel de rotas: 4 entre as rotas e 2 ao lado da diferença de ouro.
+    // Divisórias do painel de rotas (4 entre as rotas e 2 ao lado da diferença de ouro) e a moldura (3).
     let lines: String =
-        (0..6).map(|i| format!("#l{i}:color {{ width: 0px; height: 0px; color: #302d28ff; ignore_event: true; }} ")).collect();
+        (0..9).map(|i| format!("#l{i}:color {{ width: 0px; height: 0px; color: #302d28ff; ignore_event: true; }} ")).collect();
     let ok = ctx.ui_spawn_source(
         "ingame.wide_data",
         &format!("sb_lines:empty {{ width: 100%; height: 100%; visible: false; ignore_event: true; {lines} }}"),
@@ -394,10 +401,15 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
     set(ctx, "ingame.player_info", &format!("color: {};", t.panel));
     for (s, side) in SIDES.iter().enumerate() {
         set(ctx, &format!("ingame.sb_cam_{side}.strip.bar"), &format!("color: {};", t.side[s]));
-        set(ctx, &format!("ingame.sb_cam_{side}.strip.name"), &t.font());
+        set(ctx, &format!("ingame.sb_cam_{side}.strip.name"), &theme::font(24));
+        for edge in ["top", "outer"] {
+            set(ctx, &format!("ingame.sb_cam_{side}.{edge}"), &format!("color: {};", t.line));
+        }
     }
-    for i in 0..6 {
-        set(ctx, &format!("ingame.wide_data.sb_lines.l{i}"), &format!("color: {};", t.line));
+    for i in 0..9 {
+        // As divisórias internas são mais apagadas que a moldura.
+        let alpha = if i < 6 { "60" } else { "ff" };
+        set(ctx, &format!("ingame.wide_data.sb_lines.l{i}"), &format!("color: {}{alpha};", &t.line[..7]));
     }
     st.header_text = Default::default();
     st.set_slots = [0; 2];
@@ -586,7 +598,9 @@ fn show_lane(ctx: &mut StableClient<'_>, st: &mut State) {
         st.champ_shown[s] = icon;
         ctx.ui_set_visible(&format!("{cam}.photo"), photo);
         ctx.ui_set_visible(&format!("{cam}.champ"), icon);
-        ctx.ui_set_text(&format!("{cam}.strip.name"), &player.name.to_uppercase());
+        let (size, name) = theme::fit(&player.name.to_uppercase(), cams[s].2 - 12.0, 24);
+        set(ctx, &format!("{cam}.strip.name"), &theme::font(size));
+        ctx.ui_set_text(&format!("{cam}.strip.name"), &name);
         log_line(&format!(
             "camera {side} {}: {} foto={photo} campeao={champ:?} icone={icon} escala={scale} rect={:?} rect_icone={:?}",
             LANES[st.lane],
@@ -614,6 +628,9 @@ mod tests {
             assert!(blue.0 >= 0.0 && blue.0 + blue.2 <= panel.0, "{blue:?}");
             assert!(red.0 >= panel.0 + panel.2 && red.0 + red.2 <= bar.2, "{red:?}");
             assert!(blue.2 >= 140.0 && blue.1 + blue.3 <= bar.1, "{blue:?}");
+            // Sem vãos com o painel e o minimapa.
+            assert!((blue.0 + blue.2 - panel.0).abs() < 0.1 && (red.0 + red.2 - bar.2).abs() < 0.1);
+            assert!((blue.0 - focus::BLOCK_W).abs() < 2.0, "o bloco perde a proporção: {blue:?}");
             assert!(face_scale(red) * FACE_PX <= red.3 - NAME_H);
         }
         assert_eq!(cam_rects((0.0, 0.0, 0.0, 0.0), bar), None);

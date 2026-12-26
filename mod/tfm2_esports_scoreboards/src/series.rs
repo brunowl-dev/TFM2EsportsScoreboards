@@ -43,11 +43,6 @@ fn tally(need: usize, left_team: usize, games: &[(usize, bool)]) -> Series {
     Series { need, wins }
 }
 
-/// Número do mapa na tela, a partir de 1.
-pub fn game_number() -> Option<usize> {
-    lock(&CURRENT).map(|(_, set)| set + 1)
-}
-
 /// "[12, 15]" = 12, 15.
 fn ids(json: &str) -> Vec<usize> {
     json.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok()).collect()
