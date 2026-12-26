@@ -12,6 +12,8 @@ for decisão do autor.
 
 ## Estado (2026-12-26)
 
+Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
+
 v0.7.1: Power Play sem patrocínio; placares criados pelo jogador no seletor (ver "Placares do jogador"), torre e moeda redesenhadas. O autor testou a
 v0.5.0 em partida de exibição: "tudo funcionando perfeitamente". A v0.6.0 (barra de 1300 px, Challengers Cup, ano 27) ele achou linda. Na v0.7.0 ele criou um placar (MWAI) e confirmou a barra e os dois logos. Sem teste no jogo: o Power Play novo e as copas (o save dele ainda não chegou lá). Log de cada passo:
 `%APPDATA%\TFM2EsportsScoreboards\mod.log` (linhas `recusado` = propriedade que o jogo não aceitou).
