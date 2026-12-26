@@ -497,6 +497,8 @@ mod tests {
 
     #[test]
     fn buttons_make_room_for_the_patch() {
+        // Fim da coluna de botões + 2 + a câmera automática.
+        assert_eq!(overlap(710.0 + 2.0 + crate::stack::AUTO_H, 1024.0), 0.0, "os jogadores ficam no meio da tela");
         assert_eq!(overlap(767.0, 1024.0), 29.0);
         assert_eq!(overlap(767.0 - 29.0, 1024.0), 0.0, "medir de novo não sobe outra vez");
     }

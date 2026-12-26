@@ -43,9 +43,6 @@ const MARKER: &str = "ingame.header.blue_bar.sb_bar";
 const REFRESH: Duration = Duration::from_millis(500);
 /// De quanto em quanto se olha se um monstro morreu.
 const WATCH: Duration = Duration::from_millis(100);
-/// Onde o chat fica na visão ampla: acima dos botões de câmera, porque o bloco do jogador em foco
-/// cobre o lugar original. O jogo não aceita mudar o x.
-const CHAT_WIDE: &str = "y: 79px;";
 const PANEL: &str = "ingame.wide_data.player_info";
 const BOTTOM_BAR: &str = "ingame.wide_bottom";
 /// A moldura do minimapa cobre o fim da barra de baixo. Ela não está no layout: medida no print.
@@ -399,12 +396,14 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
     }
     let (blue_x, y, _, h) = cams[0];
     st.block.place(ctx, blue_x, y + h);
-    // A faixa do patch cobriria o botão da câmera automática: a coluna de botões sobe.
-    if let (Some(auto), Some(buttons)) = (auto, ctx.ui_node_rect("ingame.wide_data.camera_buttons")) {
-        let up = focus::overlap(auto.1 - away + auto.3, y + h);
-        if auto.3 > 0.0 && up > 0.0 {
-            set(ctx, "ingame.wide_data.auto", &format!("y: {}px;", auto.1 - away - up));
-            set(ctx, "ingame.wide_data.camera_buttons", &format!("y: {}px;", buttons.1 - away - up));
+    // A câmera automática fica entre os botões dos jogadores e a faixa do patch. Eles só sobem se ela não couber.
+    if let Some(buttons) = ctx.ui_node_rect("ingame.wide_data.camera_buttons").filter(|r| r.3 > 0.0) {
+        let top = buttons.1 - away;
+        let auto_y = top + buttons.3 + 2.0;
+        let up = focus::overlap(auto_y + stack::AUTO_H, y + h);
+        set(ctx, "ingame.wide_data.auto", &format!("y: {}px;", (auto_y - up).round()));
+        if up > 0.0 {
+            set(ctx, "ingame.wide_data.camera_buttons", &format!("y: {}px;", top - up));
         }
         log_line(&format!("botoes: auto={auto:?} coluna={buttons:?} sobem {up}"));
     }
@@ -564,7 +563,8 @@ fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
     }
 }
 
-/// Tira o chat de trás do bloco na visão ampla e devolve ao lugar ao sair dela.
+/// Na visão ampla, o bloco do jogador em foco cobre o chat: ele vai para o espaço entre os botões de
+/// tempo e os dos jogadores, e volta ao lugar ao sair dela. O jogo não aceita mudar o x.
 fn move_chat(ctx: &mut StableClient<'_>, st: &mut State, wide: bool) {
     if st.chat_home.is_none() {
         st.chat_home = ctx.ui_node_rect("ingame.chat_list").filter(|r| r.3 > 0.0).map(|r| (r.0, r.1));
@@ -572,8 +572,9 @@ fn move_chat(ctx: &mut StableClient<'_>, st: &mut State, wide: bool) {
     let Some((x, y)) = st.chat_home else { return };
     if st.chat_wide != wide {
         st.chat_wide = wide;
-        let home = format!("x: {x}px; y: {y}px;");
-        set(ctx, "ingame.chat_list", if wide { CHAT_WIDE } else { &home });
+        let below = ctx.ui_node_rect("ingame.time_control").map_or(100.0, |r| r.1 + r.3).max(100.0) + 8.0;
+        let place = if wide { format!("y: {below}px;") } else { format!("x: {x}px; y: {y}px;") };
+        set(ctx, "ingame.chat_list", &place);
     }
 }
 

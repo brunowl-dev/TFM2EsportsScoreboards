@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.16.1 (2026-12-26): chat abaixo dos botões de tempo e Auto Camera fina, com os jogadores no meio da tela. **Falta ver** no jogo.
+
 v0.16.0 (2026-12-26): pedidos do autor depois de um vídeo: abertura em duas etapas, vantagem de ouro numa caixa ao lado do ouro, caixas dos boss
 maiores com animação nova, aviso inteiro na cor do time e buff lido da simulação. **Falta ver** no jogo (log: `buff nos minions:`).
 
@@ -170,7 +172,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - Pedido do autor: "PATCH 26.3" em cima do bloco do jogador. É o balanceamento que o jogo aplica no save, não a versão do jogo. Fora de um save: "PATCH 1.0".
 - O patch atual (`Database.version_year/major/minor`) não está na API. Vale o maior `version` ("2026.3.0") entre as últimas partidas de
   `MatchReplay` e `SoloRankMatch`: logo depois de um patch, pode atrasar até a primeira partida jogada nele.
-- A faixa tem 28 px e cobriria o botão da câmera automática: a coluna de botões da visão ampla sobe 29 px (`focus::overlap`), e o chat também.
+- A faixa tem 28 px e cobriria o botão da câmera automática. Ele tem 26 px (`stack::AUTO_H`; o do jogo, 50), para os jogadores continuarem no meio da
+  tela (y=382 a 706), como o autor pediu. A coluna só sobe se ele não couber (`focus::overlap`, no `ingame_c`). O chat fica logo abaixo dos botões de tempo.
 
 ## Relógio dos objetivos (`timer.rs`)
 

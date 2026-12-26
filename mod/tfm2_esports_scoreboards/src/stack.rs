@@ -14,6 +14,9 @@ const LAYOUTS: [(&str, &str); 2] = [
     ("ingame.wide_data", "ingame.wide_data.auto"),
     ("ingame.center_data", "ingame.option_buttons.auto"),
 ];
+/// Altura da câmera automática na visão ampla: cabe entre os jogadores e a faixa do patch sem tirar
+/// a coluna do meio da tela. A do jogo tem 50.
+pub const AUTO_H: f32 = 26.0;
 const TEXT: &str = "#eceef5ff";
 const DIM: &str = "#9aa0b4ff";
 
@@ -110,19 +113,26 @@ fn write_button(ctx: &mut StableClient<'_>, path: &str, text: &str, w: f32, h: f
 
 /// O botão guarda texto e ícone em blocos: manda os blocos inteiros, para o caso de o jogo trocar o
 /// bloco em vez de juntar.
-fn style_auto(ctx: &mut StableClient<'_>, t: &Theme, path: &str) {
-    let k = ctx.ui_node_rect(path).map_or(1.0, |r| r.3 / 50.0);
+fn style_auto(ctx: &mut StableClient<'_>, t: &Theme, path: &str, wide: bool) {
+    let (w, h) = ctx.ui_node_rect(path).map_or((300.0, 50.0), |r| (r.2, r.3));
+    let k = if wide { 1.0 } else { h / 50.0 };
+    // O jogo centraliza ícone e texto juntos na horizontal; na vertical valem estes números.
+    let (size, icon_y, text_y, text_h) = if wide {
+        (format!("height: {AUTO_H}px; centering: {{ x: 0; y: 0; w: {w}; h: {AUTO_H}; }}"), 5.73, 1.0, AUTO_H - 2.0)
+    } else {
+        (String::new(), 17.73 * k, 11.0 * k, 28.0 * k)
+    };
     let text = ctx.ui_text(path).filter(|s| !s.is_empty()).unwrap_or("#asset/base/text/ui?ingame.auto".into());
     let text = text.replace(['"', '\\'], "");
     set(
         ctx,
         path,
         &format!(
-            r#"{} icon: {{ source: "asset/base/ui/ingame/auto_camera"; color: {TEXT}; rect: {{ x: {}; y: {}; w: {}; h: {}; }} }}
+            r#"{size} {} icon: {{ source: "asset/base/ui/ingame/auto_camera"; color: {TEXT}; rect: {{ x: {}; y: {}; w: {}; h: {}; }} }}
 text: {{ rect: {{ x: {}; y: {}; w: {}; h: {}; }} text: "{text}"; color: {TEXT}; align_x: Center; align_y: Center; {} }}"#,
             button_style(t),
-            207.5 * k, 17.73 * k, 20.0 * k, 14.55 * k,
-            237.5 * k, 11.0 * k, 108.0 * k, crisp(20, 28.0 * k),
+            207.5 * k, icon_y, 20.0 * k, 14.55 * k,
+            237.5 * k, text_y, 108.0 * k, crisp(20, text_h),
             font(20)
         ),
     );
@@ -219,7 +229,7 @@ impl Stack {
             let fresh = !self.styled[i];
             if fresh {
                 self.styled[i] = true;
-                style_auto(ctx, t, auto);
+                style_auto(ctx, t, auto, i == 0);
                 log_line(&format!("pilha {layout}: tamanho={w}x{h} filhos={:?}", ctx.ui_child_names(&button(i, 0, 0))));
             }
             for s in 0..2 {
