@@ -154,7 +154,7 @@ namespace TFM2ScoreboardPicker
                 Color num = C("num_" + side[s]);
                 Color icon = C("icon_" + side[s]);
                 Icon(g, 0, 8, icon, at(204 + extra * 0.75f, 6, 16, 18)); // torre
-                Icon(g, 10, 9, icon, at(266 + extra * 0.8f, 6, 18, 18)); // ouro
+                Icon(g, 10, 9, icon, at(252 + extra * 0.8f, 6, 18, 18)); // ouro
                 Icon(g, 20, 11, icon, at(204 + extra * 0.75f, 42, 22, 18)); // Serpen
                 Icon(g, 30, 11, icon, at(266 + extra * 0.8f, 42, 22, 18)); // Morgard
                 using (var logo = new SolidBrush(Color.FromArgb(120, 200, 200, 200)))
@@ -168,14 +168,14 @@ namespace TFM2ScoreboardPicker
                 }
                 Write(g, tag[s], 24, C("tag_" + side[s]), at(64, 4, 138 + extra * 0.7f, 32), near);
                 Write(g, towers[s], 24, num, at(232 + extra * 0.75f, 4, 28, 25), near);
-                Write(g, gold[s], 24, num, at(294 + extra * 0.8f, 4, 80, 25), near);
+                Write(g, gold[s], 24, num, at(280 + extra * 0.8f, 4, 80, 25), near);
                 Write(g, kills[s], 36, Color.WhiteSmoke, at(half - 76 - extra * 0.1f, 3, 50, 35), far);
                 Write(g, "0", 20, num, at(232 + extra * 0.75f, 40, 28, 25), near);
                 Write(g, "0", 20, num, at(294 + extra * 0.8f, 40, 28, 25), near);
             }
-            var lead = new RectangleF(left + 292 + extra * 0.8f, top + 26, 46, 10);
+            var lead = new RectangleF(left + 344 + extra * 0.8f, top + 6, 56, 22);
             using (var b = new SolidBrush(C("leadbg_b"))) g.FillRectangle(b, lead);
-            Write(g, "+2.8K", 10, C("lead_b"), lead, StringAlignment.Center);
+            Write(g, "+2.8K", 20, C("lead_b"), lead, StringAlignment.Center);
             Write(g, "20:42", 20, Color.WhiteSmoke, new RectangleF(left + half - 45, top + 40, 90, 25), StringAlignment.Center);
 
             if (Selected || Focused)

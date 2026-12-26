@@ -115,9 +115,10 @@ def bar_pixel(x, y, plain=False):
 
 widths = [int(t["width"]) // 2 for t in THEMES]
 bars = ({t["id"]: (0, i * STEP, w, H) for i, (t, w) in enumerate(zip(THEMES, widths))}
-            # Recortes do meio para fora, 5 pixels por passo: a barra se formando (opening.rs).
-            | {f'{t["id"]}_{n}': (w // 2 - 5 * n, i * STEP, 10 * n, H)
-               for i, (t, w) in enumerate(zip(THEMES, widths)) for n in range(1, 65)})
+            # A linha de cima do meio para fora, 5 pixels por passo, e a de baixo: a barra se formando (opening.rs).
+            | {f'{t["id"]}_{n}': (w // 2 - 5 * n, i * STEP, 10 * n, ROW1)
+               for i, (t, w) in enumerate(zip(THEMES, widths)) for n in range(1, w // 10 + 1)}
+            | {f'{t["id"]}_low': (0, i * STEP + ROW1, w, H - ROW1) for i, (t, w) in enumerate(zip(THEMES, widths))})
 write_sheet("bars", max(widths), STEP * len(THEMES), bar_pixel, bars)
 # Para as cores dos times: a barra sem lados e, por cima, o degradê branco que o mod pinta (as posições estão no
 # apply_header do theme.rs). O do lado vermelho é o espelho.

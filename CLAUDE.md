@@ -14,6 +14,9 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
+v0.16.0 (2026-12-26): pedidos do autor depois de um vídeo: abertura em duas etapas, vantagem de ouro numa caixa ao lado do ouro, caixas dos boss
+maiores com animação nova, aviso inteiro na cor do time e buff lido da simulação. **Falta ver** no jogo (log: `buff nos minions:`).
+
 v0.15.2 (2026-12-26): caixas do relógio lado a lado; a do Morgard só volta no fim do Power Play. **Falta ver** no jogo.
 
 v0.15.0 (2026-12-26): cores dos times nos placares e nas animações, tela "Cores dos times" no seletor, caixa do buff e "HAS SPAWNED". **Falta ver**
@@ -84,6 +87,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   bases são os letreiros da Wikipedia em `referencias/letreiros` (fora do git); o "MSI" foi contornado à mão (`Art.Msi`).
 - **Letra nítida**: o jogo centraliza 20, 24 e 36 meio pixel fora em label de altura par, e 10 e 12 em altura ímpar.
   Usar `theme::crisp(tamanho, altura)`. Na horizontal, largura par quando centralizado.
+- Vantagem de ouro: caixa de 56x22 ao lado do ouro, na cor do lado (pedido do autor; embaixo do ouro não dava para ler).
 - Nomes: `theme::fit` diminui a letra e, no limite, corta com "...". Em copas o jogo escreve
   "<time> <liga> #<seed>": o time vai em cima e o resto embaixo.
 - `theme.rs` = topo; `series.rs` = quadrados da série; `focus.rs` = bloco do jogador em foco; `powerplay.rs` = Morgard; `stack.rs` = botões dos jogadores, câmera automática e janelas do mouse; `lib.rs` = câmeras e ciclo da tela.
@@ -100,9 +104,10 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 ## Entrada (`intro.rs`)
 
 - Pedido do autor (2026-12-26): os elementos entram na tela no começo da partida, como no EsportsDraft.
-- Topo (`opening.rs`, pedido do autor): duas pontas, na cor de cada lado, caem no meio e se afastam; a barra se forma entre elas e cada peça
-  cai no lugar quando a ponta passa. O jogo não corta imagens: são 64 recortes por visual no índice da barra (`<id>_<n>`, `bar_<n>` nos do
-  jogador). Placar do jogador com índice antigo mostra a barra inteira até o seletor ser aberto. Mudou a posição de algo no topo: `theme::pieces`.
+- Topo (`opening.rs`, pedido do autor): uma linha de luz por time cresce no meio, as duas se afastam com a cor do time atrás, e a linha de cima da
+  barra se forma entre elas; **só depois** a de baixo desce, com tempo, Serpens e Morgards. O jogo não corta imagens: são 65 recortes da linha de cima
+  (`<id>_<n>`) e a de baixo (`<id>_low`) no índice da barra, `bar_<n>` e `bar_low` nos do jogador. Placar do jogador com índice antigo mostra a barra
+  inteira até o seletor ser aberto. Mudou a posição de algo no topo: `theme::pieces`.
 - O painel das rotas e as câmeras sobem; o bloco do foco vem da esquerda. As câmeras não
   vêm dos lados porque a vermelha passaria por cima do minimapa.
 - Os botões dos jogadores vêm dos lados, uma rota depois da outra (`slide_buttons`). Na visão normal, as duas colunas vêm da direita.
@@ -119,7 +124,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - O jogador troca a cor de um time no seletor (`editor/TeamColors.cs`). O mod grava `teams.tsv` e `teams/<n>.png` ao abrir um save; o
   seletor grava `team_colors.tsv`, pelo **nome** do time, para valer em qualquer database. Relido a cada 0,5 s.
 - Cores parecidas (matiz a menos de 35°, ou branco com outra pálida), mesmo escolhidas = azul e vermelho, para dar para distinguir os lados.
-- `Theme::dye` troca as cores; a barra passa a ser a da folha `bars_plain` (sem lados) com o degradê branco de `glow` pintado por cima
+- `Theme::dye` troca as cores. A barra dos nossos visuais é sempre a da folha `bars_plain` (sem lados) com o degradê branco de `glow` pintado por cima
   (`draw_dye`), mais fraco nas cores claras, por causa do texto. As duas saem do `make_bars.py`.
 
 ## Placares do jogador
@@ -169,11 +174,13 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 ## Relógio dos objetivos (`timer.rs`)
 
-- Pedido do autor: no canto de cima à esquerda, quanto falta para o Morgard e o Serpen nascerem. Uma caixa para cada: entra por cima,
-  mostra "SERPEN HAS SPAWNED" por 6 s quando ele nasce (uma linha passa e troca o tempo) e depois só o ícone aceso. Quando ele morre, sai e volta com o tempo.
+- Pedido do autor: no canto de cima à esquerda, quanto falta para o Morgard e o Serpen nascerem. Uma caixa de 90x60 para cada, ícone em cima e tempo
+  embaixo; entra por cima. Ao nascer, a cor enche a caixa, o ícone cresce e ela se abre para 150 px com "SERPEN HAS SPAWNED" por 6 s; depois só o
+  ícone aceso. Quando ele morre, sai e volta com o tempo. Lida a cada quadro: a cada 0,5 s o autor notou o atraso.
 - Os tempos vêm de `epic_jungle` e `serpen_jungle` do `GameSetting` (4:00 e depois 3:00). Quem está vivo sai da simulação, por segundo; como ela roda à
   frente, o próximo nascimento costuma ser exato. Lado a lado (pedido do autor). Morto o Morgard, a caixa dele só volta no fim do
-  Power Play (pedido do autor), e a do Serpen fica no lugar dela. Só cabem 88 px: o Power Play do azul começa em x=100 e o `time_control` do jogo, em y=64.
+  Power Play (pedido do autor), e a do Serpen fica no lugar dela. Com o
+  Power Play do azul (x=100 a 310) a caixa não abre, e o texto vai embaixo do ícone. As duas abertas vão até x=310; o `time_control` do jogo começa em y=64.
 
 ## Morgard Power Play
 
@@ -193,8 +200,11 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - Logo do time (pedido do autor): quando o monstro se desfaz, uma linha na cor do time atravessa o quadro e o revela (uma tampa
   por cima encolhe, porque o jogo não recorta). Ele não quis o logo viajando nem se montando em blocos: quer limpo.
   Vem do campo `logo` do registro `Team`, por `ui_set_team_logo`. Não sabemos se a `color` vale num nó preenchido assim: os clarões são nós à parte.
-- Caixa do buff (`buff.rs`, pedido do autor, como a dos dragões na LoL; com moldura e encostada no aviso; as pontas em degradê ele achou feias): desce de trás do aviso com o que o time ganhou, nas cores do monstro. Os valores vêm do
-  `GameSetting`: Serpen = `epic_permanent_stat` ("Serpen Champion Buff" no editor do jogo), permanente para o time; Morgard = `epic_minion_buff`, só para os minions.
+- Caixa do buff (`buff.rs`, pedido do autor, como a dos dragões na LoL; com moldura e encostada no aviso; as pontas em degradê ele achou feias): desce de
+  trás do aviso com o que o time ganhou. Os valores mudam com o patch do save: Serpen = `epic_permanent_stat` do `GameSetting` ("Serpen Champion Buff"
+  no editor do jogo), permanente para o time; Morgard = o buff `epic_minion_buff` que está nos minions da simulação ou, sem ele, a regra (a base mais o
+  `_increase` por renascimento, que é suposição nossa: conferir pelo log).
+- Enquanto a linha revela o logo, **tudo** passa aos poucos para a cor do time: molduras, fundos, letras e a caixa do buff (pedido do autor).
 - Gatilhos: Morgard = o aviso de buff apareceu; Serpen = o contador do topo subiu. Nos 3 s depois de a tela abrir, não há aviso.
 - `ui/monsters` é a arte do próprio jogo: `python tools/make_monsters.py` a tira do bundle.
 - Teste com a partida aberta: criar `teste_morgard.txt` ou `teste_serpen.txt` na pasta do log. Apagar depois.

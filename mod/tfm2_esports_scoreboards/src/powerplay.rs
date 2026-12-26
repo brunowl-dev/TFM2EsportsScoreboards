@@ -209,9 +209,9 @@ fn is_new(active: &Option<Active>, real: bool) -> bool {
 }
 
 impl PowerPlay {
-    /// Algum time tem o buff do Morgard, desde o aviso que vem antes do quadro.
-    pub fn any(&self) -> bool {
-        self.active.iter().any(Option::is_some)
+    /// Que times têm o buff do Morgard, desde o aviso que vem antes do quadro.
+    pub fn active(&self) -> [bool; 2] {
+        self.active.each_ref().map(Option::is_some)
     }
 
     /// Mostra o quadro, com a entrada.

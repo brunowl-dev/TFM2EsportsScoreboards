@@ -41,6 +41,8 @@ const RETRY: Duration = Duration::from_secs(2);
 const MARKER: &str = "ingame.header.blue_bar.sb_bar";
 /// Intervalo para reler o config.ini, os nomes e a vantagem de ouro.
 const REFRESH: Duration = Duration::from_millis(500);
+/// De quanto em quanto se olha se um monstro morreu.
+const WATCH: Duration = Duration::from_millis(100);
 /// Onde o chat fica na visão ampla: acima dos botões de câmera, porque o bloco do jogador em foco
 /// cobre o lugar original. O jogo não aceita mudar o x.
 const CHAT_WIDE: &str = "y: 79px;";
@@ -118,6 +120,7 @@ impl StableMatchHook for ChampionWatcher {
             *lock(&CHAMPIONS) = Default::default();
             focus::reset();
             timer::reset();
+            buff::reset();
         }
     }
 
@@ -128,6 +131,7 @@ impl StableMatchHook for ChampionWatcher {
         }
         focus::record(sim);
         timer::record(sim);
+        buff::record(sim);
         series::record(sim);
         let mut champs = lock(&CHAMPIONS);
         if champs.iter().flatten().all(Option::is_some) {
@@ -166,6 +170,7 @@ struct State {
     theme: usize,
     pixel: bool,
     refreshed: Option<Instant>,
+    watched: Option<Instant>,
     /// Últimos textos escritos no topo (time de cada lado) e quantidade de sets.
     header_text: [String; 2],
     set_slots: [usize; 2],
@@ -249,6 +254,13 @@ impl StableExtension for Client {
             st.refreshed = Some(Instant::now());
             refresh(ctx, &mut st);
         }
+        // O que acontece na partida não pode esperar o `refresh`.
+        if st.watched.map_or(true, |t| t.elapsed() >= WATCH) {
+            st.watched = Some(Instant::now());
+            let t = st.look();
+            st.power.update(ctx, t);
+        }
+        st.timer.update(ctx);
         // As câmeras ficam dos lados do painel de baixo, que só existe na visão ampla.
         let wide = ctx.ui_visible("ingame.wide_data").unwrap_or(false) && ctx.ui_visible(PANEL).unwrap_or(false);
         if wide && st.intro.can_measure() {
@@ -258,7 +270,7 @@ impl StableExtension for Client {
         let t = st.look();
         st.intro.step(ctx, t, wide_open);
         st.power.step(ctx, t);
-        let power_play = st.power.any();
+        let power_play = st.power.active();
         st.timer.step(ctx, power_play);
         let show = wide && st.cams.is_some();
         if st.cams_visible != Some(show) {
@@ -471,8 +483,6 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
     theme::apply_header(ctx, t, MOD_ID);
     focus::apply_theme(ctx, t);
     powerplay::apply_theme(ctx, t);
-    opening::apply_theme(ctx, t);
-    timer::use_fonts(ctx);
     set(ctx, PANEL, &format!("color: {}; rounding: Uniform {{ rounding: 0; }}", t.panel));
     set(ctx, BOTTOM_BAR, &format!("color: {};", t.panel));
     set(ctx, "ingame.player_info", &format!("color: {};", t.panel));
@@ -543,15 +553,13 @@ fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
             series::draw(ctx, t, series);
         }
     }
-    st.power.update(ctx, t);
-    st.timer.update(ctx);
     let gold = |side: &str| ctx.ui_text(&format!("ingame.header.{side}_stat.gold.value")).unwrap_or_default();
     let lead = theme::gold_lead(&gold("blue"), &gold("red"));
     for (s, side) in SIDES.iter().enumerate() {
         let text = lead.as_ref().filter(|(ahead, _)| *ahead == s).map(|(_, text)| text);
         ctx.ui_set_visible(&format!("ingame.header.sb_lead_{side}"), text.is_some());
         if let Some(text) = text {
-            ctx.ui_set_text(&format!("ingame.header.sb_lead_{side}.t"), text);
+            theme::write_lead(ctx, s, text);
         }
     }
 }

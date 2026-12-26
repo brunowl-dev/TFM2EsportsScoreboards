@@ -35,7 +35,7 @@ pub struct Theme {
     pub hd: bool,
     /// "#rrggbb" de cada lado nas animações.
     pub accent: [&'static str; 2],
-    /// Com as cores dos times: a barra é a sem lados, com `sb_dye` por cima.
+    /// A barra é a sem lados, com a cor por cima (`sb_dye`). Nos do jogador, os lados já estão na imagem.
     pub dyed: bool,
 }
 
@@ -53,8 +53,8 @@ impl Theme {
             tag: pick(self.tag, soft),
             num: pick(self.num, soft),
             icon: pick(self.icon, soft),
-            lead: pick(self.lead, soft),
-            lead_bg: pick(self.lead_bg, colors.map(|c| hex(mix(c, DARK, 1.0 - 0.55 * tone(c))))),
+            lead: [WHITE; 2],
+            lead_bg: colors.map(|c| hex(mix(c, DARK, 1.0 - 0.7 * tone(c)))),
             won: pick(self.won, side),
             dyed: true,
             ..self.clone()
@@ -90,7 +90,19 @@ pub fn blend(from: &str, to: &str, k: f32) -> String {
 
 /// Fundo escuro na cor de um lado, para um logo da mesma cor aparecer nele.
 pub fn shade(color: &str) -> String {
-    let [r, g, b] = mix(rgb(color), DARK, 0.8);
+    darken(color, 0.8)
+}
+
+pub fn darken(color: &str, k: f32) -> String {
+    let [r, g, b] = mix(rgb(color), DARK, k);
+    format!("#{r:02x}{g:02x}{b:02x}ff")
+}
+
+/// A cor de um time clara o bastante para ser letra no fundo escuro, ou fundo de letra escura.
+pub fn readable(color: &str) -> String {
+    let [r, g, b] = rgb(color);
+    let light = 0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32;
+    let [r, g, b] = mix([r, g, b], [255; 3], ((105.0 - light) / (255.0 - light)).max(0.0));
     format!("#{r:02x}{g:02x}{b:02x}ff")
 }
 
@@ -164,6 +176,8 @@ pub fn crisp(size: u32, height: f32) -> f32 {
 /// carrega as imagens, e um visual não pode apontar para uma que ele não conhece.
 pub static THEMES: LazyLock<Vec<Theme>> = LazyLock::new(|| {
     let mut themes = parse(include_str!("themes.tsv"));
+    // Sem as cores dos times, a barra sem lados recebe as do visual.
+    themes.iter_mut().for_each(|t| t.dyed = true);
     if let Ok(text) = std::fs::read_to_string(crate::data_dir().join("custom.tsv")) {
         let text: &'static str = text.leak();
         let dir = text.lines().next().unwrap_or_default();
@@ -171,7 +185,7 @@ pub static THEMES: LazyLock<Vec<Theme>> = LazyLock::new(|| {
         for t in &mut custom {
             let index = std::fs::read_to_string(Path::new(dir).join(format!("{}#data.sprite_sheet", t.id)));
             t.hd = Path::new(dir).join(format!("{}_hd#data.sprite_sheet", t.id)).exists();
-            t.steps = index.is_ok_and(|i| i.contains(&format!("\"bar_{}\"", crate::opening::STEPS)));
+            t.steps = index.is_ok_and(|i| i.contains("\"bar_low\""));
         }
         themes.extend(custom);
     }
@@ -211,7 +225,7 @@ fn parse(table: &'static str) -> Vec<Theme> {
                 fonts: [face(c[21])?, face(c[22])?],
                 steps: true,
                 hd: true,
-                accent: crate::opening::COLORS,
+                accent: [c[9], c[10]].map(|c| &c[..7]),
                 dyed: false,
             })
         })
@@ -232,11 +246,10 @@ fn parse_custom(text: &'static str, has_image: impl Fn(&str, &str) -> bool) -> V
 /// Começo do id dos visuais criados pelo jogador.
 const USER: &str = "user_";
 
-/// Imagem de um visual: `bar` ou `logo`. Os do jogador têm um arquivo cada. `step` = recorte da abertura.
-pub fn image(t: &Theme, kind: &str, step: Option<u32>) -> String {
+/// Imagem de um visual: `bar` ou `logo`. Os do jogador têm um arquivo cada. `part` = recorte da abertura, ou nada.
+pub fn image(t: &Theme, kind: &str, part: &str) -> String {
     let (file, tag) = if t.id.starts_with(USER) { (t.id.to_string(), kind) } else { (format!("{kind}s{}", if t.dyed && kind == "bar" { "_plain" } else { "" }), t.id) };
-    let step = step.map(|n| format!("_{n}")).unwrap_or_default();
-    format!(r#"source: "asset/{}/aseprite_resources/ui/{file}"; rect_tag: "{tag}{step}";"#, crate::MOD_ID)
+    format!(r#"source: "asset/{}/aseprite_resources/ui/{file}"; rect_tag: "{tag}{part}";"#, crate::MOD_ID)
 }
 
 /// Logos em alta resolução: só com as fontes lisas.
@@ -251,7 +264,7 @@ fn hd_image(t: &Theme, kind: &str) -> String {
 
 /// Logo do evento, no bloco do jogador em foco.
 pub fn logo(t: &Theme) -> String {
-    if smooth(t) { hd_image(t, "logo") } else { format!("sample_linear: false; {}", image(t, "logo", None)) }
+    if smooth(t) { hd_image(t, "logo") } else { format!("sample_linear: false; {}", image(t, "logo", "")) }
 }
 
 /// Símbolo liso no meio da barra. Ela já traz o pixelado: um pedaço de placa igual ao dela o cobre.
@@ -269,11 +282,16 @@ pub fn draw_symbol(ctx: &mut StableClient<'_>, t: &Theme, reach: f32) {
     ctx.ui_set_visible(&format!("{root}.img"), reach >= SYMBOL_W / 2.0);
 }
 
-/// Acende a cor dos times na barra, de 0 a 1.
-pub fn draw_dye(ctx: &mut StableClient<'_>, t: &Theme, k: f32) {
+/// A cor de cada time na barra aberta até `reach` do meio, com força de 0 a 1.
+pub fn draw_dye(ctx: &mut StableClient<'_>, t: &Theme, reach: f32, k: f32) {
+    // Nunca entra na placa do meio.
+    let glow = (reach - 100.0).clamp(0.0, 332.0);
     for (s, side) in SIDES.iter().enumerate() {
         let root = format!("ingame.header.blue_bar.sb_dye_{side}");
-        ctx.ui_set_visible(&root, t.dyed && k > 0.0);
+        ctx.ui_set_visible(&root, reach > 0.0 && k > 0.0);
+        ctx.ui_set_properties(&root, &format!("x: {}px;", if s == 0 { 960.0 - reach } else { reach - 960.0 }));
+        ctx.ui_set_visible(&format!("{root}.body"), reach < t.width / 2.0);
+        ctx.ui_set_properties(&format!("{root}.glow"), &format!("width: {glow}px;"));
         ctx.ui_set_properties(&format!("{root}.glow"), &format!("color: {}{:02x};", t.accent[s], (255.0 * k.clamp(0.0, 1.0) * tone(rgb(t.accent[s]))) as u8));
     }
 }
@@ -334,6 +352,9 @@ pub const HEIGHT: f32 = 66.0;
 pub const NAME_X: f32 = 64.0;
 /// Espaço do símbolo do meio da barra.
 const SYMBOL_W: f32 = 80.0;
+/// Caixa da vantagem, a partir do ícone do ouro.
+const LEAD_X: f32 = 92.0;
+const LEAD_W: f32 = 56.0;
 /// Distância do ícone ao número.
 const STAT_X: f32 = 28.0;
 
@@ -354,14 +375,14 @@ fn gold_x(t: &Theme) -> f32 {
     266.0 + extra(t) * 0.8
 }
 
+/// O ouro fica um pouco para fora da coluna do Morgard, para a vantagem caber ao lado dele.
+fn top_gold_x(t: &Theme) -> f32 {
+    gold_x(t) - 14.0
+}
+
 /// `y` e altura do nome, que sobe quando há linha de baixo.
 fn name_place(has_sub: bool) -> (f32, f32) {
     if has_sub { (1.0, 24.0) } else { (4.0, 32.0) }
-}
-
-/// Até onde a linha de baixo da barra vai, a partir do meio, sem contar os degraus da ponta.
-pub fn low_row(t: &Theme) -> f32 {
-    t.width / 2.0 - 184.0 - extra(t) * 0.75 - 16.0
 }
 
 /// O que cai no lugar na abertura: caminho, distância do meio até a borda de fora e `y` final.
@@ -372,7 +393,7 @@ pub fn pieces(t: &Theme, has_sub: [bool; 2]) -> Vec<(String, f32, f32)> {
     for (side, has_sub) in SIDES.iter().zip(has_sub) {
         all.extend([
             (format!("{h}.{side}_stat.kill"), 76.0 + extra(t) * 0.1, KILL_Y),
-            (format!("{h}.{side}_stat.gold"), half - gold_x(t), STAT_Y),
+            (format!("{h}.{side}_stat.gold"), half - top_gold_x(t), STAT_Y),
             (format!("{h}.{side}_stat.morgard"), half - gold_x(t), ROW1),
             (format!("{h}.{side}_stat.tower"), half - tower_x(t), STAT_Y),
             (format!("{h}.{side}_stat.serpen"), half - tower_x(t), ROW1),
@@ -392,6 +413,14 @@ pub fn spawn_header(ctx: &mut StableClient<'_>, mod_id: &str) {
     let ok = ctx.ui_spawn_source(
         "ingame.header.blue_bar",
         &format!(
+            r#"sb_low:image {{ visible: false; height: {}px; sample_linear: false; ignore_event: true; source: "asset/{mod_id}/aseprite_resources/ui/bars"; rect_tag: "worlds"; }}"#,
+            HEIGHT - ROW1
+        ),
+    );
+    log_line(&format!("linha de baixo: {ok}"));
+    let ok = ctx.ui_spawn_source(
+        "ingame.header.blue_bar",
+        &format!(
             r#"sb_bar:image {{ width: 900px; height: {HEIGHT}px; sample_linear: false; ignore_event: true; source: "asset/{mod_id}/aseprite_resources/ui/bars"; rect_tag: "worlds"; }}"#
         ),
     );
@@ -402,6 +431,7 @@ pub fn spawn_header(ctx: &mut StableClient<'_>, mod_id: &str) {
             "ingame.header.blue_bar",
             &format!(
                 r##"sb_dye_{side}:empty {{ visible: false; ignore_event: true;
+  #body:color {{ visible: false; ignore_event: true; }}
   #glow:image {{ sample_linear: false; source: "asset/{mod_id}/aseprite_resources/ui/glow"; rect_tag: "worlds"; ignore_event: true; }}
   #tip:color {{ ignore_event: true; }} #light:color {{ color: #ffffff59; ignore_event: true; }} #dark:color {{ color: #06070b59; ignore_event: true; }} }}"##
             ),
@@ -449,21 +479,28 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
         &format!(
             "x: {bar_x}px; y: 0px; width: {}px; height: {HEIGHT}px; {}",
             t.width,
-            image(t, "bar", None)
+            image(t, "bar", "")
         ),
     );
+    ctx.ui_set_visible(&format!("{h}.blue_bar.sb_low"), false);
+    if t.steps {
+        set(ctx, &format!("{h}.blue_bar.sb_low"), &format!("x: {bar_x}px; width: {}px; {}", t.width, image(t, "bar", "_low")));
+    }
     for (s, side) in SIDES.iter().enumerate() {
         let root = format!("{h}.blue_bar.sb_dye_{side}");
         place(ctx, &root, s, (bar_x, 0.0, half, ROW1), "");
         let tag = if s == 0 { "" } else { "_r" };
         // As mesmas posições do tools/make_bars.py, no dobro.
-        let glow = if t.dyed { format!(r#"rect_tag: "{}{tag}";"#, t.id) } else { String::new() };
+        let id = if t.dyed { t.id } else { "lec" };
+        let glow = format!(r#"rect_tag: "{id}{tag}";"#);
+        // Cobre o vão entre o recorte da barra e a linha de luz, na abertura.
+        place(ctx, &format!("{root}.body"), s, (0.0, 2.0, 14.0, ROW1 - 4.0), &format!("color: {};", t.panel));
         place(ctx, &format!("{root}.glow"), s, (8.0, 4.0, 332.0, 32.0), &glow);
         place(ctx, &format!("{root}.tip"), s, (2.0, 2.0, 4.0, 36.0), &format!("color: {};", t.side[s]));
         place(ctx, &format!("{root}.light"), s, (2.0, 2.0, 4.0, 2.0), "");
         place(ctx, &format!("{root}.dark"), s, (2.0, 36.0, 4.0, 2.0), "");
     }
-    draw_dye(ctx, t, 1.0);
+    draw_dye(ctx, t, half, if t.dyed { 1.0 } else { 0.0 });
     if smooth(t) {
         set(ctx, &format!("{h}.blue_bar.sb_symbol.img"), &hd_image(t, "symbol"));
     }
@@ -488,7 +525,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
         // Os ícones têm 9 pixels de altura e aparecem no dobro.
         for (name, x, y, icon, size, w) in [
             ("tower", tower_x(t), STAT_Y, 16.0, 24, 28.0),
-            ("gold", gold_x(t), STAT_Y, 18.0, 24, 70.0),
+            ("gold", top_gold_x(t), STAT_Y, 18.0, 24, 62.0),
             ("serpen", tower_x(t), ROW1, 22.0, 20, 28.0),
             ("morgard", gold_x(t), ROW1, 22.0, 20, 28.0),
         ] {
@@ -526,12 +563,25 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
             ctx,
             &format!("{h}.sb_lead_{side}"),
             s,
-            (bar_x + gold_x(t) + 26.0, 26.0, 46.0, 10.0),
+            (bar_x + top_gold_x(t) + LEAD_X, 6.0, LEAD_W, 22.0),
             "",
         );
         set(ctx, &format!("{h}.sb_lead_{side}.bg"), &format!("color: {};", t.lead_bg[s]));
-        set(ctx, &format!("{h}.sb_lead_{side}.t"), &format!("color: {}; {}", t.lead[s], title_font(10)));
+        set(ctx, &format!("{h}.sb_lead_{side}.t"), &format!("color: {};", t.lead[s]));
     }
+}
+
+/// Vantagem de ouro do lado `s`, na caixa ao lado do ouro dele.
+pub fn write_lead(ctx: &mut StableClient<'_>, s: usize, text: &str) {
+    let path = format!("ingame.header.sb_lead_{}.t", SIDES[s]);
+    let size = lead_size(current(true), text);
+    set(ctx, &path, &format!("height: {}px; {}", crisp(size, 22.0), title_font(size)));
+    ctx.ui_set_text(&path, text);
+}
+
+/// Na 8-bit cada letra tem metade do tamanho: "+2.8K" cabe em 20, "+12.4K" não.
+fn lead_size(face: Option<&Face>, text: &str) -> u32 {
+    if face.is_none() && text.len() <= 5 { 20 } else { fit_in(face, text, LEAD_W - 2.0, 20).0 }
 }
 
 /// Nome (sigla ou nome inteiro) e linha de baixo (liga e seed, se houver).
@@ -728,15 +778,24 @@ mod tests {
         for t in &themes {
             assert!(hd.iter().all(|i| i.contains(&format!("\"{}\"", t.id))), "{}", t.id);
             let tag = format!("\"{}\"", t.id);
-            assert!(bars.contains(&format!("\"{}_{}\"", t.id, crate::opening::STEPS)));
+            assert!([format!("_{}", crate::opening::STEPS), "_low".into()].iter().all(|p| bars.contains(&format!("\"{}{p}\"", t.id))));
             assert!(bars.contains(&tag) && logos.contains(&tag), "sem imagem: {}", t.id);
             // Não encosta nos botões de tempo do jogo, que vão até x=301.
             assert!(960.0 - t.width / 2.0 >= 305.0, "{}", t.id);
             // Nome, torres e ouro não se sobrepõem.
             let e = extra(t);
             assert!(NAME_X + name_width(t) <= 204.0 + e * 0.75);
-            assert!(266.0 + e * 0.8 + STAT_X + 70.0 <= t.width / 2.0 - 76.0 - e * 0.1 + 10.0, "{}", t.id);
+            // A torre com um dígito, o ouro, a vantagem e a placa do meio.
+            assert!(tower_x(t) + STAT_X + 14.0 <= top_gold_x(t) && LEAD_X >= STAT_X + 62.0);
+            assert!(top_gold_x(t) + LEAD_X + LEAD_W <= t.width / 2.0 - 88.0, "{}", t.id);
         }
+    }
+
+    #[test]
+    fn gold_lead_is_large() {
+        assert_eq!((lead_size(None, "+2.8K"), lead_size(None, "+12.4K")), (20, 12));
+        assert!(lead_size(face("bebas_neue"), "+12.4K") >= 18);
+        assert_eq!((readable("#f0404f"), readable("#000000")), ("#f0404fff".into(), "#696969ff".into()));
     }
 
     #[test]
@@ -787,8 +846,8 @@ mod tests {
         );
         let themes = parse_custom(text.leak(), |dir, id| dir == "C:\\ui" && id != "user_3");
         assert_eq!(themes.iter().map(|t| t.id).collect::<Vec<_>>(), ["user_1"]);
-        assert!(image(&themes[0], "bar", Some(3)).ends_with(r#"ui/user_1"; rect_tag: "bar_3";"#));
-        assert!(image(&parse(include_str!("themes.tsv"))[0], "logo", None).ends_with(r#"ui/logos"; rect_tag: "scrim";"#));
+        assert!(image(&themes[0], "bar", "_3").ends_with(r#"ui/user_1"; rect_tag: "bar_3";"#));
+        assert!(image(&parse(include_str!("themes.tsv"))[0], "logo", "").ends_with(r#"ui/logos"; rect_tag: "scrim";"#));
         assert!(parse_custom("", |_, _| true).is_empty());
     }
 

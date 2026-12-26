@@ -1,11 +1,13 @@
 //! Caixa embaixo do aviso de monstro morto com o que o time ganhou, como a dos dragões nas transmissões.
 //! Sai de trás do aviso, um reflexo passa por ela, e volta antes de ele ir embora. Os valores vêm das regras da partida.
 
-use mod_api_stable::{SettingTargetV1, StableClient};
+use std::sync::Mutex;
+
+use mod_api_stable::{BuffV1, SettingTargetV1, StableClient, StableSim};
 
 use crate::slain::Monster;
 use crate::theme::{self, crisp, font, set};
-use crate::{focus, log_line, timer};
+use crate::{focus, lock, log_line, timer};
 
 const ROOT: &str = "ingame.header.blue_bar.sb_buff";
 const W: f32 = 560.0;
@@ -14,7 +16,7 @@ const H: f32 = 34.0;
 const JOIN: f32 = 2.0;
 /// Borda preta e moldura, 2 px cada.
 const EDGE: f32 = 4.0;
-const TEXT_W: f32 = 460.0;
+const TEXT_W: f32 = 508.0;
 /// Quando sai e quanto leva; depois, o reflexo.
 const OUT: f32 = 0.8;
 const MOVE: f32 = 0.6;
@@ -23,7 +25,7 @@ const SHINE_TIME: f32 = 0.7;
 const SHINE_W: f32 = 40.0;
 
 /// Campo da regra, nome curto e se é porcentagem.
-const STATS: [(&str, &str, bool); 12] = [
+const STATS: [(&str, &str, bool); 13] = [
     ("attack", "AD", false),
     ("attack_mult", "AD", true),
     ("magic_power", "AP", false),
@@ -32,14 +34,55 @@ const STATS: [(&str, &str, bool); 12] = [
     ("defence_mult", "ARMOR", true),
     ("magic_resistance", "MR", false),
     ("magic_resistance_mult", "MR", true),
+    ("hp", "HP", false),
     ("hp_mult", "HP", true),
     ("attack_speed_mult", "ATTACK SPEED", true),
     ("move_speed_mult", "MOVE SPEED", true),
     ("vamp", "LIFESTEAL", true),
 ];
 
-/// Junta os atributos de mesmo valor: "3% AD, AP + 1% MOVE SPEED".
-fn describe(values: &[i64; 12]) -> String {
+type Values = [i64; 13];
+
+/// O buff nos minions a cada segundo de partida: segundo, time e valores. A simulação roda à frente da tela.
+static SEEN: Mutex<Vec<(usize, usize, Values)>> = Mutex::new(Vec::new());
+
+pub fn reset() {
+    lock(&SEEN).clear();
+}
+
+fn values(b: &BuffV1) -> Values {
+    [
+        b.attack, b.attack_mult, b.magic_power, b.magic_power_mult, b.defence, b.defence_mult, b.magic_resistance, b.magic_resistance_mult, b.hp, b.hp_mult,
+        b.attack_speed_mult, b.move_speed_mult, b.vamp,
+    ]
+    .map(i64::from)
+}
+
+/// Chamar uma vez por segundo de jogo: guarda o buff do Morgard como está nos minions de cada time.
+pub fn record(sim: &StableSim<'_>) {
+    let mut found = [None; 2];
+    for e in (0..sim.entity_count()).filter_map(|i| sim.entity_at(i)).filter(|e| e.is_minion()) {
+        if let Some(slot @ None) = found.get_mut(e.team()) {
+            *slot = (0..e.buff_count()).filter_map(|i| e.buff_at(i)).find(|b| b.name() == "epic_minion_buff").map(|b| values(&b));
+        }
+    }
+    let mut seen = lock(&SEEN);
+    for (team, now) in found.into_iter().enumerate() {
+        let Some(now) = now else { continue };
+        if seen.iter().rev().find(|(_, t, _)| *t == team).map(|(_, _, v)| *v) != Some(now) {
+            log_line(&format!("buff nos minions: time {team} aos {}s: {}", sim.tick() / 60, describe(&now)));
+        }
+        seen.push((sim.tick() / 60, team, now));
+    }
+}
+
+/// O que o time `s` ganhou no segundo `t` da tela, se a simulação já passou por lá.
+fn seen(all: &[(usize, usize, Values)], s: usize, t: usize) -> Option<Values> {
+    all.iter().find(|(at, team, _)| *team == s && (t..t + 60).contains(at)).map(|(.., v)| *v)
+}
+
+/// Junta os atributos de mesmo valor: "3% AD/AP, 1% MOVE SPEED".
+fn describe(values: &Values) -> String {
     let mut groups: Vec<(String, Vec<&str>)> = Vec::new();
     for (value, (_, name, percent)) in values.iter().zip(STATS) {
         if *value <= 0 {
@@ -51,18 +94,23 @@ fn describe(values: &[i64; 12]) -> String {
             None => groups.push((amount, vec![name])),
         }
     }
-    groups.iter().map(|(a, names)| format!("{a} {}", names.join(", "))).collect::<Vec<_>>().join(" + ")
+    groups.iter().map(|(a, names)| format!("{a} {}", names.join("/"))).collect::<Vec<_>>().join(", ")
 }
 
-fn read(ctx: &StableClient<'_>, monster: Monster) -> String {
+fn read(ctx: &StableClient<'_>, monster: Monster, s: usize) -> String {
     let rule = |name: &str| STATS.map(|(field, ..)| ctx.setting_get_i64(SettingTargetV1::GameSetting, &format!("{name}.{field}")).unwrap_or(0));
     match monster {
         // Permanente, para o time todo.
         Monster::Serpen => describe(&rule("epic_permanent_stat")),
         // Só para os minions, e mais forte a cada Morgard que nasce.
         Monster::Morgard => {
+            let now = focus::screen_second(ctx);
+            // O que está mesmo nos minions vale mais que a conta pelas regras.
+            if let Some(real) = seen(&lock(&SEEN), s, now) {
+                return minions(describe(&real));
+            }
             let (base, more) = (rule("epic_minion_buff"), rule("epic_minion_buff_increase"));
-            let again = timer::spawns(0, focus::screen_second(ctx)).saturating_sub(1) as i64;
+            let again = timer::spawns(0, now).saturating_sub(1) as i64;
             let text = describe(&std::array::from_fn(|i| base[i] + more[i] * again));
             minions(text)
         }
@@ -94,18 +142,16 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     log_line(&format!("caixa do buff: {}", ctx.ui_spawn_source("ingame.header.blue_bar", &source)));
 }
 
-/// Moldura, letra e fundo, nas cores do monstro. false = as regras não dizem o que ele dá.
-pub fn start(ctx: &mut StableClient<'_>, monster: Monster, id: &str, [frame, dark, light]: [&str; 3]) -> bool {
-    let text = read(ctx, monster);
+/// Escreve o que o time `s` ganhou. false = as regras não dizem o que ele dá.
+pub fn start(ctx: &mut StableClient<'_>, monster: Monster, s: usize, id: &str) -> bool {
+    let text = read(ctx, monster, s);
     log_line(&format!("buff: {text:?}"));
     let node = |n: &str| format!("{ROOT}.{n}");
-    set(ctx, &node("frame"), &format!("color: {frame};"));
-    set(ctx, &node("bg"), &format!("color: {light};"));
     let (size, text) = theme::fit(&text, TEXT_W, 20);
     // O ícone encosta no texto, e os dois juntos ficam no meio.
     let x = (W - TEXT_W - 34.0) / 2.0;
-    set(ctx, &node("icon"), &format!(r#"x: {x}px; rect_tag: "{id}"; color: {dark};"#));
-    set(ctx, &node("text"), &format!("x: {}px; y: {EDGE}px; width: {TEXT_W}px; height: {}px; color: {dark}; {}", x + 30.0, crisp(size, 26.0), font(size)));
+    set(ctx, &node("icon"), &format!(r#"x: {x}px; rect_tag: "{id}";"#));
+    set(ctx, &node("text"), &format!("x: {}px; y: {EDGE}px; width: {TEXT_W}px; height: {}px; {}", x + 30.0, crisp(size, 26.0), font(size)));
     ctx.ui_set_text(&node("text"), &text);
     !text.is_empty()
 }
@@ -116,14 +162,17 @@ fn out(t: f32, leave: f32) -> f32 {
     k * k * (3.0 - 2.0 * k)
 }
 
-/// Um quadro: `bottom` = onde o aviso termina; `leave` = quando ele começa a sair.
-pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32) {
+/// Um quadro: `bottom` = onde o aviso termina; `leave` = quando ele começa a sair; cores da moldura, das letras e do fundo.
+pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32, [frame, dark, light]: &[String; 3]) {
     let k = out(time, leave);
     ctx.ui_set_visible(ROOT, k > 0.0);
     if k == 0.0 {
         return;
     }
     set(ctx, ROOT, &format!("y: {}px;", (bottom - H + (H - JOIN) * k).round()));
+    for (node, color) in [("frame", frame), ("bg", light), ("icon", dark), ("text", dark)] {
+        set(ctx, &format!("{ROOT}.{node}"), &format!("color: {color};"));
+    }
     let run = (time - SHINE) / SHINE_TIME;
     let (from, room) = (EDGE, W - 2.0 * EDGE);
     let (a, b) = ((run * (room + SHINE_W) - SHINE_W).clamp(0.0, room).round(), (run * (room + SHINE_W)).clamp(0.0, room).round());
@@ -134,21 +183,25 @@ pub fn draw(ctx: &mut StableClient<'_>, time: f32, bottom: f32, leave: f32) {
 mod tests {
     use super::*;
 
+    /// Os valores de fábrica do jogo.
+    const SERPEN: Values = [0, 3, 0, 3, 0, 3, 0, 3, 0, 0, 0, 1, 0];
+    const MORGARD: Values = [40, 0, 0, 0, 0, 0, 0, 0, 200, 200, 20, 20, 0];
+
     #[test]
-    fn describes_the_buff() {
-        assert_eq!(describe(&[0, 3, 0, 3, 0, 3, 0, 3, 0, 0, 1, 0]), "3% AD, AP, ARMOR, MR + 1% MOVE SPEED");
-        assert_eq!(describe(&[40, 0, 0, 0, 0, 0, 0, 0, 200, 20, 20, 0]), "40 AD + 200% HP + 20% ATTACK SPEED, MOVE SPEED");
-        assert_eq!(describe(&[0; 12]), "");
+    fn buffs_are_complete_and_fit_in_the_large_size() {
+        assert_eq!(describe(&[0; 13]), "");
+        assert_eq!(describe(&SERPEN), "3% AD/AP/ARMOR/MR, 1% MOVE SPEED");
+        assert_eq!(minions(describe(&MORGARD)), "MINIONS: 40 AD, 200 HP, 200% HP, 20% AS/MS");
+        for text in [describe(&SERPEN), minions(describe(&MORGARD))] {
+            assert_eq!(theme::fit(&text, TEXT_W, 20), (20, text));
+        }
     }
 
     #[test]
-    fn default_buffs_fit_in_the_large_size() {
-        let serpen = describe(&[0, 3, 0, 3, 0, 3, 0, 3, 0, 0, 1, 0]);
-        let morgard = minions(describe(&[40, 0, 0, 0, 0, 0, 0, 0, 200, 20, 20, 0]));
-        assert_eq!(morgard, "MINIONS: 40 AD + 200% HP + 20% AS, MS");
-        for text in [serpen, morgard] {
-            assert_eq!(theme::fit(&text, TEXT_W, 20), (20, text));
-        }
+    fn reads_the_buff_of_the_right_team_and_morgard() {
+        let more = MORGARD.map(|v| v * 2);
+        let all = [(500, 1, MORGARD), (501, 1, MORGARD), (900, 0, more)];
+        assert_eq!((seen(&all, 1, 498), seen(&all, 0, 498), seen(&all, 0, 899), seen(&all, 1, 600)), (Some(MORGARD), None, Some(more), None));
     }
 
     #[test]

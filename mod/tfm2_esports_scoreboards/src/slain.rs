@@ -42,6 +42,7 @@ const Y: f32 = theme::HEIGHT - 2.0;
 /// Quadro do monstro (tools/make_monsters.py) e a faixa da cor do time ao lado dele.
 const FACE: (f32, f32) = (191.0, 104.0);
 const BAND: f32 = 6.0;
+const BACK: &str = "#14131fff";
 const TEXT_X: f32 = BAND + FACE.0 + 12.0;
 const TEXT_W: f32 = W - TEXT_X - 14.0;
 
@@ -66,7 +67,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
         r##"sb_slain:empty {{ x: {X}px; width: {W}px; height: {H}px; visible: false; ignore_event: true;
   #edge:color {{ width: 100%; height: 100%; color: #06070bff; ignore_event: true; }}
   #frame:color {{ x: 2px; y: 2px; width: {}px; height: {}px; color: #7a3fc0ff; ignore_event: true; }}
-  #bg:color {{ x: 4px; y: 4px; width: {}px; height: {}px; color: #14131fff; ignore_event: true; }}
+  #bg:color {{ x: 4px; y: 4px; width: {}px; height: {}px; color: {BACK}; ignore_event: true; }}
   #has_buff:empty {{ visible: false; ignore_event: true; }}
   #in:empty {{ width: 100%; height: 100%; ignore_event: true;
     #band:color {{ color: #ffffffff; ignore_event: true; }}
@@ -140,7 +141,7 @@ pub fn start(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, 
     place(ctx, &inside("title"), s, (TEXT_X, 66.0, TEXT_W, 25.0), &format!("align_x: {align}; color: {}; {}", look.colors[2], title_font(24)));
     ctx.ui_set_text(&inside("name"), &name);
     ctx.ui_set_text(&inside("title"), look.title);
-    let has_buff = buff::start(ctx, monster, look.id, look.colors);
+    let has_buff = buff::start(ctx, monster, s, look.id);
     ctx.ui_set_visible(&format!("{ROOT}.has_buff"), has_buff);
 }
 
@@ -151,9 +152,15 @@ pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, t
     let after = sweep - SWEEP;
     let colors = monster.look().colors;
     let color = t.accent[s];
-    // A moldura muda de cor aos poucos (pedido do autor), do começo da linha até o nome sublinhado.
-    let frame = theme::blend(colors[0], color, sweep / (SWEEP + PAINT));
-    set(ctx, &format!("{ROOT}.frame"), &format!("color: {frame};"));
+    // O aviso muda de cor aos poucos (pedido do autor), do começo da linha até o nome sublinhado.
+    // Tudo muda junto: molduras, fundos, letras e a caixa do buff.
+    let k = sweep / (SWEEP + PAINT);
+    let (light, dark) = (theme::readable(color), theme::shade(color));
+    set(ctx, &format!("{ROOT}.frame"), &format!("color: {};", theme::blend(colors[0], color, k)));
+    set(ctx, &format!("{ROOT}.bg"), &format!("color: {};", theme::blend(BACK, &dark, k)));
+    set(ctx, &inside("line"), &format!("color: {};", theme::blend(colors[0], &theme::darken(color, 0.4), k)));
+    let title = theme::blend(colors[2], &light, k);
+    set(ctx, &inside("title"), &format!("color: {title};"));
     // A cor do time corre do quadro para o fim da linha.
     let paint = (TEXT_W * (after / PAINT).clamp(0.0, 1.0)).round();
     place(ctx, &inside("paint"), s, (TEXT_X, 59.0, paint, 2.0), &format!("color: {color}ff;"));
@@ -169,7 +176,8 @@ pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, t
     strip("beam", (x - BEAM * on).max(0.0), x, &format!("{color}ff"));
     set(ctx, ROOT, &format!("y: {}px;", top(time)));
     if ctx.ui_visible(&format!("{ROOT}.has_buff")).unwrap_or(false) {
-        buff::draw(ctx, time, top(time) + H, LEAVE);
+        let paint = [theme::blend(colors[0], &theme::darken(color, 0.4), k), theme::blend(colors[1], &dark, k), title];
+        buff::draw(ctx, time, top(time) + H, LEAVE, &paint);
     }
     let tag = face(monster, time);
     ctx.ui_set_visible(&format!("{ROOT}.in.face"), tag.is_some());
