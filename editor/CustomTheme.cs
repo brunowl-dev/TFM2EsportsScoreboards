@@ -78,6 +78,8 @@ namespace TFM2ScoreboardPicker
     {
         public const string Prefix = "user_";
         public static readonly Rectangle BarRect = new Rectangle(0, 0, BarArt.W, BarArt.H), LogoRect = new Rectangle(0, 36, 175, 64);
+        /// Na folha lisa, no dobro do tamanho da tela.
+        public static readonly Rectangle LogoHd = new Rectangle(0, 0, 700, 256), SymbolHd = new Rectangle(0, 260, 160, 68);
         static readonly Color Ink = Color.FromArgb(240, 236, 228);
 
         public Dictionary<string, string> Row;
@@ -88,6 +90,7 @@ namespace TFM2ScoreboardPicker
         static string LogoPath(string id, string kind) { return Path.Combine(Config.Dir, id + "_" + kind + ".png"); }
         static string SheetPath(string ui, string id) { return Path.Combine(ui, id + "#sheet.png"); }
         static string IndexPath(string ui, string id) { return Path.Combine(ui, id + "#data.sprite_sheet"); }
+        string HdId { get { return Id + "_hd"; } }
 
         public static List<CustomTheme> LoadAll(string[] keys)
         {
@@ -144,15 +147,25 @@ namespace TFM2ScoreboardPicker
         }
 
         public bool HasSheet(string ui) { return File.Exists(SheetPath(ui, Id)) && File.Exists(IndexPath(ui, Id))
-            && File.ReadAllText(IndexPath(ui, Id)).Contains("\"bar_64\""); }
+            && File.ReadAllText(IndexPath(ui, Id)).Contains("\"bar_64\"")
+            && File.Exists(SheetPath(ui, HdId)) && File.Exists(IndexPath(ui, HdId)); }
 
-        public void WriteSheet(string ui, FontFamily font)
+        static string Part(Bitmap sheet, Rectangle r)
         {
-            using (Bitmap sheet = Draw(font))
+            return string.Format(CultureInfo.InvariantCulture, "{{\"x\": {0}, \"y\": {1}, \"w\": {2}, \"h\": {3}}}",
+                (double)r.X / sheet.Width, (double)r.Y / sheet.Height, (double)r.Width / sheet.Width, (double)r.Height / sheet.Height);
+        }
+
+        public void WriteSheet(string ui, IDictionary<string, FontFamily> fonts)
+        {
+            using (Bitmap sheet = DrawHd(fonts))
             {
-                Func<Rectangle, string> rect = r => string.Format(CultureInfo.InvariantCulture,
-                    "{{\"x\": {0}, \"y\": {1}, \"w\": {2}, \"h\": {3}}}",
-                    (double)r.X / sheet.Width, (double)r.Y / sheet.Height, (double)r.Width / sheet.Width, (double)r.Height / sheet.Height);
+                WritePng(sheet, SheetPath(ui, HdId));
+                File.WriteAllText(IndexPath(ui, HdId), "{\"images\": {\"logo\": " + Part(sheet, LogoHd) + ", \"symbol\": " + Part(sheet, SymbolHd) + "}}");
+            }
+            using (Bitmap sheet = Draw(fonts["fusion_pixel_12"]))
+            {
+                Func<Rectangle, string> rect = r => Part(sheet, r);
                 WritePng(sheet, SheetPath(ui, Id));
                 // Recortes do meio para fora: a barra se formando na abertura, como no make_bars.py.
                 string steps = string.Concat(Enumerable.Range(1, 64).Select(n =>
@@ -163,7 +176,7 @@ namespace TFM2ScoreboardPicker
 
         public void Delete(string ui)
         {
-            foreach (string f in new[] { LogoPath(Id, "symbol"), LogoPath(Id, "logo"), SheetPath(ui, Id), IndexPath(ui, Id) }) File.Delete(f);
+            foreach (string f in new[] { LogoPath(Id, "symbol"), LogoPath(Id, "logo"), SheetPath(ui, Id), IndexPath(ui, Id), SheetPath(ui, HdId), IndexPath(ui, HdId) }) File.Delete(f);
         }
 
         /// As outras cores saem das cinco que o jogador escolhe. Os textos do jogo são claros: o fundo não pode ser.
@@ -207,6 +220,29 @@ namespace TFM2ScoreboardPicker
             Put(b, new Rectangle((BarArt.W - 40) / 2, 1, 40, 17), Symbol ?? Logo, Initials(name), font);
             Put(b, Rectangle.Inflate(LogoRect, -7, -5), logo, name, font);
             return b;
+        }
+
+        /// Os logos lisos, para quando a fonte 8-bit está desligada.
+        public Bitmap DrawHd(IDictionary<string, FontFamily> fonts)
+        {
+            var b = new Bitmap(LogoHd.Width, SymbolHd.Bottom, PixelFormat.Format32bppArgb);
+            Art.SoftGlow(b, LogoHd, ColorTranslator.FromHtml(Row["line"].Substring(0, 7)));
+            FontFamily font = fonts[Row["title"]];
+            PutHd(b, SymbolHd, Symbol ?? Logo, Initials(Row["event"]), font, 40, 2);
+            PutHd(b, Rectangle.Inflate(LogoHd, -28, -20), Logo ?? Symbol, Row["event"], font, 110, 4);
+            return b;
+        }
+
+        static void PutHd(Bitmap b, Rectangle box, Bitmap image, string text, FontFamily font, int textHeight, int shadow)
+        {
+            Bitmap words = image == null ? Art.Text(text, font, textHeight) : null;
+            Bitmap source = image ?? words;
+            if (source == null) return;
+            float k = Math.Min((float)box.Width / source.Width, (float)box.Height / source.Height);
+            if (words != null) k = Math.Min(1, k);
+            float w = source.Width * k, h = source.Height * k;
+            Art.Soft(b, source, new RectangleF(box.X + (box.Width - w) / 2, box.Y + (box.Height - h) / 2, w, h), words != null || IsDark(image) ? Ink : Color.Empty, shadow);
+            if (words != null) words.Dispose();
         }
 
         static string Initials(string name)

@@ -10,6 +10,7 @@ mod intro;
 mod opening;
 mod powerplay;
 mod series;
+mod slain;
 mod stack;
 mod theme;
 
@@ -244,6 +245,7 @@ impl StableExtension for Client {
         let wide_open = ctx.ui_visible("ingame.wide_data").unwrap_or(false);
         let t = &THEMES[st.theme];
         st.intro.step(ctx, t, wide_open);
+        st.power.step(ctx, t);
         let show = wide && st.cams.is_some();
         if st.cams_visible != Some(show) {
             st.cams_visible = Some(show);
@@ -395,6 +397,7 @@ fn animate_champs(ctx: &mut StableClient<'_>, st: &mut State) {
 /// Cria os nossos nós numa tela de partida recém-montada.
 fn build(ctx: &mut StableClient<'_>) {
     log_line("---- tela de partida nova");
+    slain::spawn(ctx, MOD_ID);
     theme::spawn_header(ctx, MOD_ID);
     series::spawn(ctx);
     opening::spawn(ctx);
@@ -490,7 +493,7 @@ fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
             series::draw(ctx, t, series);
         }
     }
-    st.power.update(ctx);
+    st.power.update(ctx, t);
     let gold = |side: &str| ctx.ui_text(&format!("ingame.header.{side}_stat.gold.value")).unwrap_or_default();
     let lead = theme::gold_lead(&gold("blue"), &gold("red"));
     for (s, side) in SIDES.iter().enumerate() {

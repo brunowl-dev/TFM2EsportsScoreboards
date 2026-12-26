@@ -57,6 +57,9 @@ namespace TFM2ScoreboardPicker
             { { "barlow", 0.92f }, { "barlow_condensed", 1.05f }, { "bebas_neue", 1.1f }, { "encode_expanded", 0.7f } };
         readonly Dictionary<string, FontFamily> fonts;
         readonly Rectangle barRect, logoRect;
+        /// Logos lisos, usados quando a fonte 8-bit está desligada.
+        public Image LogosHd, SymbolsHd;
+        public Rectangle LogoHd, SymbolHd;
 
         public ThemeCard(Dictionary<string, string> theme, Image bars, Rectangle barRect, Image logos, Rectangle logoRect, Image icons, Dictionary<string, FontFamily> fonts)
         {
@@ -126,8 +129,20 @@ namespace TFM2ScoreboardPicker
             float half = w / 2f, extra = half - 450f, left = 196 + (1300 - w) / 2f, top = 6;
             var tile = new Rectangle(10, 7, 175, 64);
             using (var back = new SolidBrush(C("panel"))) g.FillRectangle(back, tile);
-            g.DrawImage(logos, tile, logoRect, GraphicsUnit.Pixel);
+            if (Pixel) g.DrawImage(logos, tile, logoRect, GraphicsUnit.Pixel);
             g.DrawImage(bars, new RectangleF(left, top, w, 66), barRect, GraphicsUnit.Pixel);
+            if (!Pixel)
+            {
+                // Um pedaço de placa cobre o símbolo pixelado, como no theme.rs.
+                double[] plate = BarArt.Mix(BarArt.Rgb(Theme["panel"]), new double[] { 6, 7, 11 }, 0.45);
+                using (var line = new SolidBrush(C("line"))) g.FillRectangle(line, left + half - 40, top + 2, 80, 36);
+                using (var back = new SolidBrush(Color.FromArgb((int)Math.Round(plate[0]), (int)Math.Round(plate[1]), (int)Math.Round(plate[2]))))
+                    g.FillRectangle(back, left + half - 40, top + 4, 80, 32);
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(LogosHd, tile, LogoHd, GraphicsUnit.Pixel);
+                g.DrawImage(SymbolsHd, new RectangleF(left + half - 40, top + 2, 80, 34), SymbolHd, GraphicsUnit.Pixel);
+                g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            }
             string[] tag = { "GEN", "T1" }, gold = { "38.0K", "35.2K" }, kills = { "5", "3" }, towers = { "3", "1" };
             string[] side = { "b", "r" };
             for (int s = 0; s < 2; s++)
@@ -178,7 +193,7 @@ namespace TFM2ScoreboardPicker
         readonly string ui;
         readonly string[] keys;
         readonly List<Dictionary<string, string>> builtIn;
-        readonly Image bars, logos, icons;
+        readonly Image bars, logos, icons, logosHd, symbolsHd;
         readonly Dictionary<string, FontFamily> families = new Dictionary<string, FontFamily>();
         List<CustomTheme> custom;
         readonly List<PrivateFontCollection> fonts = new List<PrivateFontCollection>(); // vivas enquanto a janela existir
@@ -218,6 +233,8 @@ namespace TFM2ScoreboardPicker
             }
             bars = ReadImage(Path.Combine(ui, "bars#sheet.png"));
             logos = ReadImage(Path.Combine(ui, "logos#sheet.png"));
+            logosHd = ReadImage(Path.Combine(ui, "logos_hd#sheet.png"));
+            symbolsHd = ReadImage(Path.Combine(ui, "symbols_hd#sheet.png"));
             icons = ReadImage(Path.Combine(ui, "icons#sheet.png"));
             string[] lines;
             using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("themes.tsv")))
@@ -264,7 +281,7 @@ namespace TFM2ScoreboardPicker
             if (custom.Count > 0)
                 Try(() =>
                 {
-                    foreach (var t in custom.Where(t => !t.HasSheet(ui))) t.WriteSheet(ui, families["fusion_pixel_12"]);
+                    foreach (var t in custom.Where(t => !t.HasSheet(ui))) t.WriteSheet(ui, families);
                     CustomTheme.SaveTable(custom, keys, ui);
                 });
             Fill();
@@ -281,9 +298,10 @@ namespace TFM2ScoreboardPicker
 
         ThemeCard CustomCard(CustomTheme t)
         {
-            Bitmap sheet = t.Draw(families["fusion_pixel_12"]);
-            var card = new ThemeCard(t.Row, sheet, CustomTheme.BarRect, sheet, CustomTheme.LogoRect, icons, families);
-            card.Disposed += delegate { sheet.Dispose(); };
+            Bitmap sheet = t.Draw(families["fusion_pixel_12"]), hd = t.DrawHd(families);
+            var card = new ThemeCard(t.Row, sheet, CustomTheme.BarRect, sheet, CustomTheme.LogoRect, icons, families)
+                { LogosHd = hd, SymbolsHd = hd, LogoHd = CustomTheme.LogoHd, SymbolHd = CustomTheme.SymbolHd };
+            card.Disposed += delegate { sheet.Dispose(); hd.Dispose(); };
             return card;
         }
 
@@ -293,7 +311,8 @@ namespace TFM2ScoreboardPicker
             foreach (var c in cards) c.Dispose();
             cards.Clear();
             cards.AddRange(custom.Select(CustomCard));
-            cards.AddRange(builtIn.Select((t, i) => new ThemeCard(t, bars, new Rectangle(0, i * 36, int.Parse(t["width"]) / 2, 33), logos, new Rectangle(0, i * 65, 175, 64), icons, families)));
+            cards.AddRange(builtIn.Select((t, i) => new ThemeCard(t, bars, new Rectangle(0, i * 36, int.Parse(t["width"]) / 2, 33), logos, new Rectangle(0, i * 65, 175, 64), icons, families)
+                { LogosHd = logosHd, SymbolsHd = symbolsHd, LogoHd = new Rectangle(0, i * 260, 700, 256), SymbolHd = new Rectangle(0, i * 70, 160, 68) }));
             for (int i = 0; i < cards.Count; i++)
             {
                 ThemeCard card = cards[i];
@@ -349,7 +368,7 @@ namespace TFM2ScoreboardPicker
             {
                 Directory.CreateDirectory(Config.Dir);
                 draft.SaveLogos();
-                draft.WriteSheet(ui, families["fusion_pixel_12"]);
+                draft.WriteSheet(ui, families);
                 CustomTheme.SaveTable(next, keys, ui);
                 Config.Theme = draft.Id;
             });

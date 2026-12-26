@@ -51,6 +51,11 @@ fn passes(distance: f32, half: f32) -> f32 {
     HOLD + (RUN - HOLD) * (1.0 - (1.0 - x).cbrt())
 }
 
+/// De que altura uma peça cai. As da linha de baixo não podem passar por cima da de cima.
+fn fall_from(y: f32) -> f32 {
+    if y == theme::ROW1 { 10.0 } else { TOP_H }
+}
+
 /// Recorte da barra que cabe entre as pontas. None = a barra inteira.
 fn step(edge: f32, half: f32) -> Option<u32> {
     (edge < half).then(|| ((edge / STEP) as u32).clamp(1, STEPS))
@@ -58,16 +63,14 @@ fn step(edge: f32, half: f32) -> Option<u32> {
 
 pub fn spawn(ctx: &mut StableClient<'_>) {
     for (s, side) in SIDES.iter().enumerate() {
-        let inner = 1 - s;
+        let (inner, color) = (1 - s, COLORS[s]);
         // O rastro fica do lado de dentro da ponta e o brilho, na frente.
-        let trail_x = if s == 0 { TRAIL_W } else { -TRAIL_W };
         let ok = ctx.ui_spawn_source(
             "ingame.header",
             &format!(
-                r##"sb_tip_{side}:color {{ visible: false; ignore_event: true; color: {}ff;
-  #trail:color {{ anchor_x: {inner}; pivot_x: {inner}; x: {trail_x}px; width: {TRAIL_W}px; height: 100%; color: #00000000; ignore_event: true; }}
-  #lit:color {{ anchor_x: {s}; pivot_x: {s}; width: 4px; height: 100%; color: #ffffffff; ignore_event: true; }} }}"##,
-                COLORS[s]
+                r##"sb_tip_{side}:color {{ visible: false; ignore_event: true; color: {color}ff;
+  #trail:color {{ anchor_x: {inner}; pivot_x: {inner}; width: 0px; height: 100%; color: {color}60; ignore_event: true; }}
+  #lit:color {{ anchor_x: {s}; pivot_x: {s}; width: 4px; height: 100%; color: #ffffffff; ignore_event: true; }} }}"##
             ),
         );
         log_line(&format!("ponta {side}: {ok}"));
@@ -89,21 +92,25 @@ pub fn draw(ctx: &mut StableClient<'_>, t: &Theme, time: f32) {
     let y = if time < FALL { HIDDEN } else { 0.0 };
     ctx.ui_set_properties(bar, &format!("x: {}px; y: {y}px; width: {}px; {image}", 960.0 - reach, reach * 2.0));
 
+    theme::draw_symbol(ctx, t, if time < FALL { 0.0 } else { reach });
+
     let settle = ((time - RUN) / SETTLE).clamp(0.0, 1.0);
     for (s, side) in SIDES.iter().enumerate() {
         let tip = format!("ingame.header.sb_tip_{side}");
         let h = if edge < theme::low_row(t) { theme::HEIGHT } else { TOP_H };
         let w = (TIP_W + (BAND_W - TIP_W) * settle).round();
         place(ctx, &tip, s, (960.0 - edge, fall, w, h), "");
-        let trail = if settle > 0.0 || time < HOLD { "00" } else { "60" };
-        ctx.ui_set_properties(&format!("{tip}.trail"), &format!("color: {}{trail};", COLORS[s]));
+        // Só depois da placa do meio, para não pintar o símbolo.
+        let trail = if settle > 0.0 { 0.0 } else { (edge - PLATE_W - TIP_W).clamp(0.0, TRAIL_W) };
+        let trail_x = if s == 0 { trail } else { -trail };
+        ctx.ui_set_properties(&format!("{tip}.trail"), &format!("x: {trail_x}px; width: {trail}px;"));
         ctx.ui_set_visible(&tip, settle < 1.0);
     }
 
     let has_sub = SIDES.map(|side| ctx.ui_text(&format!("ingame.header.sb_sub_{side}")).is_some_and(|s| !s.is_empty()));
     for (path, distance, y) in theme::pieces(t, has_sub) {
         let since = time - passes(distance, half);
-        let y = if since < 0.0 { HIDDEN } else { (y - TOP_H * (1.0 - ease(since / DROP))).round() };
+        let y = if since < 0.0 { HIDDEN } else { (y - fall_from(y) * (1.0 - ease(since / DROP))).round() };
         ctx.ui_set_properties(&path, &format!("y: {y}px;"));
     }
 }

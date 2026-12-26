@@ -6,6 +6,7 @@ O placar das transmissões de LoL dentro do Teamfight Manager 2, em pixel art.
 [list]
 [*][b]11 placares[/b]: SCRIM (neutro), Worlds, MSI, Challengers Cup West e East, LCK, LPL, LEC, LCS, LCP e CBLOL. Troque até com a partida aberta.
 [*][b]Animação de entrada[/b]: a barra, os jogadores, o painel e as câmeras entram na tela no começo da partida.
+[*][b]Morgard e Serpen[/b]: quando um time mata um deles, um aviso animado aparece no placar.
 [*][b]Fonte à sua escolha[/b]: 8-bit em todos os placares ou uma no estilo de cada liga.
 [*][b]Crie o seu[/b]: escolha as cores e os logos, e a imagem vira pixel art. Reinicie o jogo depois de criar ou editar.
 [*][b]Câmeras[/b] com a foto do jogador em foco e do adversário de rota. Sem foto, aparece o campeão.
@@ -48,6 +49,7 @@ LoL broadcast scoreboards inside Teamfight Manager 2, in pixel art.
 [list]
 [*][b]11 scoreboards[/b]: SCRIM (neutral), Worlds, MSI, Challengers Cup West and East, LCK, LPL, LEC, LCS, LCP and CBLOL. Switch even during a match.
 [*][b]Intro animation[/b]: the bar, the players, the panel and the cams slide in when the match starts.
+[*][b]Morgard and Serpen[/b]: an animated banner shows which team slayed them.
 [*][b]Pick the font[/b]: 8-bit on every scoreboard, or one in the style of each league.
 [*][b]Make your own[/b]: pick colors and logos, and images become pixel art. Restart the game after creating or editing one.
 [*][b]Player cams[/b] with the photo of the player in focus and their lane opponent. Without a photo, the champion is shown.

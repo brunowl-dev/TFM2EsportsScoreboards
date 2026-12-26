@@ -8,7 +8,7 @@ use std::sync::Mutex;
 
 use mod_api_stable::{LaneV1, SkillSlotV1, StableClient, StableSim, UiEventKindV1};
 
-use crate::theme::{crisp, fit, font, image, parse_gold, set, Theme};
+use crate::theme::{crisp, fit, font, logo, parse_gold, set, Theme};
 use crate::{lock, log_line, FACE_PX, GAME_SCALE, LANES, SIDES};
 
 /// [lado, rota] escolhido pelo usuário; None = câmera automática.
@@ -307,7 +307,7 @@ pub fn read_keys(ctx: &mut StableClient<'_>) {
 
 pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
     set(ctx, &format!("{ROOT}.bg"), &format!("color: {};", t.panel));
-    set(ctx, &format!("{ROOT}.logo"), &image(t, "logo", None));
+    set(ctx, &format!("{ROOT}.logo"), &logo(t));
     let skill_edges = (0..3).flat_map(|k| (0..4).map(move |e| format!("k{k}.e{e}")));
     for node in ["f0", "f1"].map(String::from).into_iter().chain(skill_edges) {
         set(ctx, &format!("{ROOT}.{node}"), &format!("color: {};", t.line));

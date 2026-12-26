@@ -22,16 +22,6 @@ public static class Art {
     }
     Marshal.Copy(p, 0, d.Scan0, p.Length); b.UnlockBits(d); return b;
   }
-  // Junta o "2" recortado da transmissao de 2026 com um "7" desenhado por nos: x, y, x, y...
-  public static Bitmap Seven(Bitmap two, int gap, Color c, float[] xy) {
-    var pts = new PointF[xy.Length / 2]; float w = 0;
-    for (int i = 0; i < pts.Length; i++) { pts[i] = new PointF(two.Width + gap + xy[2 * i], xy[2 * i + 1]); w = Math.Max(w, pts[i].X); }
-    var b = new Bitmap((int)Math.Ceiling(w), two.Height, PixelFormat.Format32bppArgb);
-    using (var g = Graphics.FromImage(b)) using (var brush = new SolidBrush(c)) {
-      g.DrawImage(two, new Rectangle(0, 0, two.Width, two.Height)); g.SmoothingMode = SmoothingMode.AntiAlias; g.FillPolygon(brush, pts);
-    }
-    return b;
-  }
   // Apaga um pedaco da figura.
   public static Bitmap Cut(Bitmap b, float[] xy) {
     var pts = new PointF[xy.Length / 2];
@@ -59,6 +49,113 @@ public static class Art {
       double v = Math.Pow((double)y / r.Height, 1.6) * 4;
       int step = (int)v + (v % 1 > (Bayer[(y % 4) * 4 + x % 4] + 0.5) / 16 ? 1 : 0);
       if (step > 0) dst.SetPixel(r.X + x, r.Y + y, Color.FromArgb(step * 26, c));
+    }
+  }
+  static void Quality(Graphics g) {
+    g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.SmoothingMode = SmoothingMode.AntiAlias;
+  }
+  // Desenha a figura lisa, com sombra, na cor c (Color.Empty = nas cores dela).
+  public static void Soft(Bitmap dst, Image src, RectangleF r, Color c, int shadow) {
+    using (var g = Graphics.FromImage(dst)) {
+      Quality(g);
+      for (int pass = 0; pass < 2; pass++) using (var a = new ImageAttributes()) {
+        Color k = pass == 0 ? Color.FromArgb(6, 7, 11) : c;
+        if (!k.IsEmpty) a.SetColorMatrix(new ColorMatrix(new[] { new float[5], new float[5], new float[5], new float[] { 0, 0, 0, 1, 0 },
+          new float[] { k.R / 255f, k.G / 255f, k.B / 255f, 0, 1 } }));
+        float y = r.Y + (pass == 0 ? shadow : 0);
+        g.DrawImage(src, new[] { new PointF(r.X, y), new PointF(r.Right, y), new PointF(r.X, y + r.Height) },
+          new RectangleF(0, 0, src.Width, src.Height), GraphicsUnit.Pixel, a);
+      }
+    }
+  }
+  // O mesmo brilho do Glow, sem pontilhado.
+  public static void SoftGlow(Bitmap dst, Rectangle r, Color c) {
+    for (int y = 0; y < r.Height; y++) {
+      Color k = Color.FromArgb((int)(Math.Pow((double)y / r.Height, 1.6) * 104), c);
+      for (int x = 0; x < r.Width; x++) dst.SetPixel(r.X + x, r.Y + y, k);
+    }
+  }
+  // Nossos simbolos em versao lisa, 256x256: espadas cruzadas, ou taca com estrela (chwest) ou circulo (cheast).
+  public static Bitmap Symbol(string id) {
+    var b = new Bitmap(256, 256, PixelFormat.Format32bppArgb);
+    using (var g = Graphics.FromImage(b)) {
+      Quality(g);
+      if (id == "scrim") {
+        foreach (int side in new[] { -1, 1 }) {
+          g.ResetTransform(); g.TranslateTransform(128, 128); g.RotateTransform(45 * side);
+          g.FillPolygon(Brushes.White, new[] { new PointF(0, -165), new PointF(11, -145), new PointF(11, 72), new PointF(-11, 72), new PointF(-11, -145) });
+          g.FillRectangle(Brushes.White, -36, 78, 72, 14); g.FillRectangle(Brushes.White, -7, 92, 14, 44); g.FillEllipse(Brushes.White, -13, 132, 26, 26);
+        }
+        return b;
+      }
+      using (var pen = new Pen(Color.White, 15)) { g.DrawEllipse(pen, 22, 40, 72, 78); g.DrawEllipse(pen, 162, 40, 72, 78); }
+      using (var cup = new GraphicsPath()) {
+        cup.AddLine(60, 14, 196, 14); cup.AddBezier(196, 14, 196, 105, 182, 142, 140, 160); cup.AddLine(140, 160, 146, 200);
+        cup.AddLine(110, 200, 116, 160); cup.AddBezier(116, 160, 74, 142, 60, 105, 60, 14); cup.CloseFigure();
+        g.FillPath(Brushes.White, cup);
+      }
+      g.FillRectangle(Brushes.White, 90, 196, 76, 18); g.FillRectangle(Brushes.White, 72, 220, 112, 26);
+      g.CompositingMode = CompositingMode.SourceCopy;
+      if (id == "cheast") g.FillEllipse(Brushes.Transparent, 102, 46, 52, 52);
+      else {
+        var star = new PointF[10];
+        for (int i = 0; i < 10; i++) { double k = Math.PI * (i / 5.0 - 0.5), d = i % 2 == 0 ? 36 : 15; star[i] = new PointF((float)(128 + d * Math.Cos(k)), (float)(74 + d * Math.Sin(k))); }
+        g.FillPolygon(Brushes.Transparent, star);
+      }
+    }
+    return b;
+  }
+  static PointF[] Points(params float[] xy) {
+    var p = new PointF[xy.Length / 2];
+    for (int i = 0; i < p.Length; i++) p[i] = new PointF(xy[2 * i], xy[2 * i + 1]);
+    return p;
+  }
+  // Letreiro do MSI. As letras foram contornadas sobre o print (1 unidade = 1 pixel dele); o disco vem do logo oficial
+  // de 2024, onde esta colado no ano. k: pixels por unidade.
+  public static Bitmap Msi(Bitmap y24, float k) {
+    var b = new Bitmap((int)(87 * k), (int)(22 * k), PixelFormat.Format32bppArgb);
+    using (var g = Graphics.FromImage(b)) {
+      Quality(g);
+      g.ScaleTransform(k, k); g.TranslateTransform(-3.8f, -2.5f);
+      g.FillPolygon(Brushes.White, Points(3.8f, 4.3f, 16.6f, 4.3f, 20, 12.8f, 23.2f, 4.3f, 36.2f, 4.3f, 36.2f, 23, 27.3f, 23, 27.3f, 12, 23, 23, 16.5f, 23, 11.9f, 12, 11.9f, 23, 3.8f, 23));
+      g.FillRectangle(Brushes.White, 62.2f, 4.3f, 8.5f, 18.7f);
+      using (var s = new GraphicsPath()) {
+        s.AddBezier(36, 6.8f, 38.5f, 4.7f, 42, 3.7f, 47, 3.7f); s.AddLine(47, 3.7f, 52, 3.7f); s.AddBezier(52, 3.7f, 57, 3.7f, 60, 5, 62.4f, 7.6f);
+        s.AddLine(62.4f, 7.6f, 62.4f, 20.5f); s.AddBezier(62.4f, 20.5f, 60, 22.6f, 57, 23.6f, 52, 23.6f); s.AddLine(52, 23.6f, 47, 23.6f);
+        s.AddBezier(47, 23.6f, 41.5f, 23.6f, 38, 22.8f, 36, 20.8f); s.CloseFigure();
+        // Buracos no mesmo desenho: abertura de cima do S, e a de baixo.
+        s.AddBezier(45.2f, 9.6f, 45.2f, 8.7f, 46, 8.4f, 47.5f, 8.4f); s.AddBezier(47.5f, 8.4f, 50.5f, 8.4f, 51.6f, 8.6f, 52.2f, 9.9f);
+        s.AddLine(52.2f, 9.9f, 58.5f, 10); s.AddBezier(58.5f, 10, 60.6f, 10.1f, 61.6f, 11, 62.2f, 12.3f); s.AddLine(62.2f, 12.3f, 62.2f, 13.5f);
+        s.AddBezier(62.2f, 13.5f, 60.8f, 12.3f, 59.5f, 11.8f, 57, 11.6f); s.AddBezier(57, 11.6f, 53, 11.4f, 50, 11.2f, 47.5f, 10.9f);
+        s.AddBezier(47.5f, 10.9f, 46, 10.8f, 45.2f, 10.6f, 45.2f, 9.6f); s.CloseFigure();
+        s.AddLine(36.2f, 12.9f, 36.2f, 14.6f); s.AddBezier(36.2f, 14.6f, 38, 16.4f, 40, 17, 45, 17.1f);
+        s.AddBezier(45, 17.1f, 45.8f, 18.8f, 47.5f, 19.2f, 50, 19.2f); s.AddBezier(50, 19.2f, 52, 19.2f, 52.9f, 18.7f, 52.9f, 17.7f);
+        s.AddBezier(52.9f, 17.7f, 52.9f, 16.7f, 52, 16.4f, 50, 16.3f); s.AddBezier(50, 16.3f, 45, 15.8f, 42, 15.6f, 40, 15.3f);
+        s.AddBezier(40, 15.3f, 38, 14.8f, 37, 14.2f, 36.2f, 12.9f); s.CloseFigure();
+        g.FillPath(Brushes.White, s);
+      }
+      g.TranslateTransform(70.2f, 3.7f);
+      using (Bitmap disc = Mask(y24, new RectangleF(0, 0, 178, 178), 712, "alpha", Color.White, 0, 1)) {
+        // Tira o que passa do circulo. Ampliado, para o corte sair liso.
+        using (var ring = new GraphicsPath()) using (var t = Graphics.FromImage(disc)) {
+          ring.AddRectangle(new Rectangle(-1, -1, 714, 714)); ring.AddEllipse(2, 2, 704, 704);
+          t.CompositingMode = CompositingMode.SourceCopy; t.FillPath(Brushes.Transparent, ring);
+        }
+        g.DrawImage(disc, 0f, 0f, 20f, 20f);
+      }
+    }
+    return b;
+  }
+  // Uma linha de texto branco, sem bordas vazias, com a altura h.
+  public static Bitmap Text(string s, FontFamily font, int h) {
+    using (var b = new Bitmap(300 * (s.Length + 1), 400, PixelFormat.Format32bppArgb)) {
+      using (var g = Graphics.FromImage(b)) using (var p = new GraphicsPath()) {
+        Quality(g);
+        p.AddString(s, font, (int)(font.IsStyleAvailable(FontStyle.Regular) ? FontStyle.Regular : FontStyle.Bold), 220, new PointF(30, 30), StringFormat.GenericTypographic);
+        g.FillPath(Brushes.White, p);
+      }
+      RectangleF r = Bounds(b, 1);
+      return r.Width > 0 ? Mask(b, r, h, "alpha", Color.White, 0, 1) : null;
     }
   }
   // Area com desenho, sem as bordas transparentes, ate a fracao maxY da altura.

@@ -29,6 +29,8 @@ pub struct Theme {
     pub fonts: [&'static Face; 2],
     /// A imagem tem os recortes da abertura. Os placares do jogador só depois de o exe os refazer.
     pub steps: bool,
+    /// Há logos em alta resolução, usados com as fontes lisas.
+    pub hd: bool,
 }
 
 /// Fonte lisa de uma liga. As mesmas do EsportsDraft.
@@ -102,6 +104,7 @@ pub static THEMES: LazyLock<Vec<Theme>> = LazyLock::new(|| {
         let mut custom = parse_custom(text, |dir, id| Path::new(dir).join(format!("{id}#sheet.png")).exists());
         for t in &mut custom {
             let index = std::fs::read_to_string(Path::new(dir).join(format!("{}#data.sprite_sheet", t.id)));
+            t.hd = Path::new(dir).join(format!("{}_hd#data.sprite_sheet", t.id)).exists();
             t.steps = index.is_ok_and(|i| i.contains(&format!("\"bar_{}\"", crate::opening::STEPS)));
         }
         themes.extend(custom);
@@ -141,6 +144,7 @@ fn parse(table: &'static str) -> Vec<Theme> {
                 slot_bg: c[20],
                 fonts: [face(c[21])?, face(c[22])?],
                 steps: true,
+                hd: true,
             })
         })
         .collect()
@@ -165,6 +169,45 @@ pub fn image(t: &Theme, kind: &str, step: Option<u32>) -> String {
     let (file, tag) = if t.id.starts_with(USER) { (t.id.to_string(), kind) } else { (format!("{kind}s"), t.id) };
     let step = step.map(|n| format!("_{n}")).unwrap_or_default();
     format!(r#"source: "asset/{}/aseprite_resources/ui/{file}"; rect_tag: "{tag}{step}";"#, crate::MOD_ID)
+}
+
+/// Logos em alta resolução: só com as fontes lisas.
+fn smooth(t: &Theme) -> bool {
+    t.hd && current(false).is_some()
+}
+
+fn hd_image(t: &Theme, kind: &str) -> String {
+    let (file, tag) = if t.id.starts_with(USER) { (t.id.to_string(), kind) } else { (format!("{kind}s"), t.id) };
+    format!(r#"sample_linear: true; source: "asset/{}/aseprite_resources/ui/{file}_hd"; rect_tag: "{tag}";"#, crate::MOD_ID)
+}
+
+/// Logo do evento, no bloco do jogador em foco.
+pub fn logo(t: &Theme) -> String {
+    if smooth(t) { hd_image(t, "logo") } else { format!("sample_linear: false; {}", image(t, "logo", None)) }
+}
+
+/// Símbolo liso no meio da barra. Ela já traz o pixelado: um pedaço de placa igual ao dela o cobre.
+/// `reach` = até onde a barra vai, a partir do meio (ver `opening`).
+pub fn draw_symbol(ctx: &mut StableClient<'_>, t: &Theme, reach: f32) {
+    let root = "ingame.header.blue_bar.sb_symbol";
+    let show = smooth(t) && reach > 0.0;
+    ctx.ui_set_visible(root, show);
+    if !show {
+        return;
+    }
+    let half = reach.min(SYMBOL_W / 2.0);
+    ctx.ui_set_properties(root, &format!("x: {}px; width: {}px; color: {};", 960.0 - half, half * 2.0, t.line));
+    ctx.ui_set_properties(&format!("{root}.plate"), &format!("color: {};", plate(t.panel)));
+    ctx.ui_set_visible(&format!("{root}.img"), reach >= SYMBOL_W / 2.0);
+}
+
+/// Cor da placa do meio: a mesma conta do tools/make_bars.py.
+fn plate(panel: &str) -> String {
+    let c = |i: usize, black: f32| {
+        let v = u8::from_str_radix(&panel[i..i + 2], 16).unwrap_or(0) as f32;
+        (v + (black - v) * 0.45).round_ties_even() as u8
+    };
+    format!("#{:02x}{:02x}{:02x}ff", c(1, 6.0), c(3, 7.0), c(5, 11.0))
 }
 
 /// `theme=<id>` do config.ini, gravado pelo exe. Sem arquivo ou com id desconhecido: o primeiro.
@@ -202,7 +245,7 @@ pub fn place(ctx: &mut StableClient<'_>, path: &str, side: usize, r: (f32, f32, 
 
 /// Placar de abates e relógio: brancos em todas as transmissões.
 const WHITE: &str = "#f4f4f4ff";
-const ROW1: f32 = 40.0;
+pub const ROW1: f32 = 40.0;
 const STAT_Y: f32 = 4.0;
 const KILL_Y: f32 = 3.0;
 const LOGO_X: f32 = 26.0;
@@ -212,6 +255,8 @@ const SUB_Y: f32 = 24.0;
 const SETS_Y: f32 = 303.0;
 pub const HEIGHT: f32 = 66.0;
 pub const NAME_X: f32 = 64.0;
+/// Espaço do símbolo do meio da barra.
+const SYMBOL_W: f32 = 80.0;
 /// Distância do ícone ao número.
 const STAT_X: f32 = 28.0;
 
@@ -274,6 +319,15 @@ pub fn spawn_header(ctx: &mut StableClient<'_>, mod_id: &str) {
         ),
     );
     log_line(&format!("barra: {ok}"));
+    let ok = ctx.ui_spawn_source(
+        "ingame.header.blue_bar",
+        &format!(
+            r##"sb_symbol:color {{ visible: false; y: 2px; height: 36px; color: #000000ff; ignore_event: true;
+  #plate:color {{ y: 2px; width: 100%; height: 32px; color: #000000ff; ignore_event: true; }}
+  #img:image {{ width: {SYMBOL_W}px; height: 34px; sample_linear: true; ignore_event: true; source: "asset/{mod_id}/aseprite_resources/ui/symbols_hd"; rect_tag: "worlds"; }} }}"##
+        ),
+    );
+    log_line(&format!("simbolo: {ok}"));
     for side in SIDES {
         for (name, size) in [("name", 20), ("sub", 12)] {
             ctx.ui_spawn_source(
@@ -309,6 +363,10 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
             image(t, "bar", None)
         ),
     );
+    if smooth(t) {
+        set(ctx, &format!("{h}.blue_bar.sb_symbol.img"), &hd_image(t, "symbol"));
+    }
+    draw_symbol(ctx, t, half);
     // O jogo volta a mostrar as espadas a cada quadro: ficam fora da tela.
     set(ctx, &format!("{h}.battle"), "y: -300px;");
     set(ctx, &format!("{h}.game_time"), &format!("y: {ROW1}px; width: 90px; height: 25px; color: #00000000;"));
@@ -406,9 +464,14 @@ pub fn fit(text: &str, width: f32, max: u32) -> (u32, String) {
     fit_in(current(false), text, width, max)
 }
 
+/// O mesmo, com a fonte do topo.
+pub fn fit_title(text: &str, width: f32, max: u32) -> (u32, String) {
+    fit_in(current(true), text, width, max)
+}
+
 fn fit_in(face: Option<&Face>, text: &str, width: f32, max: u32) -> (u32, String) {
     // As lisas ficam boas em qualquer tamanho.
-    for size in (10..=max).rev().filter(|s| face.is_some() || [24, 20, 12, 10].contains(s)) {
+    for size in (10..=max).rev().filter(|s| face.is_some() || [36, 24, 20, 12, 10].contains(s)) {
         if text_width(face, text, size) <= width {
             return (size, text.to_string());
         }
@@ -559,7 +622,10 @@ mod tests {
         assert_eq!((themes.len(), table.lines().count() - 1), (11, 11));
         let bars = include_str!("../aseprite_resources/ui/bars#data.sprite_sheet");
         let logos = include_str!("../aseprite_resources/ui/logos#data.sprite_sheet");
+        let hd = [include_str!("../aseprite_resources/ui/logos_hd#data.sprite_sheet"), include_str!("../aseprite_resources/ui/symbols_hd#data.sprite_sheet")];
+        assert_eq!(plate("#ffffffff"), "#8f8f91ff");
         for t in &themes {
+            assert!(hd.iter().all(|i| i.contains(&format!("\"{}\"", t.id))), "{}", t.id);
             let tag = format!("\"{}\"", t.id);
             assert!(bars.contains(&format!("\"{}_{}\"", t.id, crate::opening::STEPS)));
             assert!(bars.contains(&tag) && logos.contains(&tag), "sem imagem: {}", t.id);

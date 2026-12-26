@@ -14,8 +14,9 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
-v0.10.0 (2026-12-26): abertura do topo a partir do meio e fontes lisas alinhadas. Instalada; **falta ver no jogo**, como a v0.9.0 (botões dos
-jogadores na entrada, fonte por liga ou 8-bit).
+v0.11.0 (2026-12-26): aviso de Morgard e Serpen mortos, logos lisos sem a 8-bit. Instalada; **falta ver no jogo**.
+
+v0.10.0 (2026-12-26): abertura do topo a partir do meio (o autor viu e gostou) e fontes lisas alinhadas (falta ver no jogo).
 
 v0.8.0 (2026-12-26): animação de entrada (ver "Entrada"), o autor testou no jogo e aprovou. Pacote pronto; falta ele enviar ao Workshop.
 
@@ -48,7 +49,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - `tools/pixel_art.py` tem os ícones e o logo SCRIM, um caractere por pixel. `tools/make_bars.py` os transforma em imagem e desenha as barras; `tools/make_logos.ps1` põe o símbolo no meio delas e monta os quadros
   do evento (175x64). Rodar sempre os dois, nesta ordem.
 - Símbolos oficiais: `referencias/simbolos/<id>.png`, de `static.lolesports.com/leagues/`. Letreiros: recortes das
-  referências, ampliados e com a borda refeita; o 7 do ano é desenhado por nós (`Seven` no script). LCS e LEC: arquivos do autor em `referencias/logos`.
+  referências, ampliados e com a borda refeita. Sem ano no Worlds, no MSI e na LCK (o autor tirou em 2026-12-26). LCS e LEC: arquivos do autor em `referencias/logos`.
 - **Estilo** (pedido do autor em 2026-12-25: identidade pixelada, como a do Champion Panel, sem parecer PNG
   colado): 1 pixel da imagem = 2 da tela, `sample_linear: false`, molduras de 2 px na cor `line` do tema, fundo
   escuro (`panel`) e a cor do time só nas pontas. O logo não tem fundo: é desenhado direto no painel.
@@ -60,6 +61,9 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   Placares do jogador de antes disso têm 21 colunas e ganham as fontes padrão.
 - **Altura das lisas**: a Bebas original fica 0,1 em mais alta que as outras no jogo; `tools/fix_bebas.py` corrigiu as medidas da nossa cópia. A
   prévia do seletor calcula a linha de base (centro + 0,3 do tamanho), porque o Windows centraliza por outras medidas.
+- **Logos lisos** (pedido do autor): sem a 8-bit, `logos_hd` e `symbols_hd` (nos do jogador, `user_<n>_hd`, feito pelo seletor), no dobro do tamanho da
+  tela. A barra já traz o símbolo pixelado: `theme::draw_symbol` o cobre com um pedaço de placa. Worlds e MSI têm que manter a letra oficial: as
+  bases são os letreiros da Wikipedia em `referencias/letreiros` (fora do git); o "MSI" foi contornado à mão (`Art.Msi`).
 - **Letra nítida**: o jogo centraliza 20, 24 e 36 meio pixel fora em label de altura par, e 10 e 12 em altura ímpar.
   Usar `theme::crisp(tamanho, altura)`. Na horizontal, largura par quando centralizado.
 - Nomes: `theme::fit` diminui a letra e, no limite, corta com "...". Em copas o jogo escreve
@@ -135,6 +139,14 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   centenas: o `gold()` da simulação é a carteira do jogador e cai quando ele compra.
 - Teste sem esperar o Morgard: criar `teste_morgard.txt` na pasta do log (o azul finge ter o buff).
   Apagar depois: o autor achou que era erro.
+
+## Morgard e Serpen mortos (`slain.rs`)
+
+- Pedido do autor, como nas transmissões: uma faixa sai de trás da barra com o monstro, que vira pedra, e o nome do time (4,1 s). A do Morgard
+  corre para o canto e vira o Power Play; a do Serpen volta para trás da barra.
+- Gatilhos: Morgard = o aviso de buff apareceu; Serpen = o contador do topo subiu. Nos 3 s depois de a tela abrir, não há aviso.
+- `ui/monsters` é a arte do próprio jogo: `python tools/make_monsters.py` a tira do bundle.
+- Teste com a partida aberta: criar `teste_morgard.txt` ou `teste_serpen.txt` na pasta do log. Apagar depois.
 
 ## Câmeras dos jogadores (pedido do autor)
 
