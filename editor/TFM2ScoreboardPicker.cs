@@ -207,7 +207,7 @@ namespace TFM2ScoreboardPicker
                 .Select(v => keys.Select((k, n) => n).ToDictionary(n => keys[n], n => v[n])).ToList();
 
             var top = new Panel { Dock = DockStyle.Top, Height = 48 };
-            var hint = new Label { AutoSize = true, Location = new Point(12, 14) };
+            var hint = new Label { AutoSize = true, Location = new Point(436, 14) };
             hint.Text = L("Clique em um placar. Ele muda na hora, mesmo com a partida aberta.",
                 "Click a scoreboard. It changes right away, even during a match.",
                 "스코어보드를 클릭하세요. 경기 중에도 바로 바뀝니다.",
@@ -215,9 +215,9 @@ namespace TFM2ScoreboardPicker
             Button create = MakeButton(L("Criar placar", "Create scoreboard", "스코어보드 만들기", "创建记分牌"), 170);
             edit = MakeButton(L("Editar", "Edit", "편집", "编辑"), 110);
             delete = MakeButton(L("Excluir", "Delete", "삭제", "删除"), 110);
-            create.Location = new Point(1114, 9);
-            edit.Location = new Point(1292, 9);
-            delete.Location = new Point(1410, 9);
+            create.Location = new Point(12, 9);
+            edit.Location = new Point(190, 9);
+            delete.Location = new Point(308, 9);
             create.Click += delegate { Edit(null); };
             edit.Click += delegate { Edit(SelectedCustom()); };
             delete.Click += delegate { Delete(SelectedCustom()); };
@@ -238,7 +238,7 @@ namespace TFM2ScoreboardPicker
                     CustomTheme.SaveTable(custom, keys, ui);
                 });
             Fill();
-            ClientSize = new Size(1534 + SystemInformation.VerticalScrollBarWidth,
+            ClientSize = new Size(Math.Min(1534 + SystemInformation.VerticalScrollBarWidth, Screen.PrimaryScreen.WorkingArea.Width - 20),
                 Math.Min(88 + cards.Count * 84, Screen.PrimaryScreen.WorkingArea.Height - 60));
         }
 

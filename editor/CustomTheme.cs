@@ -325,7 +325,9 @@ namespace TFM2ScoreboardPicker
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = MinimizeBox = ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(1534, 246);
+            // Em telas estreitas sobra só a ponta direita do desenho.
+            AutoScroll = true;
+            ClientSize = new Size(Math.Min(1534, Screen.PrimaryScreen.WorkingArea.Width - 20), 266);
 
             name.Text = theme.Row["event"];
             name.MaxLength = 24;
@@ -351,15 +353,15 @@ namespace TFM2ScoreboardPicker
             });
             Controls.Add(new Label
             {
-                AutoSize = true, Location = new Point(12, 208), ForeColor = Color.FromArgb(255, 200, 110),
+                AutoSize = true, Location = new Point(276, 208), ForeColor = Color.FromArgb(255, 200, 110),
                 Text = PickerForm.L("O jogo carrega as imagens ao abrir: depois de salvar, reinicie o jogo.",
                     "The game loads images when it starts: after saving, restart the game.",
                     "게임은 시작할 때 이미지를 불러옵니다. 저장한 뒤 게임을 다시 시작하세요.",
                     "游戏在启动时加载图片：保存后请重启游戏。")
             });
             Button save = PickerForm.MakeButton(PickerForm.L("Salvar", "Save", "저장", "保存"), 120), cancel = PickerForm.MakeButton(PickerForm.L("Cancelar", "Cancel", "취소", "取消"), 120);
-            save.Location = new Point(1272, 202);
-            cancel.Location = new Point(1400, 202);
+            save.Location = new Point(12, 202);
+            cancel.Location = new Point(140, 202);
             save.DialogResult = DialogResult.OK;
             cancel.DialogResult = DialogResult.Cancel;
             Controls.Add(save);
