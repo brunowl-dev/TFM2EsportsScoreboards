@@ -210,7 +210,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 ## Morgard e Serpen mortos (`slain.rs`)
 
 - Pedido do autor, como nas transmissões: uma faixa sai de trás da barra com o monstro, que vira pedra, e o nome do time (7,9 s), e volta para
-  trás da trás da barra. Depois da do Morgard entra o Power Play (`draw_entry`), refeito em 2026-12-26 porque ele achou a entrada mal construída: uma linha
+  trás da barra. Depois da do Morgard entra o Power Play (`draw_entry`), refeito em 2026-12-26 porque ele achou a entrada mal construída: uma linha
   desce e constrói o quadro, outra o atravessa e revela tudo já no lugar, e o raio do aviso (`slain::draw_ray`) deixa a moldura na cor do time. No fim do
   buff ele sobe para fora da tela. O autor não quis a faixa voando até o canto.
 - Logo do time (pedido do autor): quando o monstro se desfaz, uma linha na cor do time atravessa o quadro e o revela (uma tampa
