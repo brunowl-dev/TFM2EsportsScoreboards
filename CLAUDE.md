@@ -204,6 +204,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   próxima publicação cria outro item.
 - Depois de publicar e assinar, tirar a cópia local de `mods\` e abrir o seletor da pasta do Workshop, que refaz os `user_*`.
 - `preview.png`: `tools/make_preview.ps1`, a partir dos cartões do seletor.
+- `previews/`: montagens de divulgação de 6 placares, de `tools/make_previews.py` (precisa dos logos que o mod grava ao abrir um save). Não são prints
+  do jogo, e a imagem diz isso.
 
 ## Jogador em foco
 
