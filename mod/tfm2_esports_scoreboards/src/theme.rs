@@ -82,6 +82,11 @@ pub fn title_font(size: u32) -> String {
     font_of(current(true), size)
 }
 
+/// Para textos longos em lugares apertados: com as lisas, sempre a condensada.
+pub fn narrow_font(size: u32) -> String {
+    font_of(current(false).and_then(|_| face("barlow_condensed")), size)
+}
+
 fn font_of(face: Option<&Face>, size: u32) -> String {
     let name = face.map_or(if size % 10 == 0 { "pixel10" } else { "pixel12" }, |f| f.name);
     format!(r#"size: {}; font: "asset/{}/font/set/{name}";"#, pixels(face, size), crate::MOD_ID)

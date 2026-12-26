@@ -45,10 +45,10 @@ const TEXT_X: f32 = BAND + FACE.0 + 12.0;
 const TEXT_W: f32 = W - TEXT_X - 14.0;
 
 /// Fim de cada etapa: desce, o monstro respira, morre, e a faixa vai embora.
-const DROP: f32 = 0.35;
-const IDLE: f32 = 2.3;
-const LEAVE: f32 = 3.6;
-pub const TIME: f32 = 3.95;
+const DROP: f32 = 0.5;
+const IDLE: f32 = 2.4;
+const LEAVE: f32 = 3.8;
+pub const TIME: f32 = 4.3;
 const IDLE_FRAME: f32 = 0.16;
 
 pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {

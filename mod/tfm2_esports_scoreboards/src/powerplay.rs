@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use mod_api_stable::StableClient;
 
 use crate::focus::{clock_seconds, screen_second, team_gold};
-use crate::theme::{font, place, set, Theme};
+use crate::theme::{font, narrow_font, place, set, Theme};
 use crate::opening::COLORS;
 use crate::slain::{self, Monster};
 use crate::{data_dir, log_line, SIDES};
@@ -17,19 +17,24 @@ use crate::{data_dir, log_line, SIDES};
 const W: f32 = 210.0;
 const H: f32 = 62.0;
 /// Entrada (pedido do autor): uma linha na cor do time desce e constrói o quadro de cima para baixo, as peças
-/// caem no lugar, e dois brilhos correm de ponta a ponta: um roxo e depois um na cor do time.
-const BUILD: f32 = 0.45;
-const DROP: f32 = 0.25;
+/// caem no lugar, e dois rastros de luz saem do meio de cima, contornam a borda, um para
+/// cada lado, e se encontram embaixo: primeiro roxos e depois na cor do time.
+const BUILD: f32 = 0.9;
+const DROP: f32 = 0.4;
 const TIP_H: f32 = 8.0;
 /// Peça, `y` final e quando começa a cair.
-const PIECES: [(&str, f32, f32); 5] = [("face", 4.0, BUILD), ("coin", 7.0, 0.51), ("gold", 4.0, 0.51), ("track", 31.0, 0.57), ("time", 27.0, 0.57)];
+const PIECES: [(&str, f32, f32); 5] = [("face", 4.0, BUILD), ("coin", 7.0, 1.05), ("gold", 4.0, 1.05), ("track", 31.0, 1.2), ("time", 27.0, 1.2)];
 /// Fim da tarja se esticando.
-const STRIP: f32 = 0.75;
-/// Começo de cada brilho, quanto ele leva para atravessar o quadro e a largura.
-const GLINTS: [f32; 2] = [0.85, 1.3];
-const RUN: f32 = 0.45;
-const GLINT_W: f32 = 44.0;
-const ENTER: f32 = 1.75;
+const STRIP: f32 = 1.5;
+/// Começo de cada volta dos rastros, quanto ela dura e a cor. None = a do time.
+const LAPS: [(f32, Option<&str>); 2] = [(1.6, Some("#b45cff")), (2.9, None)];
+const LAP: f32 = 1.3;
+const ENTER: f32 = 4.2;
+/// Rastro e ponta da luz, com o comprimento, e a grossura dos dois.
+const GLOW: [(&str, f32); 2] = [("tail", 110.0), ("head", 28.0)];
+const GLOW_H: f32 = 4.0;
+/// Do meio de cima ao meio de baixo.
+const AROUND: f32 = W + H;
 /// Logo que a tela abre, um buff que já existia não é um Morgard que acabou de morrer.
 const SETTLE: Duration = Duration::from_secs(3);
 const BAR_W: f32 = 124.0;
@@ -71,11 +76,20 @@ fn height(time: f32) -> f32 {
     (TIP_H + (H - TIP_H) * k * k * (3.0 - 2.0 * k)).round()
 }
 
-/// Começo e largura do brilho `i`, a partir da ponta de onde ele sai. Não passa das bordas do quadro.
-fn glint(i: usize, time: f32) -> (f32, f32) {
-    let front = (W + GLINT_W) * ((time - GLINTS[i]) / RUN).clamp(0.0, 1.0);
-    let start = (front - GLINT_W).clamp(0.0, W).round();
-    (start, front.min(W).round() - start)
+/// Pedaços de um rastro (em cima, do lado e embaixo), com a frente a `front` pixels do meio de cima, pela borda.
+/// O outro rastro é o espelho.
+fn glow(front: f32, length: f32) -> [(f32, f32, f32, f32); 3] {
+    let half = W / 2.0;
+    let piece = |start: f32, size: f32| {
+        let from = (front - length - start).clamp(0.0, size).round();
+        (from, (front - start).clamp(0.0, size).round() - from)
+    };
+    let (top, side, bottom) = (piece(0.0, half), piece(half, H), piece(half + H, half));
+    [
+        (half + top.0, 0.0, top.1, GLOW_H),
+        (W - GLOW_H, side.0, GLOW_H, side.1),
+        (W - bottom.0 - bottom.1, H - GLOW_H, bottom.1, GLOW_H),
+    ]
 }
 
 /// Um quadro da entrada. Em `ENTER`, tudo está no lugar.
@@ -94,11 +108,19 @@ fn draw_entry(ctx: &mut StableClient<'_>, t: &Theme, s: usize, time: f32) {
     }
     set(ctx, &format!("{root}.strip"), &format!("width: {}px;", ((W - 8.0) * ease(time, BUILD, STRIP)).round()));
     ctx.ui_set_visible(&format!("{root}.strip.title"), time >= STRIP);
-    for i in 0..GLINTS.len() {
-        let (x, w) = glint(i, time);
-        let node = format!("{root}.glint{i}");
-        set(ctx, &node, &format!("x: {}px; width: {w}px;", if s == 0 { x } else { -x }));
-        ctx.ui_set_visible(&node, w > 0.0);
+    let Some((start, color)) = LAPS.iter().rev().find(|(start, _)| time >= *start) else { return };
+    let color = color.unwrap_or(COLORS[s]);
+    // O rastro inteiro some no ponto de encontro antes de a volta acabar.
+    let k = (time - start) / LAP;
+    for (part, length) in GLOW {
+        let alpha = if part == "tail" { "a0" } else { "ff" };
+        for (i, (x, y, w, h)) in glow(k * (AROUND + GLOW[0].1), length).into_iter().enumerate() {
+            for mirror in 0..2 {
+                let node = format!("{root}.{part}{mirror}{i}");
+                place(ctx, &node, mirror, (x, y, w, h), &format!("color: {color}{alpha};"));
+                ctx.ui_set_visible(&node, w > 0.0 && h > 0.0);
+            }
+        }
     }
 }
 
@@ -111,17 +133,9 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     };
     for (s, side) in SIDES.iter().enumerate() {
         let color = COLORS[s];
-        // Correm da borda da tela para o placar, com a frente mais clara.
-        let glints: String = ["#b06cff", color]
+        let glow: String = GLOW
             .iter()
-            .enumerate()
-            .map(|(i, c)| {
-                format!(
-                    r##"#glint{i}:color {{ visible: false; anchor_x: {s}; pivot_x: {s}; width: 0px; height: 100%; color: {c}90; ignore_event: true;
-    #lit:color {{ anchor_x: {front}; pivot_x: {front}; width: 4px; height: 100%; color: #ffffffd0; ignore_event: true; }} }} "##,
-                    front = 1 - s
-                )
-            })
+            .flat_map(|(part, _)| ["00", "01", "02", "10", "11", "12"].map(|i| format!("#{part}{i}:color {{ visible: false; width: 0px; height: 0px; color: #ffffffff; ignore_event: true; }} ")))
             .collect();
         let source = format!(
             r##"sb_power_{side}:empty {{ visible: false; ignore_event: true;
@@ -140,7 +154,7 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
     {title}
   }}
   #tip:color {{ anchor_y: 1; pivot_y: 1; width: 100%; height: 0px; color: {color}ff; ignore_event: true; }}
-  {glints}
+  {glow}
 }}"##,
             W - 4.0,
             W - 8.0,
@@ -159,8 +173,8 @@ pub fn apply_theme(ctx: &mut StableClient<'_>, t: &Theme) {
     let x = home(t);
     for (s, side) in SIDES.iter().enumerate() {
         place(ctx, &format!("ingame.header.sb_power_{side}"), s, (x, 0.0, W, H), "");
-        for (node, size) in [("gold", 24), ("time", 12), ("strip.title", 12)] {
-            set(ctx, &format!("ingame.header.sb_power_{side}.{node}"), &font(size));
+        for (node, font) in [("gold", font(24)), ("time", font(12)), ("strip.title", narrow_font(12))] {
+            set(ctx, &format!("ingame.header.sb_power_{side}.{node}"), &font);
         }
     }
 }
@@ -302,10 +316,20 @@ mod tests {
     fn entry_ends_in_place() {
         assert_eq!((height(0.0), height(BUILD), height(ENTER)), (TIP_H, H, H));
         assert!(PIECES.iter().all(|(_, _, start)| *start >= BUILD && start + DROP <= ENTER) && STRIP <= ENTER);
-        for i in 0..GLINTS.len() {
-            assert_eq!((glint(i, GLINTS[i]).1, glint(i, ENTER).1), (0.0, 0.0));
-            assert!((0..200).map(|n| glint(i, n as f32 / 100.0)).all(|(x, w)| x >= 0.0 && w >= 0.0 && x + w <= W));
+        assert!(LAPS.iter().all(|(start, _)| *start >= STRIP && start + LAP <= ENTER + 0.001));
+    }
+
+    #[test]
+    fn glow_runs_along_the_border() {
+        for n in 0..=(AROUND + 110.0) as u32 {
+            let parts = glow(n as f32, 110.0);
+            assert!(parts.iter().all(|(x, y, w, h)| *x >= 0.0 && *y >= 0.0 && *w >= 0.0 && *h >= 0.0 && x + w <= W && y + h <= H));
         }
+        // No meio da volta o rastro está inteiro, dobrando a esquina; no fim, sumiu.
+        let long = |p: [(f32, f32, f32, f32); 3]| p[0].2 + p[1].3 + p[2].2;
+        assert_eq!((long(glow(W / 2.0 + 20.0, 110.0)), long(glow(AROUND + 110.0, 110.0))), (110.0, 0.0));
+        // Chegam juntos ao meio de baixo.
+        assert_eq!(glow(AROUND, 110.0)[2].0, W / 2.0);
     }
 
     #[test]
