@@ -173,7 +173,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
         place(ctx, &stat, s, (bar_x, 0.0, half, HEIGHT), "");
         // Os ícones têm 9 pixels de altura e aparecem no dobro.
         for (name, x, y, icon, size, w) in [
-            ("tower", 204.0 + e * 0.75, 4.0, 18.0, 24, 28.0),
+            ("tower", 204.0 + e * 0.75, 4.0, 16.0, 24, 28.0),
             ("gold", 266.0 + e * 0.8, 4.0, 18.0, 24, 70.0),
             ("serpen", 204.0 + e * 0.75, ROW1, 22.0, 20, 28.0),
             ("morgard", 266.0 + e * 0.8, ROW1, 22.0, 20, 28.0),
@@ -212,7 +212,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
             ctx,
             &format!("{h}.sb_lead_{side}"),
             s,
-            (bar_x + 266.0 + e * 0.8 + 26.0, 27.0, 46.0, 12.0),
+            (bar_x + 266.0 + e * 0.8 + 26.0, 26.0, 46.0, 10.0),
             "",
         );
         set(ctx, &format!("{h}.sb_lead_{side}.bg"), &format!("color: {};", t.lead_bg[s]));
