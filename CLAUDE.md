@@ -14,7 +14,7 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
 
-v0.13.2 (2026-12-26): uma linha revela o logo do time no lugar do monstro. **Falta ver** no jogo.
+v0.13.2 (2026-12-26): uma linha revela o logo do time no lugar do monstro. O autor aprovou; publicação no Workshop com ele.
 
 v0.13.0 (2026-12-26): patch do save em cima do bloco do jogador. **Falta ver** no jogo (log: linhas `patch:` e `botoes:`).
 
