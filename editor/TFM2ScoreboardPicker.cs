@@ -57,7 +57,7 @@ namespace TFM2ScoreboardPicker
         public ThemeCard(Dictionary<string, string> theme, int index, Image bars, Image logos, Image icons, FontFamily[] pixel)
         {
             this.pixel = pixel; Theme = theme; this.index = index; this.bars = bars; this.logos = logos; this.icons = icons;
-            Size = new Size(1290, 78);
+            Size = new Size(1510, 78);
             DoubleBuffered = true;
             Cursor = Cursors.Hand;
             TabStop = true;
@@ -109,7 +109,7 @@ namespace TFM2ScoreboardPicker
 
             // Mesmas medidas do theme.rs.
             int w = int.Parse(Theme["width"]);
-            float half = w / 2f, extra = half - 450f, left = 196 + (1080 - w) / 2f, top = 6;
+            float half = w / 2f, extra = half - 450f, left = 196 + (1300 - w) / 2f, top = 6;
             var tile = new Rectangle(10, 7, 175, 64);
             using (var back = new SolidBrush(C("panel"))) g.FillRectangle(back, tile);
             g.DrawImage(logos, tile, new Rectangle(0, index * 65, 175, 64), GraphicsUnit.Pixel);
@@ -137,14 +137,14 @@ namespace TFM2ScoreboardPicker
                     using (var fill = new SolidBrush(C(won ? "won_" + side[s] : "slotbg"))) g.FillRectangle(fill, r);
                     using (var line = new Pen(C(won ? "won_" + side[s] : "slot"))) g.DrawRectangle(line, r.X, r.Y, r.Width, r.Height);
                 }
-                Write(g, tag[s], 24, C("tag_" + side[s]), at(64, 4, 138 + extra * 0.5f, 32), near);
-                Write(g, towers[s], 24, num, at(230 + extra * 0.75f, 4, 28, 25), near);
-                Write(g, gold[s], 24, num, at(292 + extra * 0.8f, 4, 80, 25), near);
+                Write(g, tag[s], 24, C("tag_" + side[s]), at(64, 4, 138 + extra * 0.7f, 32), near);
+                Write(g, towers[s], 24, num, at(232 + extra * 0.75f, 4, 28, 25), near);
+                Write(g, gold[s], 24, num, at(294 + extra * 0.8f, 4, 80, 25), near);
                 Write(g, kills[s], 36, Color.WhiteSmoke, at(half - 76 - extra * 0.1f, 4, 50, 32), far);
-                Write(g, "0", 20, num, at(230 + extra * 0.75f, 40, 28, 25), near);
-                Write(g, "0", 20, num, at(292 + extra * 0.8f, 40, 28, 25), near);
+                Write(g, "0", 20, num, at(232 + extra * 0.75f, 40, 28, 25), near);
+                Write(g, "0", 20, num, at(294 + extra * 0.8f, 40, 28, 25), near);
             }
-            var lead = new RectangleF(left + 290 + extra * 0.8f, top + 27, 46, 12);
+            var lead = new RectangleF(left + 292 + extra * 0.8f, top + 27, 46, 12);
             using (var b = new SolidBrush(C("leadbg_b"))) g.FillRectangle(b, lead);
             Write(g, "+2.8K", 10, C("lead_b"), lead, StringAlignment.Center);
             Write(g, "20:42", 20, Color.WhiteSmoke, new RectangleF(left + half - 45, top + 40, 90, 25), StringAlignment.Center);
@@ -221,7 +221,7 @@ namespace TFM2ScoreboardPicker
             status.AutoSize = true;
             status.Location = new Point(12, 44 + cards.Count * 84);
             Controls.Add(status);
-            ClientSize = new Size(1314 + SystemInformation.VerticalScrollBarWidth,
+            ClientSize = new Size(1534 + SystemInformation.VerticalScrollBarWidth,
                 Math.Min(74 + cards.Count * 84, Screen.PrimaryScreen.WorkingArea.Height - 60));
             // Sem arquivo ou com id desconhecido o mod usa o primeiro.
             Mark(cards.FirstOrDefault(c => c.Theme["id"] == Config.Theme) ?? cards[0]);

@@ -99,8 +99,9 @@ function Read-Image($path) {
 
 $symbols = @{}
 foreach ($t in $themes) {
-  # O do visual de treino e desenho nosso (make_bars.py).
-  $img = Read-Image $(if ($t.id -eq 'scrim') { Join-Path $PSScriptRoot 'art\scrim.png' } else { Join-Path $ref "simbolos\$($t.id).png" })
+  # Os visuais sem liga de verdade tem desenho nosso (make_bars.py).
+  $art = Join-Path $PSScriptRoot "art\$($t.id).png"
+  $img = Read-Image $(if (Test-Path $art) { $art } else { Join-Path $ref "simbolos\$($t.id).png" })
   # O arquivo da LCK tem o nome embaixo da asa: no placar vai so a asa.
   $symbols[$t.id] = @($img, [Art]::Bounds($img, $(if ($t.id -eq 'lck') { 0.58 } else { 1 })))
 }
@@ -145,9 +146,9 @@ for ($i = 0; $i -lt $themes.Count; $i++) {
       $parts = @(, ([Art]::Mask($img, [Art]::Bounds($img, 1), 184, 'alpha', (Color $white), 0, 1))); $space = 0
     }
     'lcp' { $color = '#f78a4b'; $parts = @((Get-Symbol $id 212 $white), (Get-Crop 'lcp\lcp.png' 94 685 76 50 156 $white 'light' 0.3 0.5)); $space = 24 }
-    'scrim' {
-      $color = '#8ff0dc'
-      $img = Read-Image (Join-Path $PSScriptRoot 'art\scrim_logo.png')
+    { $_ -in 'scrim', 'chwest', 'cheast' } {
+      $color = @{ scrim = '#8ff0dc'; chwest = '#ffc36b'; cheast = '#ff9dbb' }[$id]
+      $img = Read-Image (Join-Path $PSScriptRoot "art\${id}_logo.png")
       $parts = @(, ([Art]::Mask($img, [Art]::Bounds($img, 1), 136, 'alpha', (Color $white), 0, 1))); $space = 0
     }
     'cblol' { $color = '#eceee4'; $parts = @((Get-Symbol $id 188 $white), (Get-Crop 'cblol\cblol2.png' 63 706.5 116 22 84 $white)); $space = 18 }

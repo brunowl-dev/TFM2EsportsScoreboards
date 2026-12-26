@@ -12,8 +12,8 @@ for decisão do autor.
 
 ## Estado (2026-12-26)
 
-v0.5.2: letras no pixel inteiro, ícones próprios, botões e janelas do jogo no nosso estilo, visual SCRIM. O autor testou a
-v0.5.0 em partida de exibição: "tudo funcionando perfeitamente". Depois disso: ano 27 nos logos, LPL sem "ENG" e a contagem de mapas da série. Log de cada passo:
+v0.6.0: letras no pixel inteiro, ícones próprios, botões e janelas do jogo no nosso estilo, visual SCRIM. O autor testou a
+v0.5.0 em partida de exibição: "tudo funcionando perfeitamente". Depois disso, sem teste no jogo: barra do topo de 1300 px, visuais da Challengers Cup, ano 27 nos logos, LPL sem "ENG" e a contagem de mapas da série. Log de cada passo:
 `%APPDATA%\TFM2EsportsScoreboards\mod.log` (linhas `recusado` = propriedade que o jogo não aceitou).
 
 Visto nos prints da v0.2.0 (Worlds, LCK, LEC): barra, câmeras seguindo o foco, troca de visual com a partida
@@ -35,6 +35,9 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 - `src/themes.tsv`: uma linha por visual, com as cores. Usada pela DLL, pelo exe e por `tools/`.
 - `scrim` é o primeiro da tabela, então é o padrão de quem não escolheu. É todo desenho nosso.
+- `chwest` e `cheast`: Challengers Cup do jogo, para quem fica fora do MSI e do Worlds. Não há igual no LoL (EMEA Masters e
+  Asia Masters são de times de acesso), então a arte é nossa (`OWN` no `pixel_art.py`).
+- Todas as barras têm 1300 px (pedido do autor, por causa dos nomes de copa): o limite são os botões de tempo do jogo, até x=301.
 - `tools/pixel_art.py` tem os ícones e o logo SCRIM, um caractere por pixel. `tools/make_bars.py` os transforma em imagem e desenha as barras; `tools/make_logos.ps1` põe o símbolo no meio delas e monta os quadros
   do evento (175x64). Rodar sempre os dois, nesta ordem.
 - Símbolos oficiais: `referencias/simbolos/<id>.png`, de `static.lolesports.com/leagues/`. Letreiros: recortes das

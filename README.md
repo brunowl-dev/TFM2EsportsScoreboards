@@ -11,9 +11,9 @@
 
 **O placar das transmissões de LoL dentro do Teamfight Manager 2.**
 
-> 🚧 Em desenvolvimento. A versão 0.5.2 funciona em partidas de exibição; faltam testes em séries oficiais e copas.
+> 🚧 Em desenvolvimento. A versão 0.6.0 funciona em partidas de exibição; faltam testes em séries oficiais e copas.
 
-- **9 placares**: um neutro, para treinos (SCRIM), e os de Worlds, MSI, LCK, LPL, LEC, LCS, LCP e CBLOL. Dá para trocar com a partida aberta. O desenho é em
+- **11 placares**: um neutro, para treinos (SCRIM), e os de Worlds, MSI, Challengers Cup (West e East), LCK, LPL, LEC, LCS, LCP e CBLOL. Dá para trocar com a partida aberta. O desenho é em
   pixel art, para combinar com o jogo.
 - **Câmeras dos jogadores**: a foto do jogador em foco e a do adversário direto da rota. Sem foto na
   database, aparece o campeão.
@@ -63,9 +63,9 @@ pasta padrão da Steam, passe o caminho: `install.bat "D:\Jogos\Teamfight Manage
 
 **LoL broadcast scoreboards inside Teamfight Manager 2.**
 
-> 🚧 Work in progress. Version 0.5.2 works in exhibition matches; official series and cups still need testing.
+> 🚧 Work in progress. Version 0.6.0 works in exhibition matches; official series and cups still need testing.
 
-- **9 scoreboards**: a neutral one for scrims (SCRIM), plus Worlds, MSI, LCK, LPL, LEC, LCS, LCP and CBLOL. You can switch during a match.
+- **11 scoreboards**: a neutral one for scrims (SCRIM), plus Worlds, MSI, Challengers Cup (West and East), LCK, LPL, LEC, LCS, LCP and CBLOL. You can switch during a match.
   Everything is drawn in pixel art to match the game.
 - **Player cams**: the photo of the player in focus and of their direct lane opponent. If the database has
   no photo, the champion is shown instead.

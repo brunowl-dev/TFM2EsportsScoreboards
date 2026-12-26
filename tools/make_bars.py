@@ -1,5 +1,5 @@
 """Desenha em pixel art as barras do topo (aseprite_resources/ui/bars), na ordem de themes.tsv, os ícones
-(ui/icons) e o logo do visual de treino (tools/art), a partir do pixel_art.py.
+(ui/icons) e os logos dos visuais sem liga de verdade (tools/art), a partir do pixel_art.py.
 
 Cada pixel da imagem vale 2 na tela, como os sprites do jogo. O símbolo do meio é colocado depois,
 pelo make_logos.ps1.
@@ -15,11 +15,12 @@ MOD = Path(__file__).resolve().parent.parent / "mod/tfm2_esports_scoreboards"
 OUT = MOD / "aseprite_resources/ui"
 ROW1, H, STEP = 20, 33, 36  # linha de cima, altura e distância entre as barras
 PLATE = 44  # metade da largura da placa do meio
-LOW = 92  # onde começa a linha de baixo, a partir da ponta
+LOW = 92  # onde começa a linha de baixo na barra de 900 px; nas maiores, acompanha os números do theme.rs
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 # Força da cor de cada time no fundo da barra.
-GLOW = {"worlds": 0.22, "msi": 0.22, "lck": 0.5, "lpl": 0.16, "lec": 0.62, "lcs": 0.26, "lcp": 0.36, "cblol": 0.4, "scrim": 0.3}
-GLOW_W = 110  # até onde ela chega
+GLOW = {"worlds": 0.22, "msi": 0.22, "lck": 0.5, "lpl": 0.16, "lec": 0.62, "lcs": 0.26, "lcp": 0.36, "cblol": 0.4, "scrim": 0.3,
+        "chwest": 0.3, "cheast": 0.3}
+GLOW_W = 170  # até onde ela chega
 
 lines = (MOD / "src/themes.tsv").read_text(encoding="utf-8").splitlines()
 THEMES = [dict(zip(lines[0].split("\t"), line.split("\t"))) for line in lines[1:]]
@@ -40,7 +41,8 @@ def pixel(t, x, y, w):
     side = rgb(t["side_r"] if x > w / 2 else t["side_b"])
     base, frame = rgb(t["panel"]), rgb(t["line"])
     if y >= ROW1:  # linha de baixo: mais curta, com a ponta em degraus
-        d = edge - LOW - (y - ROW1) // 2
+        low = LOW + (w - 450) * 3 // 8
+        d = edge - low - (y - ROW1) // 2
         if d < 0:
             return None
         if d == 0 or y == H - 1:
@@ -119,7 +121,8 @@ for name, (rows, colors) in icons.items():
 write_sheet("icons", 12, top, lambda x, y: dots.get((x, y)), rects)
 
 # Ampliados, porque o make_logos.ps1 reduz os símbolos de todas as ligas do mesmo jeito.
-for name, art, k in (("scrim", pixel_art.swords(), 8), ("scrim_logo", pixel_art.scrim_logo(), 4)):
+own = [(n + end, art, k) for n, arts in pixel_art.OWN.items() for end, art, k in zip(("", "_logo"), arts, (8, 4))]
+for name, art, k in own:
     w, h = (max(p[i] for p in art) + 1 for i in (0, 1))
     write_png(MOD.parent.parent / f"tools/art/{name}.png", w * k, h * k, lambda x, y: WHITE if (x // k, y // k) in art else None)
 print(f"{len(THEMES)} barras, {len(icons)} icones")

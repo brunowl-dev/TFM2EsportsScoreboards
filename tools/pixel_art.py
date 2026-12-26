@@ -143,6 +143,13 @@ LETTERS = {
     "S": ".#### #.... #.... .###. ....# ....# ####.",
     "C": ".#### #.... #.... #.... #.... #.... .####",
     "R": "####. #...# #...# ####. #.#.. #..#. #...#",
+    "W": "#...# #...# #...# #.#.# #.#.# ##.## #...#",
+    "E": "##### #.... #.... ####. #.... #.... #####",
+    "A": ".###. #...# #...# ##### #...# #...# #...#",
+    "H": "#...# #...# #...# ##### #...# #...# #...#",
+    "L": "#.... #.... #.... #.... #.... #.... #####",
+    "N": "#...# ##..# ##..# #.#.# #..## #..## #...#",
+    "G": ".#### #.... #.... #.### #...# #...# .####",
     "I": "##### ..#.. ..#.. ..#.. ..#.. ..#.. #####",
 }
 
@@ -165,7 +172,44 @@ def word(text, scale, step, x0, y0):
     }
 
 
-def scrim_logo():
-    """Espadas no dobro, "TFM2" no triplo e "SCRIM" embaixo, na mesma largura: 113x34."""
-    big = {(2 * x + i, 2 * y + j) for x, y in swords() for i in (0, 1) for j in (0, 1)}
-    return big | word("TFM2", 3, 18, 44, 0) | word("SCRIM", 1, 16, 44, 27)
+CUP = """
+...###########...
+#################
+#..###########..#
+#..###########..#
+#..###########..#
+.#.###########.#.
+.##.#########.##.
+...#.#######.#...
+.....#######.....
+......#####......
+.......###.......
+.......###.......
+.......###.......
+......#####......
+.....#######.....
+....#########....
+....#########...."""
+# Recortes no meio da taça, a partir da coluna 6 e da linha 2.
+STAR = "..#.. ##### .###. ##.##"
+SUN = ".###. ##### ##### ##### .###."
+
+
+def cup(mark):
+    """Taça da Challengers Cup, 17x17: estrela no Western e sol nascente no Eastern."""
+    hole = {(6 + x, 2 + y) for y, row in enumerate(mark.split()) for x, c in enumerate(row) if c == "#"}
+    return {(x, y) for y, row in enumerate(CUP.split()) for x, c in enumerate(row) if c == "#"} - hole
+
+
+def logo(symbol, title, step, below, below_step):
+    """Símbolo no dobro, título no triplo e a linha de baixo na mesma largura: 34 pixels de altura."""
+    big = {(2 * x + i, 2 * y + j) for x, y in symbol for i in (0, 1) for j in (0, 1)}
+    return big | word(title, 3, step, 44, 0) | word(below, 1, below_step, 44, 27)
+
+
+# Visuais sem liga de verdade: símbolo do topo e logo do bloco.
+OWN = {
+    "scrim": (swords(), logo(swords(), "TFM2", 18, "SCRIM", 16)),
+    "chwest": (cup(STAR), logo(cup(STAR), "WEST", 18, "CHALLENGERS", 6)),
+    "cheast": (cup(SUN), logo(cup(SUN), "EAST", 18, "CHALLENGERS", 6)),
+}

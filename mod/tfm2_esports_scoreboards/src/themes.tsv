@@ -1,10 +1,12 @@
 id	event	width	tag_b	tag_r	num_b	num_r	icon_b	icon_r	side_b	side_r	lead_b	lead_r	leadbg_b	leadbg_r	panel	line	won_b	won_r	slot	slotbg
-scrim	SCRIM	900	#ffffffff	#ffffffff	#e8e8e8ff	#e8e8e8ff	#8f9ab8ff	#8f9ab8ff	#5b73ffff	#ef6471ff	#ffffffff	#ffffffff	#3a4cb8ff	#a83f4cff	#161721ff	#2f8576ff	#37d5b3ff	#37d5b3ff	#ffffff4a	#00000000
-worlds	WORLDS	900	#2e97f2ff	#ea3a40ff	#efeae0ff	#efeae0ff	#a39b8cff	#a39b8cff	#2486e8ff	#e0303aff	#efeae0ff	#efeae0ff	#1c62b0ff	#b02630ff	#12131cff	#6e6246ff	#f4f4f4ff	#f4f4f4ff	#ffffff4a	#00000000
-msi	MSI	900	#2f93ebff	#e6353cff	#f2f2f2ff	#f2f2f2ff	#97999eff	#97999eff	#2f7fe0ff	#dc3038ff	#ffffffff	#ffffffff	#2466b8ff	#d22f36ff	#12151fff	#4d566cff	#f4f4f4ff	#f4f4f4ff	#ffffff4a	#00000000
-lck	LCK	1080	#ffffffff	#ffffffff	#ece8ffff	#ece8ffff	#7f7bffff	#f0588cff	#5a50e0ff	#c4487fff	#a9a6ffff	#ff78a8ff	#00000000	#00000000	#16152bff	#4c4488ff	#f4f4f4ff	#f4f4f4ff	#4c4488ff	#0e0d1cff
-lpl	LPL	900	#ffffffff	#ffffffff	#ffffffff	#ffffffff	#9a948bff	#9a948bff	#7da2f5ff	#ea4a34ff	#8fb0ffff	#ff6a50ff	#00000000	#00000000	#0f1017ff	#6a3034ff	#f4f4f4ff	#f4f4f4ff	#ffffff45	#00000000
-lec	LEC	900	#ffffffff	#ffffffff	#ffffffff	#ffffffff	#ffffffff	#ffffffff	#22c4b0ff	#ef8230ff	#06221fff	#2a1202ff	#21dcc0ff	#ff9a45ff	#0f1a27ff	#24807eff	#f4f4f4ff	#f4f4f4ff	#ffffffe0	#00000030
-lcs	LCS	900	#4aa6e6ff	#cdb186ff	#ffffffff	#ffffffff	#f0f0f0ff	#f0f0f0ff	#2f8ad0ff	#c9a878ff	#ffffffff	#ffffffff	#00000000	#00000000	#0f141dff	#2f607fff	#f4f4f4ff	#f4f4f4ff	#ffffff45	#00000000
-lcp	LCP	900	#ffffffff	#ffffffff	#7fb0eaff	#f2683cff	#6f9fdcff	#ee6236ff	#6a9be0ff	#ee6236ff	#0d1a2cff	#2a0e04ff	#7fb0eaff	#f2683cff	#12161dff	#96542fff	#f4f4f4ff	#f4f4f4ff	#ffffffd0	#00000030
-cblol	CBLOL	900	#ffffffff	#ffffffff	#f4f4f4ff	#f4f4f4ff	#ffffffff	#ffffffff	#c4c6caff	#ff6a14ff	#ffffffff	#ffb070ff	#00000000	#00000000	#131318ff	#66685eff	#c4c6caff	#ff6a14ff	#ffffff4a	#00000000
+scrim	SCRIM	1300	#ffffffff	#ffffffff	#e8e8e8ff	#e8e8e8ff	#8f9ab8ff	#8f9ab8ff	#5b73ffff	#ef6471ff	#ffffffff	#ffffffff	#3a4cb8ff	#a83f4cff	#161721ff	#2f8576ff	#37d5b3ff	#37d5b3ff	#ffffff4a	#00000000
+worlds	WORLDS	1300	#2e97f2ff	#ea3a40ff	#efeae0ff	#efeae0ff	#a39b8cff	#a39b8cff	#2486e8ff	#e0303aff	#efeae0ff	#efeae0ff	#1c62b0ff	#b02630ff	#12131cff	#6e6246ff	#f4f4f4ff	#f4f4f4ff	#ffffff4a	#00000000
+msi	MSI	1300	#2f93ebff	#e6353cff	#f2f2f2ff	#f2f2f2ff	#97999eff	#97999eff	#2f7fe0ff	#dc3038ff	#ffffffff	#ffffffff	#2466b8ff	#d22f36ff	#12151fff	#4d566cff	#f4f4f4ff	#f4f4f4ff	#ffffff4a	#00000000
+chwest	CHALLENGERS WEST	1300	#ffffffff	#ffffffff	#f4ecdfff	#f4ecdfff	#e0a458ff	#e0a458ff	#3f8fe0ff	#e2543fff	#ffffffff	#ffffffff	#2a62a0ff	#a83c2cff	#17151bff	#8f6234ff	#ffc36bff	#ffc36bff	#ffffff4a	#00000000
+cheast	CHALLENGERS EAST	1300	#ffffffff	#ffffffff	#f6e8eeff	#f6e8eeff	#e58aa8ff	#e58aa8ff	#4a86e8ff	#e04a5cff	#ffffffff	#ffffffff	#2f5aa6ff	#a8323fff	#181420ff	#8a4560ff	#ff9dbbff	#ff9dbbff	#ffffff4a	#00000000
+lck	LCK	1300	#ffffffff	#ffffffff	#ece8ffff	#ece8ffff	#7f7bffff	#f0588cff	#5a50e0ff	#c4487fff	#a9a6ffff	#ff78a8ff	#00000000	#00000000	#16152bff	#4c4488ff	#f4f4f4ff	#f4f4f4ff	#4c4488ff	#0e0d1cff
+lpl	LPL	1300	#ffffffff	#ffffffff	#ffffffff	#ffffffff	#9a948bff	#9a948bff	#7da2f5ff	#ea4a34ff	#8fb0ffff	#ff6a50ff	#00000000	#00000000	#0f1017ff	#6a3034ff	#f4f4f4ff	#f4f4f4ff	#ffffff45	#00000000
+lec	LEC	1300	#ffffffff	#ffffffff	#ffffffff	#ffffffff	#ffffffff	#ffffffff	#22c4b0ff	#ef8230ff	#06221fff	#2a1202ff	#21dcc0ff	#ff9a45ff	#0f1a27ff	#24807eff	#f4f4f4ff	#f4f4f4ff	#ffffffe0	#00000030
+lcs	LCS	1300	#4aa6e6ff	#cdb186ff	#ffffffff	#ffffffff	#f0f0f0ff	#f0f0f0ff	#2f8ad0ff	#c9a878ff	#ffffffff	#ffffffff	#00000000	#00000000	#0f141dff	#2f607fff	#f4f4f4ff	#f4f4f4ff	#ffffff45	#00000000
+lcp	LCP	1300	#ffffffff	#ffffffff	#7fb0eaff	#f2683cff	#6f9fdcff	#ee6236ff	#6a9be0ff	#ee6236ff	#0d1a2cff	#2a0e04ff	#7fb0eaff	#f2683cff	#12161dff	#96542fff	#f4f4f4ff	#f4f4f4ff	#ffffffd0	#00000030
+cblol	CBLOL	1300	#ffffffff	#ffffffff	#f4f4f4ff	#f4f4f4ff	#ffffffff	#ffffffff	#c4c6caff	#ff6a14ff	#ffffffff	#ffb070ff	#00000000	#00000000	#131318ff	#66685eff	#c4c6caff	#ff6a14ff	#ffffff4a	#00000000

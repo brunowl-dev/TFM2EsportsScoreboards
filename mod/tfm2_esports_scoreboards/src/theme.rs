@@ -99,10 +99,10 @@ const ROW1: f32 = 40.0;
 pub const HEIGHT: f32 = 66.0;
 pub const NAME_X: f32 = 64.0;
 /// Distância do ícone ao número.
-const STAT_X: f32 = 26.0;
+const STAT_X: f32 = 28.0;
 
 pub fn name_width(t: &Theme) -> f32 {
-    138.0 + extra(t) * 0.5
+    138.0 + extra(t) * 0.7
 }
 
 /// Sobra de cada lado em relação à barra comum, de 900 px.
@@ -212,7 +212,7 @@ pub fn apply_header(ctx: &mut StableClient<'_>, t: &Theme, mod_id: &str) {
             ctx,
             &format!("{h}.sb_lead_{side}"),
             s,
-            (bar_x + 266.0 + e * 0.8 + 24.0, 27.0, 46.0, 12.0),
+            (bar_x + 266.0 + e * 0.8 + 26.0, 27.0, 46.0, 12.0),
             "",
         );
         set(ctx, &format!("{h}.sb_lead_{side}.bg"), &format!("color: {};", t.lead_bg[s]));
@@ -393,7 +393,7 @@ mod tests {
     #[test]
     fn every_theme_is_complete() {
         let rows = include_str!("themes.tsv").lines().count() - 1;
-        assert_eq!((THEMES.len(), rows), (9, 9));
+        assert_eq!((THEMES.len(), rows), (11, 11));
         let bars = include_str!("../aseprite_resources/ui/bars#data.sprite_sheet");
         let logos = include_str!("../aseprite_resources/ui/logos#data.sprite_sheet");
         for t in THEMES.iter() {
@@ -403,6 +403,8 @@ mod tests {
             for c in pairs.iter().flatten() {
                 assert!(c.len() == 9 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit()), "{c}");
             }
+            // Não encosta nos botões de tempo do jogo, que vão até x=301.
+            assert!(960.0 - t.width / 2.0 >= 305.0, "{}", t.id);
             // Nome, torres e ouro não se sobrepõem.
             let e = extra(t);
             assert!(NAME_X + name_width(t) <= 204.0 + e * 0.75);
