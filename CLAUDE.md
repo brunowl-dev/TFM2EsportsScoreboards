@@ -78,7 +78,7 @@ v0.10.0 (2026-12-26): abertura do topo a partir do meio (o autor viu e gostou) e
 v0.8.0 (2026-12-26): animação de entrada (ver "Entrada"), o autor testou no jogo e aprovou. Pacote pronto; falta ele enviar ao Workshop.
 
 v0.7.1: Power Play sem patrocínio; placares criados pelo jogador no seletor (ver "Placares do jogador"), torre e moeda redesenhadas. O autor testou a
-v0.5.0 em partida de exibição: "tudo funcionando perfeitamente". A v0.6.0 (barra de 1300 px, Challengers Cup, ano 27) ele achou linda. Na v0.7.0 ele criou um placar (MWAI) e confirmou a barra e os dois logos. Sem teste no jogo: o Power Play novo e as copas (o save dele ainda não chegou lá). Log de cada passo:
+v0.5.0 em partida de exibição: "tudo funcionando perfeitamente". A v0.6.0 (barra de 1300 px, Challengers Cup, ano 27) ele achou linda. Na v0.7.0 ele criou um placar e confirmou a barra e os dois logos. Sem teste no jogo: o Power Play novo e as copas (o save dele ainda não chegou lá). Log de cada passo:
 `%APPDATA%\TFM2EsportsScoreboards\mod.log` (linhas `recusado` = propriedade que o jogo não aceitou).
 
 Visto nos prints da v0.2.0 (Worlds, LCK, LEC): barra, câmeras seguindo o foco, troca de visual com a partida

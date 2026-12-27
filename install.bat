@@ -9,6 +9,8 @@ if not exist "%GAME%\TeamfightManager2.exe" (
   exit /b 1
 )
 set PATH=%USERPROFILE%\.cargo\bin;%PATH%
+rem Sem isto, a DLL publicada levaria o caminho da pasta do usuario.
+set CARGO_ENCODED_RUSTFLAGS=--remap-path-prefix=%USERPROFILE%=user
 cd /d "%~dp0"
 
 rem Abertos, eles travam os arquivos e a instalacao pararia no meio.
