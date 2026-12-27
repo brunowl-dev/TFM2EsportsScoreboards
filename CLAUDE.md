@@ -216,7 +216,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 - O uploader grava `mod.workshop_id` na pasta enviada. Rodar `package.bat` de novo o traz para `mod/`: commitar. Sem ele, a
   próxima publicação cria outro item.
 - Depois de publicar e assinar, tirar a cópia local de `mods\` e abrir o seletor da pasta do Workshop, que refaz os `user_*`.
-- `preview.png`: `tools/make_preview.ps1`, a partir dos cartões do seletor.
+- `preview.png`: cópia de `previews/workshop/capa.png` (copiar à mão quando ela mudar, antes do `package.bat`).
 - `previews/`: `avisos.html` e, em `workshop/`, as montagens para a página (uma por placar, os avisos de todos e uma capa), de `tools/make_previews.py` (precisa dos logos que o mod grava ao abrir um save). Não são prints
   do jogo, e a imagem diz isso.
 
