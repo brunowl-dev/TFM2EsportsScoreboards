@@ -12,7 +12,7 @@ for decisão do autor.
 
 ## Estado (2026-12-26)
 
-Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo.
+Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo. Atualizado para a v0.23.0 no mesmo dia.
 
 v0.23.0 (2026-12-26): textos no idioma do jogador (ou no da liga), WON na LCK, Mastercard no MSI, BYD na LPL e patrocinadores nas duas Challengers e na LCP. O autor testou
 no jogo com o placar da LCK: "tudo funcionando muito bem". O log confirmou o idioma lido (inglês) e o mod em 0,15 a 0,5 ms por quadro com o aviso na tela.
