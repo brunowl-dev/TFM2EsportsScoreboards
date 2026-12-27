@@ -93,8 +93,10 @@ Visto no print da v0.3.0 (LCK): símbolo no topo, chat fora dos botões, ícones
 
 Visto na v0.4.0 (os 8 visuais): tudo aparece e o Morgard de verdade funciona (o aviso é "Morgard Buff 1:30").
 
+Câmeras com 4 itens (sem o mod de 6): o autor confirmou que funcionam (2026-12-27).
+
 Falta conferir: nomes em copas, quadrados da série (em treino o jogo não
-informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficial), câmeras com 4 itens, `ingame_c`, resoluções diferentes de 1920x1080.
+informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficial), `ingame_c`, resoluções diferentes de 1920x1080.
 
 ## Visuais
 
