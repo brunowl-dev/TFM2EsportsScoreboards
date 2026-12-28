@@ -12,7 +12,7 @@ for decisão do autor.
 
 ## Estado (2026-12-26)
 
-Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo. Atualizado para a v0.23.0 no mesmo dia.
+Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo. Atualizado para a v0.23.0 no mesmo dia e para a v0.24.0 em 2026-12-28.
 
 v0.24.0 (2026-12-28): tela "Personalizar" no seletor (ver "Partes ligadas") e lados sempre azul e vermelho, pedidos de dois usuários do Workshop.
 O autor testou: "tudo funcionando certinho". O log mostra uma partida sem topo, foco, patrocinadores, avisos, Power Play e relógio.
