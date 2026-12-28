@@ -15,7 +15,8 @@ for decisão do autor.
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo. Atualizado para a v0.23.0 no mesmo dia.
 
 v0.24.0 (2026-12-28): tela "Personalizar" no seletor (ver "Partes ligadas") e lados sempre azul e vermelho, pedidos de dois usuários do Workshop.
-**Falta ver** no jogo (log: `partes desligadas:`, `botoes do jogo:`).
+O autor testou: "tudo funcionando certinho". O log mostra uma partida sem topo, foco, patrocinadores, avisos, Power Play e relógio.
+**Falta ver**: painel e botões desligados (log: `botoes do jogo:`), e Power Play ligado sem os avisos.
 
 v0.23.0 (2026-12-26): textos no idioma do jogador (ou no da liga), WON na LCK, Mastercard no MSI, BYD na LPL e patrocinadores nas duas Challengers e na LCP. O autor testou
 no jogo com o placar da LCK: "tudo funcionando muito bem". O log confirmou o idioma lido (inglês) e o mod em 0,15 a 0,5 ms por quadro com o aviso na tela.
@@ -231,6 +232,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   `TFM2ModUploader.exe` (pasta do jogo). Quem envia é o autor.
 - O uploader grava `mod.workshop_id` na pasta enviada. Rodar `package.bat` de novo o traz para `mod/`: commitar. Sem ele, a
   próxima publicação cria outro item.
+- Cancelar a assinatura tira o mod dos ativos do jogo (`enabled_mods` em `config/game/mods.json`): reativar na tela de mods. Sem linha `init` nova no log = mod desativado.
 - Depois de publicar e assinar, tirar a cópia local de `mods\` e abrir o seletor da pasta do Workshop, que refaz os `user_*`.
 - `preview.png`: cópia de `previews/workshop/capa.png` (copiar à mão quando ela mudar, antes do `package.bat`).
 - `previews/`: `avisos.html` e, em `workshop/`, as montagens para a página (uma por placar, os avisos de todos e uma capa), de `tools/make_previews.py` (precisa dos logos que o mod grava ao abrir um save). Não são prints
@@ -349,7 +351,7 @@ dos placares deve ter. No mod:
 - Baixo: painel com as 5 rotas, itens, KDA, CS e diferença de ouro no meio; câmeras dos dois lados;
   minimapa à direita; bloco com o logo do evento à esquerda.
 - A diferença de ouro por rota já existe no jogo: `ingame.player_info.<rota>.diff.gold_diff`. O jogo pinta o número de azul ou vermelho, o que o autor
-  achou confuso com as cores dos times: `theme::draw_diffs` põe o nosso, com número e seta na cor de quem está na frente. **Falta ver** no jogo.
+  achou confuso com as cores dos times: `theme::draw_diffs` põe o nosso, com número e seta na cor de quem está na frente.
 
 ## O que as 8 referências têm em comum
 
