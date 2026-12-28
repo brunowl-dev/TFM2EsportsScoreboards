@@ -23,6 +23,7 @@ mod timer;
 
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -60,9 +61,18 @@ const GAME_SCALE: f32 = 2.0;
 /// Meio ciclo da animação do campeão (sobe / desce um pixel do sprite).
 const BOB_TIME: Duration = Duration::from_millis(450);
 
-fn init(_host: &StableHost) -> StableMod {
+fn init(host: &StableHost) -> StableMod {
     // THEMES é lido aqui, e não na primeira partida: ver o comentário dele.
-    log_line(&format!("==== init: {} visuais", THEMES.len()));
+    let game = host.game_version();
+    log_line(&format!(
+        "==== init: {} visuais, mod {}, jogo {}.{}.{}, API {}",
+        THEMES.len(),
+        env!("CARGO_PKG_VERSION"),
+        game.major,
+        game.minor,
+        game.patch,
+        host.abi_level()
+    ));
     let mut decl = StableMod::new(MOD_ID);
     decl.set_extension(Client::default());
     decl.set_match_hook(ChampionWatcher);
@@ -111,6 +121,17 @@ static CHAMPIONS: Mutex<Champions> = Mutex::new([const { [const { None }; 5] }; 
 
 struct ChampionWatcher;
 
+/// Origens de simulação já vistas, um bit para cada (31 = o jogo não informa). Sem nenhuma linha `simulacao:` no log, o jogo não chamou o mod.
+static ORIGINS: AtomicU32 = AtomicU32::new(0);
+
+fn log_origin(sim: &StableSim<'_>) {
+    let kind = sim.sim_origin().map(|o| o.kind);
+    let bit = 1u32 << kind.unwrap_or(31).min(31);
+    if ORIGINS.fetch_or(bit, Ordering::Relaxed) & bit == 0 {
+        log_line(&format!("simulacao: origem={:?} codigo={kind:?}", kind.and_then(SimOriginKindV1::from_code)));
+    }
+}
+
 fn is_screen_sim(sim: &StableSim<'_>) -> bool {
     sim.sim_origin().is_some_and(|o| {
         matches!(
@@ -122,6 +143,7 @@ fn is_screen_sim(sim: &StableSim<'_>) -> bool {
 
 impl StableMatchHook for ChampionWatcher {
     fn on_match_start(&self, sim: &mut StableSim<'_>) {
+        log_origin(sim);
         if is_screen_sim(sim) {
             *lock(&CHAMPIONS) = Default::default();
             focus::reset();
