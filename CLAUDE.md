@@ -15,7 +15,8 @@ for decisão do autor.
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo. Atualizado para a v0.23.0 no mesmo dia e para a v0.24.0 em 2026-12-28.
 
 v0.24.2 (2026-12-28): partidas que o jogo mostra como replay (`ClientReplay`) ficavam sem a simulação: câmera só com o nome, foco vazio e relógio parado em 0 depois do
-1º nascimento. O `is_screen_sim` só aceitava `ClientMatchView` e `ClientSpectate`. Achado pelo log de um usuário (BirdyByrd). **Falta ver** no jogo, num replay.
+1º nascimento. O `is_screen_sim` só aceitava `ClientMatchView` e `ClientSpectate`. Achado pelo log de um usuário (BirdyByrd), que joga no modo
+repórter, onde toda partida é replay. O autor reproduziu e confirmou a correção no jogo. Em replay ficam os quadrados da série do jogo: a origem vem com partida e mapa 0.
 
 v0.24.1 (2026-12-28): log com a versão do mod, do jogo e da API na linha `init`, `mods ativos:` a cada partida e uma linha `simulacao:` por origem vista. Sem nenhuma
 `simulacao:` = o jogo não chama o mod.

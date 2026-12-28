@@ -29,7 +29,9 @@ pub fn record(sim: &StableSim<'_>) {
     let Some(o) = sim.sim_origin() else { return };
     let none = mod_api_stable::SimOriginV1::NONE;
     let id = (o.match_id != none).then_some(o.match_id as usize);
-    let now = (o.set_index != none).then(|| (id, played_before(o.set_index)));
+    // Num replay, a partida e o mapa vêm zerados: ficam os quadrados do jogo.
+    let replay = o.kind == mod_api_stable::SimOriginKindV1::ClientReplay.code();
+    let now = (o.set_index != none && !replay).then(|| (id, played_before(o.set_index)));
     let mut current = lock(&CURRENT);
     if *current != now || sim.tick() == 1 {
         log_line(&format!("origem: partida={} mapa={} -> {now:?}", o.match_id, o.set_index));
