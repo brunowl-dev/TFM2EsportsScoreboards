@@ -222,7 +222,13 @@ namespace TFM2ScoreboardPicker
                     if (mod) { card.Write(g, kda[i], 20, Ink, new RectangleF(at(112, 80), y, 80, 28), StringAlignment.Center); card.Write(g, cs, 20, Ink, new RectangleF(at(194, 56), y, 56, 28), StringAlignment.Center); }
                     else { Text(g, kda[i], 18, Ink, at(112, 80), y, 80, 28, StringAlignment.Center); Text(g, cs, 18, Ink, at(194, 56), y, 56, 28, StringAlignment.Center); }
                 }
-                if (mod) card.Write(g, diff[i], 20, Ink, new RectangleF(925, y, 70, 28), StringAlignment.Center);
+                if (mod)
+                {
+                    // Número e seta na cor de quem está na frente.
+                    int s = i % 2, x = s == 0 ? 922 : 998, tip = s == 0 ? -8 : 8;
+                    card.Write(g, diff[i], 20, side[s], new RectangleF(925, y, 70, 28), StringAlignment.Center);
+                    using (var b = new SolidBrush(side[s])) g.FillPolygon(b, new[] { new PointF(x, y + 7), new PointF(x, y + 21), new PointF(x + tip, y + 14) });
+                }
                 else Text(g, diff[i], 18, i % 2 == 0 ? Blue : Red, 920, y, 80, 28, StringAlignment.Center);
             }
         }

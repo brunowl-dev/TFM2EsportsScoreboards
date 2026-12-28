@@ -348,7 +348,8 @@ dos placares deve ter. No mod:
   kills no meio. Linha 2: rotas/objetivos, tempo de jogo no centro.
 - Baixo: painel com as 5 rotas, itens, KDA, CS e diferença de ouro no meio; câmeras dos dois lados;
   minimapa à direita; bloco com o logo do evento à esquerda.
-- A diferença de ouro por rota já existe no jogo: `ingame.player_info.<rota>.diff.gold_diff`.
+- A diferença de ouro por rota já existe no jogo: `ingame.player_info.<rota>.diff.gold_diff`. O jogo pinta o número de azul ou vermelho, o que o autor
+  achou confuso com as cores dos times: `theme::draw_diffs` põe o nosso, com número e seta na cor de quem está na frente. **Falta ver** no jogo.
 
 ## O que as 8 referências têm em comum
 

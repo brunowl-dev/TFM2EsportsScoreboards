@@ -652,6 +652,7 @@ fn refresh_panel(ctx: &mut StableClient<'_>, st: &mut State, t: &Theme) {
     if !st.rows_pixel && st.cams.is_some() {
         st.rows_pixel = theme::pixel_rows(ctx);
     }
+    theme::draw_diffs(ctx, t);
 }
 
 fn refresh_header(ctx: &mut StableClient<'_>, st: &mut State, t: &Theme) {

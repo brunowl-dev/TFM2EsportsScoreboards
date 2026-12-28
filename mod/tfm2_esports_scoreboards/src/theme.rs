@@ -757,35 +757,71 @@ pub fn gold_lead(blue: &str, red: &str) -> Option<(usize, String)> {
     (diff.abs() >= 99.0).then(|| (usize::from(diff < 0.0), format!("+{:.1}K", diff.abs() / 1000.0)))
 }
 
+/// Painéis de rotas da visão ampla e da normal.
+const PANELS: [&str; 2] = ["ingame.wide_data.player_info", "ingame.player_info"];
+
 /// Cor de fundo dos campeões nos dois painéis de rotas. false = as linhas ainda não existem.
 pub fn paint_rows(ctx: &mut StableClient<'_>, t: &Theme) -> bool {
-    let panels = ["ingame.wide_data.player_info", "ingame.player_info"];
-    if !panels.iter().all(|p| ctx.ui_exists(&format!("{p}.support.red_player.champion"))) {
+    if !PANELS.iter().all(|p| ctx.ui_exists(&format!("{p}.support.red_player.champion"))) {
         return false;
     }
-    for p in panels {
+    for p in PANELS {
         for lane in LANES {
             for (s, side) in SIDES.iter().enumerate() {
                 set(ctx, &format!("{p}.{lane}.{side}_player.champion"), &format!("color: {};", t.side[s]));
             }
         }
     }
-    // Só o painel da visão ampla: setas pixeladas ao lado da diferença de ouro.
-    let p = panels[0];
-    for lane in LANES {
-        for (s, side) in SIDES.iter().enumerate() {
-            set(
-                ctx,
-                &format!("{p}.{lane}.diff.gold_diff.{side}_up"),
-                &format!(
-                    r#"y: 0.5px; width: 8px; height: 14px; color: {}; sample_linear: false; source: "asset/{}/aseprite_resources/ui/icons"; rect_tag: "up_{side}";"#,
-                    t.side[s],
-                    crate::MOD_ID
-                ),
-            );
+    true
+}
+
+/// Diferença de ouro de cada rota: número e seta na cor do time que está na frente. O jogo pinta o dele sempre de azul ou vermelho, o que
+/// confundia com as cores dos times: ele sai da tela, mas continua dizendo o valor e, pela seta visível, quem está na frente.
+pub fn draw_diffs(ctx: &mut StableClient<'_>, t: &Theme) {
+    for p in PANELS {
+        if !ctx.ui_visible(p).unwrap_or(false) {
+            continue;
+        }
+        for lane in LANES {
+            let diff = format!("{p}.{lane}.diff");
+            let (game, own) = (format!("{diff}.gold_diff"), format!("{diff}.sb_diff"));
+            let (Some(area), Some(text)) = (ctx.ui_node_rect(&diff).filter(|r| r.2 > 0.0), ctx.ui_text(&game)) else { continue };
+            if !ctx.ui_exists(&own) {
+                let arrow = |side: &str, anchor: usize| {
+                    format!(
+                        r#"#{side}:image {{ anchor_x: {anchor}; pivot_x: {}; anchor_y: 0.5; pivot_y: 0.5; y: 0.5px; width: 8px; height: 14px; visible: false; sample_linear: false; source: "asset/{}/aseprite_resources/ui/icons"; rect_tag: "up_{side}"; ignore_event: true; }}"#,
+                        1 - anchor,
+                        crate::MOD_ID
+                    )
+                };
+                let source = format!(
+                    r#"sb_diff:label {{ @"asset/base/style/main#bold_label"; align_x: Center; align_y: Center; text: ""; ignore_event: true; {} {} }}"#,
+                    arrow("blue", 0),
+                    arrow("red", 1)
+                );
+                // Sem o nosso, o do jogo fica onde está.
+                if !ctx.ui_spawn_source(&diff, &source) {
+                    log_line(&format!("diferenca de ouro recusada em {diff}"));
+                    continue;
+                }
+                set(ctx, &game, "y: -3000px;");
+            }
+            let ahead = leader(SIDES.map(|side| ctx.ui_visible(&format!("{game}.{side}_up")).unwrap_or(false)));
+            let color = ahead.map_or("#c8cad6ff".into(), |s| readable(t.accent[s]));
+            let (x, y, w, h) = recenter(area, area, 60.0);
+            put(ctx, &own, &format!("x: {x}px; y: {y}px; width: {w}px; height: {h}px; color: {color}; {}", font(20)));
+            write(ctx, &own, &text);
+            for (s, side) in SIDES.iter().enumerate() {
+                put(ctx, &format!("{own}.{side}"), &format!("color: {color};"));
+                show(ctx, &format!("{own}.{side}"), ahead == Some(s));
+            }
         }
     }
-    true
+}
+
+/// Lado da única seta visível. Nenhuma, ou as duas = empate.
+fn leader(arrows: [bool; 2]) -> Option<usize> {
+    (arrows[0] != arrows[1]).then_some(usize::from(arrows[1]))
 }
 
 /// Itens da visão ampla em quadrados escuros com moldura. O jogo cria os quadrados depois do painel:
@@ -819,7 +855,7 @@ pub fn pixel_rows(ctx: &mut StableClient<'_>) -> bool {
     let mut moves = Vec::new();
     for lane in LANES {
         let row = format!("{p}.{lane}");
-        let labels = [("blue_player", "kda", 90.0), ("red_player", "kda", 90.0), ("blue_player.cs", "value", 62.0), ("red_player.cs", "value", 62.0), ("diff", "gold_diff", 60.0)];
+        let labels = [("blue_player", "kda", 90.0), ("red_player", "kda", 90.0), ("blue_player.cs", "value", 62.0), ("red_player.cs", "value", 62.0)];
         for (parent, label, w) in labels {
             let parent = format!("{row}.{parent}");
             let path = format!("{parent}.{label}");
@@ -904,6 +940,11 @@ mod tests {
         assert_eq!((lead_size(None, "+2.8K"), lead_size(None, "+12.4K")), (20, 12));
         assert!(lead_size(face("bebas_neue"), "+12.4K") >= 18);
         assert_eq!((readable("#f0404f"), readable("#000000")), ("#f0404fff".into(), "#696969ff".into()));
+    }
+
+    #[test]
+    fn the_visible_arrow_is_the_leader() {
+        assert_eq!([[true, false], [false, true], [false, false], [true, true]].map(leader), [Some(0), Some(1), None, None]);
     }
 
     #[test]
