@@ -144,12 +144,13 @@ fn log_origin(sim: &StableSim<'_>) {
 }
 
 fn is_screen_sim(sim: &StableSim<'_>) -> bool {
-    sim.sim_origin().is_some_and(|o| {
-        matches!(
-            SimOriginKindV1::from_code(o.kind),
-            Some(SimOriginKindV1::ClientMatchView) | Some(SimOriginKindV1::ClientSpectate)
-        )
-    })
+    sim.sim_origin().is_some_and(|o| is_on_screen(o.kind))
+}
+
+/// Replay conta: o jogo abre a mesma tela de partida para ele.
+fn is_on_screen(kind: u32) -> bool {
+    use SimOriginKindV1::{ClientMatchView, ClientReplay, ClientSpectate};
+    matches!(SimOriginKindV1::from_code(kind), Some(ClientMatchView | ClientSpectate | ClientReplay))
 }
 
 impl StableMatchHook for ChampionWatcher {
@@ -931,6 +932,11 @@ mod tests {
         assert!((0..1999).all(|_| perf.add(10_000, cost, false).is_none()));
         assert!(perf.add(10_000, cost, false).unwrap().starts_with("perf: 100 fps, mod 0.50 ms por quadro (pior 0.5 ms)"));
         assert_eq!(perf.parts[0].0, 0);
+    }
+
+    #[test]
+    fn replays_are_on_screen_and_presims_are_not() {
+        assert_eq!([0, 1, 2, 3, 4, 5].map(is_on_screen), [false, false, true, true, true, false]);
     }
 
     #[test]
