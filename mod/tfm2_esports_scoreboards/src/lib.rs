@@ -93,6 +93,17 @@ fn log_line(msg: &str) {
     }
 }
 
+/// Mods ativos, do `mods.json` do jogo, para o log. A API não informa quais são.
+fn active_mods() -> Option<String> {
+    let json = std::fs::read_to_string(std::env::current_exe().ok()?.parent()?.join("config/game/mods.json")).ok()?;
+    enabled_mods(&json)
+}
+
+fn enabled_mods(json: &str) -> Option<String> {
+    let list = json.split_once("\"enabled_mods\"")?.1.split_once('[')?.1.split_once(']')?.0;
+    Some(list.split(',').map(|id| id.trim().trim_matches('"')).collect::<Vec<_>>().join(", "))
+}
+
 fn config() -> String {
     std::fs::read_to_string(data_dir().join("config.ini")).unwrap_or_default()
 }
@@ -574,6 +585,7 @@ fn animate_champs(ctx: &mut StableClient<'_>, st: &mut State) {
 /// Cria os nossos nós numa tela de partida recém-montada.
 fn build(ctx: &mut StableClient<'_>) {
     log_line("---- tela de partida nova");
+    log_line(&format!("mods ativos: {}", active_mods().unwrap_or_else(|| "lista nao encontrada".into())));
     theme::forget();
     log_line(&format!("marca: {}", ctx.ui_spawn_source("ingame.header.blue_bar", "sb_mark:empty { width: 0px; height: 0px; ignore_event: true; }")));
     if Part::Top.on() {
@@ -919,6 +931,13 @@ mod tests {
         assert!((0..1999).all(|_| perf.add(10_000, cost, false).is_none()));
         assert!(perf.add(10_000, cost, false).unwrap().starts_with("perf: 100 fps, mod 0.50 ms por quadro (pior 0.5 ms)"));
         assert_eq!(perf.parts[0].0, 0);
+    }
+
+    #[test]
+    fn reads_only_the_enabled_mods() {
+        let json = r#"{ "enabled_mods": ["a_mod", "b"], "known_workshop_mods": ["c"] }"#;
+        assert_eq!(enabled_mods(json).as_deref(), Some("a_mod, b"));
+        assert_eq!(enabled_mods("{}"), None);
     }
 
     #[test]

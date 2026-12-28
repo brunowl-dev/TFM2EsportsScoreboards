@@ -14,7 +14,7 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo. Atualizado para a v0.23.0 no mesmo dia e para a v0.24.0 em 2026-12-28.
 
-v0.24.1 (2026-12-28): só log: versão do mod, do jogo e da API na linha `init`, e uma linha `simulacao:` por origem vista. Motivo: no PC de um usuário (BirdyByrd, jogo 0.8)
+v0.24.1 (2026-12-28): só log: versão do mod, do jogo e da API na linha `init`, a lista `mods ativos:` a cada partida e uma linha `simulacao:` por origem vista. Motivo: no PC de um usuário (BirdyByrd, jogo 0.8)
 a simulação nunca chega (`campeao=None` sempre, sem `origem:` nem `objetivos em`): câmera só com o nome, foco vazio e relógio parado em 0 depois do 1º nascimento. Causa ainda
 desconhecida. O autor não reproduziu com Elemental Drakes, Custom Playoffs, Modifier Bridge, Riot Items e Item Scroller. Sem linha `simulacao:` = o jogo não chama o mod;
 só com origem diferente de `ClientMatchView`/`ClientSpectate` = o `is_screen_sim` recusa a partida.
