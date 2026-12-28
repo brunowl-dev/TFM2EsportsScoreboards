@@ -154,6 +154,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   montada. Código novo que mexa neles precisa do `Part::X.on()`. Exceção: com o bloco do foco ligado, a coluna de botões do jogo sobe para caber.
 - Avisos, Power Play e relógio dependem do topo: no lugar deles, o placar do jogo tem o nome e o logo dos times.
 - Com o topo ligado e o Power Play desligado, o aviso de buff do jogo também não aparece: ficaria em cima da nossa barra.
+- Sem o aviso antes, o Power Play espera 1,1 s (`CLEAR`) para o relógio sair do lugar dele.
 - `sides=1` ignora as cores dos times e muda com a partida aberta. Não vale para os placares do jogador, que têm as cores deles.
 - A prévia é um desenho (`MatchPreview`), com medidas copiadas do mod e do jogo: mudou uma posição na tela, mudar lá. O aviso é sempre a caixa do Worlds.
 
@@ -225,7 +226,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 ## Publicar no Workshop
 
-- Texto da página: `WORKSHOP.md` (conflitos incluídos; os "não testados" saíram só da descrição dos outros mods).
+- Texto da página: `WORKSHOP.md`, com menos de 8000 bytes, o limite da Steam (conflitos incluídos; os "não testados" saíram só da descrição dos outros mods).
 - `install.bat`, depois `package.bat`: monta `dist/tfm2_esports_scoreboards/`, sem os `user_*`. É essa pasta que vai no
   `TFM2ModUploader.exe` (pasta do jogo). Quem envia é o autor.
 - O uploader grava `mod.workshop_id` na pasta enviada. Rodar `package.bat` de novo o traz para `mod/`: commitar. Sem ele, a

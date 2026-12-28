@@ -7,14 +7,13 @@ O placar das transmissões de LoL dentro do Teamfight Manager 2, em pixel art.
 [*][b]11 placares[/b]: SCRIM (neutro), Worlds, MSI, Challengers Cup West e East, LCK, LPL, LEC, LCS, LCP e CBLOL. Troque até com a partida aberta.
 [*][b]Animação de entrada[/b]: a barra, os jogadores, o painel e as câmeras entram na tela no começo da partida.
 [*][b]Morgard e Serpen[/b]: quando um time mata um deles, um aviso animado aparece no placar, com o logo do time e o buff que ele ganhou. Cada placar tem o seu, com arte e animação próprias.
-[*][b]Personalize a tela[/b]: no seletor, em "Personalizar a tela", ligue e desligue cada parte, com uma prévia que muda na hora: placar de cima, painel de stats, botões, jogador em foco, patrocinadores, câmeras, avisos, Power Play, relógio e animação. Desligados, o placar de cima, o painel e os botões voltam a ser os do jogo. Vale a partir da próxima partida.
-[*][b]Azul e vermelho[/b]: prefere os lados clássicos às cores dos times? É uma caixa na mesma tela.
-[*][b]Cores dos times[/b]: a barra e as animações usam a cor do logo de cada time do seu save. Não gostou de uma? Troque no seletor, em "Cores dos times".
+[*][b]Personalize a tela[/b]: ligue e desligue cada parte, com prévia. Placar de cima, painel e botões desligados voltam a ser os do jogo. Vale na próxima partida.
+[*][b]Cores dos times[/b]: a barra e as animações usam a cor do logo de cada time do seu save. Não gostou de uma? Troque em "Cores dos times", ou use sempre azul e vermelho em "Personalizar a tela".
 [*][b]Relógio dos objetivos[/b]: quanto falta para o Morgard e o Serpen nascerem.
 [*][b]Patch[/b]: o patch de balanceamento atual do seu save aparece em cima do jogador em foco.
 [*][b]Fonte à sua escolha[/b]: 8-bit em todos os placares ou uma no estilo de cada liga.
 [*][b]Patrocinadores[/b]: o logo do campeonato se reveza com os dos patrocinadores da liga, que também aparecem no aviso de Morgard e Serpen e na entrada do Power Play.
-[*][b]Idioma da liga[/b]: se quiser, LCK em coreano, LPL em chinês e CBLOL em português. É uma caixa em "Personalizar a tela". Sem ela, os textos saem no idioma do seu jogo.
+[*][b]Idioma da liga[/b]: se quiser, LCK em coreano, LPL em chinês e CBLOL em português. Sem isso, os textos saem no idioma do seu jogo.
 [*][b]Siglas dos times[/b]: já vêm no mod, sem precisar de outro.
 [*][b]Crie o seu[/b]: escolha as cores e os logos, e a imagem vira pixel art. Reinicie o jogo depois de criar ou editar.
 [*][b]Câmeras[/b] com a foto do jogador em foco e do adversário de rota. Sem foto, aparece o campeão.
@@ -58,14 +57,13 @@ LoL broadcast scoreboards inside Teamfight Manager 2, in pixel art.
 [*][b]11 scoreboards[/b]: SCRIM (neutral), Worlds, MSI, Challengers Cup West and East, LCK, LPL, LEC, LCS, LCP and CBLOL. Switch even during a match.
 [*][b]Intro animation[/b]: the bar, the players, the panel and the cams slide in when the match starts.
 [*][b]Morgard and Serpen[/b]: an animated banner shows which team slayed them, with its logo and the buff it earned. Every scoreboard has its own, with unique art and animation.
-[*][b]Customize the screen[/b]: in the picker, under "Customize the screen", turn each part on or off with a live preview: top scoreboard, stats panel, player buttons, player in focus, sponsors, cams, alerts, Power Play, timers and intro. When off, the top scoreboard, the panel and the buttons go back to the game's original ones. Applies from the next match.
-[*][b]Blue and red[/b]: prefer the classic sides over team colors? It is a checkbox on the same screen.
-[*][b]Team colors[/b]: the bar and the animations use the color of each team's logo in your save. Change any of them in the picker, under "Team colors".
+[*][b]Customize the screen[/b]: turn each part on or off, with a preview. When off, the top scoreboard, panel and buttons are the game's own. Applies from the next match.
+[*][b]Team colors[/b]: the bar and the animations use the color of each team's logo in your save. Change them under "Team colors", or keep blue and red under "Customize the screen".
 [*][b]Objective timers[/b]: time until Morgard and Serpen spawn.
 [*][b]Patch[/b]: the current balance patch of your save is shown above the focused player.
 [*][b]Pick the font[/b]: 8-bit on every scoreboard, or one in the style of each league.
 [*][b]Sponsors[/b]: the event logo takes turns with the logos of the league's sponsors, which also show up in the Morgard and Serpen alerts and in the Power Play intro.
-[*][b]League language[/b]: optionally, LCK in Korean, LPL in Chinese and CBLOL in Portuguese. It is a checkbox under "Customize the screen". Without it, the texts follow your game language.
+[*][b]League language[/b]: optionally, LCK in Korean, LPL in Chinese and CBLOL in Portuguese. Otherwise, the texts follow your game language.
 [*][b]Team tags[/b]: included, no other mod needed.
 [*][b]Make your own[/b]: pick colors and logos, and images become pixel art. Restart the game after creating or editing one.
 [*][b]Player cams[/b] with the photo of the player in focus and their lane opponent. Without a photo, the champion is shown.

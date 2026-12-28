@@ -335,7 +335,7 @@ namespace TFM2ScoreboardPicker
             teams.Click += delegate { Try(() => { using (var f = new TeamColors()) f.ShowDialog(this); }); };
             Button customize = MakeButton(L("Personalizar a tela", "Customize the screen", "화면 맞춤 설정", "自定义界面"), 200);
             customize.Location = new Point(742, 9);
-            customize.Click += delegate { Try(() => { using (var f = new Customize(ui, PreviewCard, Try)) f.ShowDialog(this); }); };
+            customize.Click += delegate { Try(() => { using (var f = new Customize(ui, SelectedCustom() != null, PreviewCard, Try)) f.ShowDialog(this); }); };
             top.Controls.AddRange(new Control[] { hint, create, edit, delete, pixel, teams, customize });
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = 34 };
             status.AutoSize = true;

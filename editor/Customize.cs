@@ -265,8 +265,8 @@ namespace TFM2ScoreboardPicker
 
         static readonly string[] AroundTheBar = { "notices", "power", "timer" };
 
-        /// `makeCard` = o placar em uso, com ou sem as cores dos times; `attempt` grava e avisa se der erro.
-        public Customize(string ui, Func<bool, ThemeCard> makeCard, Func<Action, bool> attempt)
+        /// `ownColors` = placar criado pelo jogador, que fica com as cores que ele escolheu. `makeCard` = o placar em uso, com ou sem as cores dos times; `attempt` grava e avisa se der erro.
+        public Customize(string ui, bool ownColors, Func<bool, ThemeCard> makeCard, Func<Action, bool> attempt)
         {
             this.makeCard = makeCard;
             Text = PickerForm.L("Personalizar a tela", "Customize the screen", "화면 맞춤 설정", "自定义界面");
@@ -314,6 +314,7 @@ namespace TFM2ScoreboardPicker
             y += 8;
             title(PickerForm.L("Cores e idioma:", "Colors and language:", "색상과 언어:", "颜色和语言："));
             sides = add(PickerForm.L("Lados sempre azul e vermelho", "Always blue and red sides", "항상 파란색/빨간색 진영", "始终使用蓝红双方颜色"), Config.Sides, v => Config.Sides = v);
+            sides.Enabled = !ownColors;
             add(PickerForm.L("Idioma da liga (LCK, LPL, CBLOL)", "League language (LCK, LPL, CBLOL)", "리그 언어 (LCK, LPL, CBLOL)", "赛区语言（LCK、LPL、CBLOL）"), Config.Local, v => Config.Local = v);
 
             var note = new Label { AutoSize = true, Location = new Point(370, preview.Bottom + 10), MaximumSize = new Size(width, 0), ForeColor = Color.Silver };

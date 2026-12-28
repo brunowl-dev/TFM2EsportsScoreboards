@@ -34,6 +34,8 @@ const INNER: (f32, f32) = (W - 8.0, H - 8.0);
 const LEAVE: f32 = 0.4;
 /// Logo que a tela abre, um buff que já existia não é um Morgard que acabou de morrer.
 const SETTLE: Duration = Duration::from_secs(3);
+/// Sem o aviso antes, o quadro espera o relógio dos objetivos sair do lugar dele.
+const CLEAR: Duration = Duration::from_millis(1100);
 const BAR_W: f32 = 124.0;
 const PIECES: [&str; 6] = ["face", "coin", "gold", "track", "time", "strip"];
 
@@ -63,6 +65,8 @@ pub struct PowerPlay {
     pub logos: [Option<String>; 2],
     /// Nome completo do time de cada lado.
     pub names: [Option<String>; 2],
+    /// Desde quando cada quadro espera o relógio sair (ver `CLEAR`).
+    waiting: [Option<Instant>; 2],
     /// Quando cada quadro começou a entrar.
     entering: [Option<Instant>; 2],
     /// Quando cada quadro começou a sair.
@@ -262,6 +266,10 @@ impl PowerPlay {
     /// Um quadro do aviso. No fim dele, o Power Play aparece no lugar.
     pub fn step(&mut self, ctx: &mut StableClient<'_>, t: &Theme) {
         for s in 0..2 {
+            if self.waiting[s].is_some_and(|w| w.elapsed() >= CLEAR) {
+                self.waiting[s] = None;
+                self.enter(ctx, t, s);
+            }
             if let Some(start) = self.leaving[s] {
                 let root = format!("ingame.header.sb_power_{}", SIDES[s]);
                 let k = ease(start.elapsed().as_secs_f32(), 0.0, LEAVE);
@@ -319,7 +327,7 @@ impl PowerPlay {
                 if self.active[s].take().is_some() {
                     // Sem o quadro na tela, porque o aviso ainda não acabou, não há o que sair.
                     self.leaving[s] = ctx.ui_visible(&root).unwrap_or(false).then(Instant::now);
-                    self.entering[s] = None;
+                    (self.entering[s], self.waiting[s]) = (None, None);
                     self.queue.retain(|q| *q != (Monster::Morgard, s));
                 }
                 continue;
@@ -334,6 +342,8 @@ impl PowerPlay {
                 if settled && Part::Notices.on() {
                     // O do Morgard vai para a frente da fila.
                     self.queue.insert(0, (Monster::Morgard, s));
+                } else if settled {
+                    self.waiting[s] = Some(Instant::now());
                 } else {
                     self.enter(ctx, t, s);
                 }
