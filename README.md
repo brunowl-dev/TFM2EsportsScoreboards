@@ -17,6 +17,8 @@
   pixel art, para combinar com o jogo.
 - **Crie o seu placar**: no seletor, escolha as cores do degradê, da moldura e dos ícones e os seus logos. A imagem vira
   pixel art sozinha.
+- **Personalize a tela**: ligue e desligue cada parte, com uma prévia que muda na hora, ou use os lados sempre em azul e
+  vermelho. Desligados, o placar de cima, o painel e os botões voltam a ser os do jogo.
 - **Câmeras dos jogadores**: a foto do jogador em foco e a do adversário direto da rota. Sem foto na
   database, aparece o campeão.
 - **Jogador em foco**: vida, atributos, KDA e habilidades com a recarga, junto do logo do campeonato.
@@ -75,6 +77,8 @@ pasta padrão da Steam, passe o caminho: `install.bat "D:\Jogos\Teamfight Manage
   Everything is drawn in pixel art to match the game.
 - **Make your own scoreboard**: in the picker, choose the gradient, frame and icon colors and your own logos. Images are
   turned into pixel art automatically.
+- **Customize the screen**: turn each part on or off with a live preview, or keep the sides always blue and red. When off,
+  the top scoreboard, the panel and the buttons go back to the game's own.
 - **Player cams**: the photo of the player in focus and of their direct lane opponent. If the database has
   no photo, the champion is shown instead.
 - **Player in focus**: health, stats, KDA and skills with their cooldowns, with the event logo.

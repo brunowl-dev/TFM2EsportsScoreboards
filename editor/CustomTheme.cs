@@ -29,6 +29,7 @@ namespace TFM2ScoreboardPicker
             return new[] { 1, 3, 5 }.Select(i => (double)Convert.ToInt32(h.Substring(i, 2), 16)).ToArray();
         }
         public static double[] Mix(double[] a, double[] b, double t) { return a.Select((v, i) => v + (b[i] - v) * t).ToArray(); }
+        public static string Hex(double[] c) { return "#" + string.Concat(c.Select(v => ((int)Math.Round(v)).ToString("x2"))) + "ff"; }
         public static double Light(double[] c) { return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; }
 
         /// glow e reach: força da cor do lado e até onde ela chega.
@@ -185,11 +186,11 @@ namespace TFM2ScoreboardPicker
         {
             double[] panel = BarArt.Rgb(Row["panel"]);
             double light = BarArt.Light(panel);
-            if (light > 60) Row["panel"] = Hex(panel.Select(v => v * 60 / light).ToArray());
+            if (light > 60) Row["panel"] = BarArt.Hex(panel.Select(v => v * 60 / light).ToArray());
             foreach (string s in new[] { "b", "r" })
             {
                 double[] back = BarArt.Mix(BarArt.Rgb(Row["side_" + s]), new double[] { 6, 7, 11 }, 0.35);
-                Row["leadbg_" + s] = Hex(back);
+                Row["leadbg_" + s] = BarArt.Hex(back);
                 Row["lead_" + s] = BarArt.Light(back) > 120 ? "#101118ff" : "#ffffffff";
                 Row["tag_" + s] = "#ffffffff";
                 Row["num_" + s] = "#f4f4f4ff";
@@ -200,7 +201,6 @@ namespace TFM2ScoreboardPicker
             Row["width"] = BarArt.W * 2 + "";
         }
 
-        static string Hex(double[] c) { return "#" + string.Concat(c.Select(v => ((int)Math.Round(v)).ToString("x2"))) + "ff"; }
 
         /// Força da cor no degradê: menor nas cores claras, para o nome e os números continuarem legíveis.
         double Glow(string side)

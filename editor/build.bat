@@ -11,4 +11,4 @@ cd /d "%~dp0"
   /out:..\mod\tfm2_esports_scoreboards\TFM2ScoreboardPicker.exe ^
   /resource:..\mod\tfm2_esports_scoreboards\src\themes.tsv,themes.tsv ^
   /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll ^
-  TFM2ScoreboardPicker.cs CustomTheme.cs TeamColors.cs Art.cs || exit /b 1
+  TFM2ScoreboardPicker.cs CustomTheme.cs TeamColors.cs Customize.cs Art.cs || exit /b 1

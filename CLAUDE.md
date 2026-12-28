@@ -14,6 +14,9 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo. Atualizado para a v0.23.0 no mesmo dia.
 
+v0.24.0 (2026-12-28): tela "Personalizar" no seletor (ver "Partes ligadas") e lados sempre azul e vermelho, pedidos de dois usuários do Workshop.
+**Falta ver** no jogo (log: `partes desligadas:`, `botoes do jogo:`).
+
 v0.23.0 (2026-12-26): textos no idioma do jogador (ou no da liga), WON na LCK, Mastercard no MSI, BYD na LPL e patrocinadores nas duas Challengers e na LCP. O autor testou
 no jogo com o placar da LCK: "tudo funcionando muito bem". O log confirmou o idioma lido (inglês) e o mod em 0,15 a 0,5 ms por quadro com o aviso na tela.
 
@@ -144,6 +147,16 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   e depois os mapas vistos acabar. Se a conta não fecha, ficam os quadrados do jogo.
 - `config.ini` (`theme=<id>`) é relido a cada 0,5 s: o visual troca com a partida aberta.
 
+## Partes ligadas (`parts.rs`, `editor/Customize.cs`)
+
+- Pedido do autor (2026-12-28): o jogador liga e desliga cada parte, com uma prévia que muda na hora. `config.ini`: `<parte>=0` desliga; sem a chave, ligada.
+- Topo, painel e botões são nós do jogo: desligados, **nenhum código pode escrever neles**. Por isso as partes são lidas só quando a tela da partida é
+  montada. Código novo que mexa neles precisa do `Part::X.on()`. Exceção: com o bloco do foco ligado, a coluna de botões do jogo sobe para caber.
+- Avisos, Power Play e relógio dependem do topo: no lugar deles, o placar do jogo tem o nome e o logo dos times.
+- Com o topo ligado e o Power Play desligado, o aviso de buff do jogo também não aparece: ficaria em cima da nossa barra.
+- `sides=1` ignora as cores dos times e muda com a partida aberta. Não vale para os placares do jogador, que têm as cores deles.
+- A prévia é um desenho (`MatchPreview`), com medidas copiadas do mod e do jogo: mudou uma posição na tela, mudar lá. O aviso é sempre a caixa do Worlds.
+
 ## Custo por quadro
 
 - Pedido do autor (2026-12-26): o FPS cai nas teamfights. O log tem uma linha `perf:` a cada 20 s, com e sem o aviso na tela: FPS, tempo médio do
@@ -157,7 +170,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 ## Idioma da liga (`lang.rs`)
 
-- Pedido do autor: LCK em coreano, LPL em chinês, CBLOL em português; internacionais, LEC, LCS e o resto em inglês. Opcional: caixa no seletor, `local=1` no
+- Pedido do autor: LCK em coreano, LPL em chinês, CBLOL em português; internacionais, LEC, LCS e o resto em inglês. Opcional: caixa em "Personalizar", `local=1` no
   `config.ini`, desligada por padrão. Desligada, os textos saem no idioma do jogador (pedido dele; antes, em inglês): a API não diz qual é, então
   `lang::player` compara a tradução de "Fechar" (linha `idioma do jogo:` no log). Havaiano fica em inglês. O EsportsDraft ainda não faz isso. A mesma chave e as mesmas ligas do EsportsDraft: mudou um, mudar o outro.
 - Texto nosso novo: `say("...")` e uma linha em `WORDS`, nos 16 idiomas (um teste confere se cabem). Olhar com `make_notice_preview.py idiomas <s>`.

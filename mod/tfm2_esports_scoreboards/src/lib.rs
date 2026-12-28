@@ -12,6 +12,7 @@ mod lang;
 mod logos;
 mod notice;
 mod opening;
+mod parts;
 mod patch;
 mod powerplay;
 mod series;
@@ -25,6 +26,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use parts::Part;
 use theme::{set, Theme, THEMES};
 
 use mod_api_stable::{
@@ -39,8 +41,8 @@ const SIDES: [&str; 2] = ["blue", "red"];
 const CAM_TIME: Duration = Duration::from_secs(8);
 /// Enquanto os nomes da partida não aparecem na tela, tenta de novo neste intervalo.
 const RETRY: Duration = Duration::from_secs(2);
-/// Nó nosso dentro do header: se sumiu, o jogo montou uma tela nova.
-const MARKER: &str = "ingame.header.blue_bar.sb_bar";
+/// Nó nosso dentro do header, vazio, que existe com qualquer parte desligada: se sumiu, o jogo montou uma tela nova.
+const MARKER: &str = "ingame.header.blue_bar.sb_mark";
 /// Intervalo para reler o config.ini, os nomes e a vantagem de ouro.
 const REFRESH: Duration = Duration::from_millis(500);
 /// De quanto em quanto se olha se um monstro morreu.
@@ -81,10 +83,15 @@ fn log_line(msg: &str) {
     }
 }
 
-/// Visual escolhido no exe, se a fonte é a 8-bit e se os textos vão no idioma da liga.
-fn read_config() -> (usize, bool, bool) {
-    let config = std::fs::read_to_string(data_dir().join("config.ini")).unwrap_or_default();
-    (theme::theme_index(&config), theme::wants_pixel(&config), lang::wants_local(&config))
+fn config() -> String {
+    std::fs::read_to_string(data_dir().join("config.ini")).unwrap_or_default()
+}
+
+/// O que muda com a partida aberta: visual escolhido no exe, se a fonte é a 8-bit, se os textos vão no idioma da liga e se os lados são
+/// sempre azul e vermelho.
+fn read_config() -> (usize, bool, bool, bool) {
+    let config = config();
+    (theme::theme_index(&config), theme::wants_pixel(&config), lang::wants_local(&config), theme::wants_sides(&config))
 }
 
 /// Só para teste: com este arquivo na pasta do log, o lado vermelho finge não ter fotos.
@@ -172,6 +179,8 @@ struct State {
     theme: usize,
     pixel: bool,
     local: bool,
+    /// Azul e vermelho no lugar das cores dos times.
+    sides: bool,
     /// "PATCH 26.3". Vazio = ainda não lido.
     patch: String,
     refreshed: Option<Instant>,
@@ -265,8 +274,9 @@ impl Client {
         }
         let mut st = lock(&self.st);
         if !ctx.ui_exists(MARKER) {
-            let (theme, pixel, local) = read_config();
-            *st = State { theme, pixel, local, team_colors: logos::chosen(), ..State::default() };
+            let (theme, pixel, local, sides) = read_config();
+            parts::choose(&config());
+            *st = State { theme, pixel, local, sides, team_colors: logos::chosen(), ..State::default() };
             build(ctx);
             intro::Intro::hide(ctx);
             apply_theme(ctx, &mut st);
@@ -280,9 +290,13 @@ impl Client {
         if st.watched.map_or(true, |t| t.elapsed() >= WATCH) {
             st.watched = Some(Instant::now());
             let t = st.look();
-            st.power.update(ctx, t);
+            if Part::Top.on() {
+                st.power.update(ctx, t);
+            }
         }
-        st.timer.update(ctx);
+        if Part::Timer.on() {
+            st.timer.update(ctx);
+        }
         // As câmeras ficam dos lados do painel de baixo, que só existe na visão ampla.
         let wide = ctx.ui_visible("ingame.wide_data").unwrap_or(false) && ctx.ui_visible(PANEL).unwrap_or(false);
         if wide && st.intro.can_measure() {
@@ -293,19 +307,22 @@ impl Client {
         st.intro.step(ctx, t, wide_open);
         st.power.step(ctx, t);
         let power_play = st.power.active();
-        st.timer.step(ctx, power_play);
+        if Part::Timer.on() {
+            st.timer.step(ctx, power_play);
+        }
         let show = wide && st.cams.is_some();
         if st.cams_visible != Some(show) {
             st.cams_visible = Some(show);
             for side in SIDES {
-                ctx.ui_set_visible(&format!("ingame.sb_cam_{side}"), show);
+                ctx.ui_set_visible(&format!("ingame.sb_cam_{side}"), show && Part::Cams.on());
             }
-            ctx.ui_set_visible("ingame.wide_data.sb_lines", show);
+            ctx.ui_set_visible("ingame.wide_data.sb_lines", show && Part::Panel.on());
             log_line(&format!("cameras visiveis: {show}"));
         }
-        st.block.show(ctx, show);
+        let block = show && Part::Focus.on();
+        st.block.show(ctx, block);
         st.block.rotate(ctx, t);
-        move_chat(ctx, &mut st, show);
+        move_chat(ctx, &mut st, block);
         if st.players.is_none() {
             if st.last_try.is_some_and(|t| t.elapsed() < RETRY) {
                 return;
@@ -368,7 +385,7 @@ impl State {
     /// Cores dos times: as escolhidas no seletor ou as dos logos. Os placares do jogador ficam com as que ele escolheu.
     fn dye(&mut self) {
         let base = &THEMES[self.theme];
-        let colors = if base.is_custom() { None } else { logos::pair(&self.team_colors, &self.teams, &self.power.logos, base.side.map(theme::rgb)) };
+        let colors = if base.is_custom() || self.sides { None } else { logos::pair(&self.team_colors, &self.teams, &self.power.logos, base.side.map(theme::rgb)) };
         self.dyed = colors.map(|c| &*Box::leak(Box::new(base.dye(c))));
         log_line(&format!("cores dos times: {colors:?}"));
     }
@@ -430,7 +447,6 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
     st.cams = cam_rects(panel, bar);
     log_line(&format!("painel={panel:?} barra={bar:?} cameras={:?}", st.cams));
     let Some(cams) = st.cams else { return };
-    let auto = ctx.ui_node_rect("ingame.wide_data.auto");
     st.intro.start_bottom(panel, &cams, stack::EDGE);
     for (side, cam) in SIDES.iter().zip(cams) {
         let (x, y, w, h) = cam;
@@ -445,14 +461,41 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
     }
     let (blue_x, y, _, h) = cams[0];
     st.block.place(ctx, blue_x, y + h);
+    if Part::Buttons.on() {
+        place_buttons(ctx, away, blue_x, cams[1], y + h);
+    } else if Part::Focus.on() {
+        lift_buttons(ctx, away, y + h);
+    }
+    if Part::Panel.on() {
+        place_lines(ctx, panel, y, h);
+    }
+    // O ícone do campeão depende do tamanho: redesenha a rota atual.
+    if st.lane_since.is_some() && st.players.is_some() {
+        show_lane(ctx, st);
+    }
+}
+
+/// Com os botões do jogo, só sobe a coluna o que falta para o bloco do foco, que acaba em `bottom`, não cobrir a câmera automática.
+fn lift_buttons(ctx: &mut StableClient<'_>, away: f32, bottom: f32) {
+    let [auto, column] = ["auto", "camera_buttons"].map(|n| format!("ingame.wide_data.{n}"));
+    let (Some(a), Some(c)) = (ctx.ui_node_rect(&auto).filter(|r| r.3 > 0.0), ctx.ui_node_rect(&column).filter(|r| r.3 > 0.0)) else { return };
+    let up = focus::overlap(a.1 - away + a.3, bottom);
+    for (path, y) in [(auto, a.1), (column, c.1)] {
+        set(ctx, &path, &format!("y: {}px;", y - away - up));
+    }
+    log_line(&format!("botoes do jogo: auto={a:?} coluna={c:?} sobem {up}"));
+}
+
+fn place_buttons(ctx: &mut StableClient<'_>, away: f32, blue_x: f32, red_cam: Rect, bottom: f32) {
+    let auto = ctx.ui_node_rect("ingame.wide_data.auto");
     // Os botões têm a largura do que está embaixo deles, o bloco e o minimapa, e a câmera automática fica
     // entre eles e a faixa do patch. A coluna sobe o que faltar para ela caber.
     if let Some(buttons) = ctx.ui_node_rect("ingame.wide_data.camera_buttons").filter(|r| r.3 > 0.0) {
         let top = buttons.1 - away;
         let screen = 2.0 * buttons.0 + buttons.2;
-        let widths = stack::widths(blue_x, screen - cams[1].0 - cams[1].2);
+        let widths = stack::widths(blue_x, screen - red_cam.0 - red_cam.2);
         let auto_y = top + buttons.3 + 2.0;
-        let up = focus::overlap(auto_y + stack::AUTO_H, y + h);
+        let up = if Part::Focus.on() { focus::overlap(auto_y + stack::AUTO_H, bottom) } else { 0.0 };
         set(ctx, "ingame.wide_data.auto", &format!("y: {}px; width: {}px;", (auto_y - up).round(), widths[0]));
         let wide = screen - 2.0 * stack::EDGE;
         set(ctx, "ingame.wide_data.camera_buttons", &format!("x: {}px; y: {}px; width: {wide}px;", stack::EDGE, top - up));
@@ -464,6 +507,10 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
         }
         log_line(&format!("botoes: auto={auto:?} coluna={buttons:?} larguras={widths:?} sobem {up}"));
     }
+}
+
+/// Divisórias e moldura do painel. `y` e `h` = os das câmeras.
+fn place_lines(ctx: &mut StableClient<'_>, panel: Rect, y: f32, h: f32) {
     // O painel tem 194 px de altura no `ingame` e é ampliado por igual no `ingame_c`.
     let k = panel.3 / 194.0;
     for i in 0..4 {
@@ -482,10 +529,6 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
     for (i, dx) in [(4, -46.0), (5, 46.0)] {
         let x = panel.0 + panel.2 / 2.0 + dx * k;
         set(ctx, &format!("ingame.wide_data.sb_lines.l{i}"), &format!("x: {x}px; y: {y}px; width: 1px; height: {h}px;"));
-    }
-    // O ícone do campeão depende do tamanho: redesenha a rota atual.
-    if st.lane_since.is_some() && st.players.is_some() {
-        show_lane(ctx, st);
     }
 }
 
@@ -510,12 +553,15 @@ fn animate_champs(ctx: &mut StableClient<'_>, st: &mut State) {
 fn build(ctx: &mut StableClient<'_>) {
     log_line("---- tela de partida nova");
     theme::forget();
-    notice::spawn(ctx, MOD_ID);
-    theme::spawn_header(ctx, MOD_ID);
-    series::spawn(ctx);
-    opening::spawn(ctx);
-    powerplay::spawn(ctx, MOD_ID);
-    timer::spawn(ctx, MOD_ID);
+    log_line(&format!("marca: {}", ctx.ui_spawn_source("ingame.header.blue_bar", "sb_mark:empty { width: 0px; height: 0px; ignore_event: true; }")));
+    if Part::Top.on() {
+        notice::spawn(ctx, MOD_ID);
+        theme::spawn_header(ctx, MOD_ID);
+        series::spawn(ctx);
+        opening::spawn(ctx);
+        powerplay::spawn(ctx, MOD_ID);
+        timer::spawn(ctx, MOD_ID);
+    }
     for (side, color) in [("blue", "#5b73ffff"), ("red", "#ef6471ff")] {
         log_line(&format!("camera {side}: {}", ctx.ui_spawn_source("ingame", &cam_source(side, color))));
     }
@@ -537,14 +583,18 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
     log_line(&format!("visual: {} ({}) 8-bit={} idioma da liga={}", t.id, t.event, st.pixel, st.local));
     theme::use_fonts(t, st.pixel);
     lang::choose(t.id, st.local, lang::player(ctx));
-    theme::apply_header(ctx, t, MOD_ID);
+    if Part::Top.on() {
+        theme::apply_header(ctx, t, MOD_ID);
+        powerplay::apply_theme(ctx, t);
+    }
     focus::apply_theme(ctx, t);
     focus::write_patch(ctx, if st.patch.is_empty() { patch::NONE } else { &st.patch });
-    powerplay::apply_theme(ctx, t);
     theme::forget();
-    set(ctx, PANEL, &format!("color: {}; rounding: Uniform {{ rounding: 0; }}", t.panel));
-    set(ctx, BOTTOM_BAR, &format!("color: {};", t.panel));
-    set(ctx, "ingame.player_info", &format!("color: {};", t.panel));
+    if Part::Panel.on() {
+        set(ctx, PANEL, &format!("color: {}; rounding: Uniform {{ rounding: 0; }}", t.panel));
+        set(ctx, BOTTOM_BAR, &format!("color: {};", t.panel));
+        set(ctx, "ingame.player_info", &format!("color: {};", t.panel));
+    }
     for (s, side) in SIDES.iter().enumerate() {
         set(ctx, &format!("ingame.sb_cam_{side}.strip.bar"), &format!("color: {};", t.side[s]));
         set(ctx, &format!("ingame.sb_cam_{side}.strip.name"), &theme::font(24));
@@ -566,18 +616,32 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
     st.lane_since = None;
     st.item_slots = Default::default();
     st.block.repaint();
-    st.stack.repaint(ctx, t);
+    if Part::Buttons.on() {
+        st.stack.repaint(ctx, t);
+    }
 }
 
 /// O que muda devagar: visual escolhido no exe, nomes dos times, vantagem de ouro e sets.
 fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
-    let (theme, pixel, local) = read_config();
+    let (theme, pixel, local, sides) = read_config();
     let team_colors = logos::chosen();
-    if (theme, pixel, local, &team_colors) != (st.theme, st.pixel, st.local, &st.team_colors) {
-        (st.theme, st.pixel, st.local, st.team_colors) = (theme, pixel, local, team_colors);
+    if (theme, pixel, local, sides, &team_colors) != (st.theme, st.pixel, st.local, st.sides, &st.team_colors) {
+        (st.theme, st.pixel, st.local, st.sides, st.team_colors) = (theme, pixel, local, sides, team_colors);
         apply_theme(ctx, st);
     }
     let t = st.look();
+    if Part::Panel.on() {
+        refresh_panel(ctx, st, t);
+    }
+    if Part::Buttons.on() {
+        st.stack.update(ctx, t);
+    }
+    if Part::Top.on() {
+        refresh_header(ctx, st, t);
+    }
+}
+
+fn refresh_panel(ctx: &mut StableClient<'_>, st: &mut State, t: &Theme) {
     if !st.rows_painted {
         st.rows_painted = theme::paint_rows(ctx, t);
     }
@@ -588,7 +652,9 @@ fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
     if !st.rows_pixel && st.cams.is_some() {
         st.rows_pixel = theme::pixel_rows(ctx);
     }
-    st.stack.update(ctx, t);
+}
+
+fn refresh_header(ctx: &mut StableClient<'_>, st: &mut State, t: &Theme) {
     for (s, side) in SIDES.iter().enumerate() {
         let label = ctx.ui_text(&format!("ingame.header.{side}_info.team_name")).unwrap_or_default();
         if label != st.header_text[s] {

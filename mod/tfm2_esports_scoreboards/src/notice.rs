@@ -205,9 +205,8 @@ struct Scene {
 }
 
 impl Scene {
-    fn new(t: &Theme, monster: Monster, s: usize, name: &str, buff: &str) -> Scene {
+    fn new(t: &Theme, monster: Monster, s: usize, name: &str, buff: &str, sponsored: bool) -> Scene {
         let style = Style::of(t.id);
-        let sponsored = theme::sponsor_count(t) > 0;
         let (a, b, lines) = slots(style.place(), sponsored);
         let title = say(monster.look().title);
         // Nos lugares apertados, sempre a condensada.
@@ -721,7 +720,7 @@ pub fn start(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, 
     // A lista fica onde o jogo a põe; o log confere se o aviso não chega nela.
     log_line(&format!("lista de abates: {:?}, aviso ate y={}", ctx.ui_node_rect("ingame.kills"), Y + H));
     let name = name.map(String::from).or_else(|| ctx.ui_text(&format!("ingame.header.sb_name_{}", SIDES[s]))).unwrap_or_default();
-    let mut scene = Scene::new(t, monster, s, &name, &buff::text(ctx, monster, s));
+    let mut scene = Scene::new(t, monster, s, &name, &buff::text(ctx, monster, s), theme::sponsor_count(t) > 0);
     // Os logos do jogo são sprites pequenos: só os do save ficam bem suavizados.
     let linear = theme::smooth(t) && logo.is_some_and(|l| l.starts_with("custom:"));
     let node = format!("{ROOT}.logo");
@@ -780,7 +779,11 @@ mod tests {
         let mut custom = theme::builtin()[0].clone();
         custom.id = "user_1";
         let themes = theme::builtin().into_iter().chain([custom]);
-        themes.flat_map(|t| (0..4).map(move |i| Scene { logo: true, ..Scene::new(&t, MONSTERS[i % 2], i / 2, "Hanwha Life Esports", BUFFS[i % 2]) })).collect()
+        themes.flat_map(|t| (0..8).map(move |i| {
+            // Com e sem patrocinadores, que o jogador pode desligar.
+            let sponsored = i >= 4 && theme::sponsor_count(&t) > 0;
+            Scene { logo: true, ..Scene::new(&t, MONSTERS[i % 2], i / 2 % 2, "Hanwha Life Esports", BUFFS[i % 2], sponsored) }
+        })).collect()
     }
 
     #[test]
@@ -855,7 +858,7 @@ mod tests {
             crate::lang::choose(t.id, false, c[5].parse().unwrap());
             theme::use_fonts(&t, c[7] == "1");
             let monster = MONSTERS[c[2].parse::<usize>().unwrap()];
-            let scene = Scene { logo: true, ..Scene::new(&t, monster, s, c[3], c[6]) };
+            let scene = Scene { logo: true, ..Scene::new(&t, monster, s, c[3], c[6], theme::sponsor_count(&t) > 0) };
             for i in 0..(TIME * 30.0) as u32 {
                 for d in frame(&scene, i as f32 / 30.0) {
                     let (x, y, w, h) = d.rect;

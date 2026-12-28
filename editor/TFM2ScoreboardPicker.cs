@@ -1,6 +1,7 @@
 // TFM2 Esports Scoreboards: escolha do placar (pt/en/ko/zh). Código escrito pelo Claude (IA).
 // Compila com o csc do .NET Framework 4 que já vem no Windows (ver build.bat): C# 5, sem $"" nem ?.
-// Grava theme=<id>, pixel=0|1 (fonte 8-bit) e local=0|1 (idioma da liga) em %APPDATA%\TFM2EsportsScoreboards\config.ini; o mod relê a cada meio segundo.
+// Grava theme=<id>, pixel=0|1 (fonte 8-bit), local=0|1 (idioma da liga), sides=0|1 (azul e vermelho) e as partes ligadas (Config.Parts) em
+// %APPDATA%\TFM2EsportsScoreboards\config.ini; o mod relê a cada meio segundo, e as partes no começo de cada partida.
 
 using System;
 using System.Collections.Generic;
@@ -33,17 +34,26 @@ namespace TFM2ScoreboardPicker
             return "";
         }
 
-        static void Write(string theme, bool pixel, bool local)
+        /// Troca só a linha da chave.
+        static void Write(string key, string value)
         {
             Directory.CreateDirectory(Dir);
-            File.WriteAllText(FilePath, "theme=" + theme + "\r\npixel=" + (pixel ? "1" : "0") + "\r\nlocal=" + (local ? "1" : "0") + "\r\n", new UTF8Encoding(false));
+            var lines = (File.Exists(FilePath) ? File.ReadAllLines(FilePath) : new string[0]).Where(l => l.Split('=')[0].Trim() != key);
+            File.WriteAllText(FilePath, string.Concat(lines.Concat(new[] { key + "=" + value }).Select(l => l + "\r\n")), new UTF8Encoding(false));
         }
 
-        public static string Theme { get { return Read("theme"); } set { Write(value, Pixel, Local); } }
+        /// As mesmas chaves do parts.rs. Ligadas para quem nunca escolheu.
+        public static readonly string[] Parts = { "top", "panel", "buttons", "focus", "sponsors", "cams", "notices", "power", "timer", "intro" };
+        public static bool On(string part) { return Read(part) != "0"; }
+        public static void Turn(string key, bool on) { Write(key, on ? "1" : "0"); }
+
+        public static string Theme { get { return Read("theme"); } set { Write("theme", value); } }
         /// Fonte 8-bit por cima de qualquer placar. Ligada para quem nunca escolheu.
-        public static bool Pixel { get { return Read("pixel") != "0"; } set { Write(Theme, value, Local); } }
+        public static bool Pixel { get { return Read("pixel") != "0"; } set { Turn("pixel", value); } }
         /// Textos em coreano na LCK, chinês na LPL e português no CBLOL; o resto em inglês. A mesma chave do EsportsDraft.
-        public static bool Local { get { return Read("local") == "1"; } set { Write(Theme, Pixel, value); } }
+        public static bool Local { get { return Read("local") == "1"; } set { Turn("local", value); } }
+        /// Azul e vermelho em toda partida, no lugar das cores dos times.
+        public static bool Sides { get { return Read("sides") == "1"; } set { Turn("sides", value); } }
     }
 
     /// Um placar: a barra real (imagem do mod) com textos de exemplo.
@@ -62,6 +72,9 @@ namespace TFM2ScoreboardPicker
         /// Logos lisos, usados quando a fonte 8-bit está desligada.
         public Image LogosHd, SymbolsHd;
         public Rectangle LogoHd, SymbolHd;
+        /// Degradê branco de cada lado, pintado com a cor do time por cima da barra sem lados. null = os lados já estão na barra.
+        public Image Glow;
+        public int GlowRow;
 
         public ThemeCard(Dictionary<string, string> theme, Image bars, Rectangle barRect, Image logos, Rectangle logoRect, Image icons, Dictionary<string, FontFamily> fonts)
         {
@@ -82,14 +95,34 @@ namespace TFM2ScoreboardPicker
             if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter) OnClick(EventArgs.Empty);
         }
 
-        Color C(string key)
+        /// O placar com as cores dos times, com a mesma conta do `dye` do theme.rs.
+        public static Dictionary<string, string> Dye(Dictionary<string, string> row, string[] teams)
+        {
+            var dyed = new Dictionary<string, string>(row);
+            string[] side = { "b", "r" };
+            for (int s = 0; s < 2; s++)
+            {
+                double[] c = BarArt.Rgb(teams[s]);
+                foreach (string key in new[] { "tag_", "num_", "icon_" })
+                    if (row[key + "b"] != row[key + "r"]) dyed[key + side[s]] = BarArt.Hex(BarArt.Mix(c, new double[] { 255, 255, 255 }, 0.45));
+                dyed["side_" + side[s]] = BarArt.Hex(c);
+                dyed["lead_" + side[s]] = "#f4f4f4ff";
+                dyed["leadbg_" + side[s]] = BarArt.Hex(BarArt.Mix(c, new double[] { 6, 7, 11 }, 1 - 0.7 * Tone(c)));
+            }
+            return dyed;
+        }
+
+        /// Quanto usar de uma cor atrás de textos claros, como no theme.rs.
+        static double Tone(double[] c) { return Math.Min(1, 125 / Math.Max(1, 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2])); }
+
+        public Color C(string key)
         {
             string h = Theme[key];
             return Color.FromArgb(Convert.ToInt32(h.Substring(7, 2), 16), Convert.ToInt32(h.Substring(1, 2), 16),
                 Convert.ToInt32(h.Substring(3, 2), 16), Convert.ToInt32(h.Substring(5, 2), 16));
         }
 
-        void Write(Graphics g, string s, float size, Color c, RectangleF r, StringAlignment align)
+        public void Write(Graphics g, string s, float size, Color c, RectangleF r, StringAlignment align)
         {
             string name = Pixel ? (size % 10 == 0 ? "fusion_pixel_10" : "fusion_pixel_12") : Theme["title"];
             FontFamily family = fonts[name];
@@ -108,31 +141,61 @@ namespace TFM2ScoreboardPicker
         }
 
         /// Ícone branco do mod, pintado com a cor do visual. y e w: posição e largura na imagem, em pixels.
-        void Icon(Graphics g, int y, int w, Color c, RectangleF r)
+        public void Icon(Graphics g, int y, int w, Color c, RectangleF r) { Tint(g, icons, new Rectangle(0, y, w, 9), c, r); }
+
+        static void Tint(Graphics g, Image image, Rectangle from, Color c, RectangleF r)
         {
-            var m = new ColorMatrix { Matrix00 = c.R / 255f, Matrix11 = c.G / 255f, Matrix22 = c.B / 255f };
+            var m = new ColorMatrix { Matrix00 = c.R / 255f, Matrix11 = c.G / 255f, Matrix22 = c.B / 255f, Matrix33 = c.A / 255f };
             using (var a = new ImageAttributes())
             {
                 a.SetColorMatrix(m);
-                g.DrawImage(icons, Rectangle.Round(r), 0, y, w, 9, GraphicsUnit.Pixel, a);
+                g.DrawImage(image, Rectangle.Round(r), from.X, from.Y, from.Width, from.Height, GraphicsUnit.Pixel, a);
             }
+        }
+
+        /// Logo do evento, no fundo do placar.
+        public void PaintLogo(Graphics g, Rectangle r)
+        {
+            using (var back = new SolidBrush(C("panel"))) g.FillRectangle(back, r);
+            if (Pixel) { g.DrawImage(logos, r, logoRect, GraphicsUnit.Pixel); return; }
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.DrawImage(LogosHd, r, LogoHd, GraphicsUnit.Pixel);
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
+            Prepare(g);
+            g.Clear(Selected ? Color.FromArgb(44, 74, 60) : Color.FromArgb(38, 48, 40));
+            PaintLogo(g, new Rectangle(10, 7, 175, 64));
+            PaintBar(g, 196 + (1300 - int.Parse(Theme["width"])) / 2f, 6);
+            if (Selected || Focused)
+                using (var p = new Pen(Selected ? Color.FromArgb(70, 220, 150) : Color.White, Selected ? 3 : 1))
+                    g.DrawRectangle(p, 1, 1, Width - 3, Height - 3);
+        }
+
+        public static void Prepare(Graphics g)
+        {
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
             g.PixelOffsetMode = PixelOffsetMode.Half;
             g.TextRenderingHint = Pixel ? TextRenderingHint.SingleBitPerPixelGridFit : TextRenderingHint.AntiAliasGridFit;
-            g.Clear(Selected ? Color.FromArgb(44, 74, 60) : Color.FromArgb(38, 48, 40));
+        }
 
+        /// A barra do topo com textos de exemplo.
+        public void PaintBar(Graphics g, float left, float top)
+        {
             // Mesmas medidas do theme.rs.
             int w = int.Parse(Theme["width"]);
-            float half = w / 2f, extra = half - 450f, left = 196 + (1300 - w) / 2f, top = 6;
-            var tile = new Rectangle(10, 7, 175, 64);
-            using (var back = new SolidBrush(C("panel"))) g.FillRectangle(back, tile);
-            if (Pixel) g.DrawImage(logos, tile, logoRect, GraphicsUnit.Pixel);
+            float half = w / 2f, extra = half - 450f;
             g.DrawImage(bars, new RectangleF(left, top, w, 66), barRect, GraphicsUnit.Pixel);
+            for (int s = 0; Glow != null && s < 2; s++)
+            {
+                Color c = C(s == 0 ? "side_b" : "side_r");
+                Color soft = Color.FromArgb((int)(255 * Tone(new double[] { c.R, c.G, c.B })), c);
+                Tint(g, Glow, new Rectangle(s * 167, GlowRow * 17, 166, 16), soft, new RectangleF(s == 0 ? left + 8 : left + w - 340, top + 4, 332, 32));
+                using (var tip = new SolidBrush(c)) g.FillRectangle(tip, s == 0 ? left + 2 : left + w - 6, top + 2, 4, 36);
+            }
             if (!Pixel)
             {
                 // Um pedaço de placa cobre o símbolo pixelado, como no theme.rs.
@@ -141,7 +204,6 @@ namespace TFM2ScoreboardPicker
                 using (var back = new SolidBrush(Color.FromArgb((int)Math.Round(plate[0]), (int)Math.Round(plate[1]), (int)Math.Round(plate[2]))))
                     g.FillRectangle(back, left + half - 40, top + 4, 80, 32);
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                g.DrawImage(LogosHd, tile, LogoHd, GraphicsUnit.Pixel);
                 g.DrawImage(SymbolsHd, new RectangleF(left + half - 40, top + 2, 80, 34), SymbolHd, GraphicsUnit.Pixel);
                 g.InterpolationMode = InterpolationMode.NearestNeighbor;
             }
@@ -179,10 +241,6 @@ namespace TFM2ScoreboardPicker
             using (var b = new SolidBrush(C("leadbg_b"))) g.FillRectangle(b, lead);
             Write(g, "+2.8K", 20, C("lead_b"), lead, StringAlignment.Center);
             Write(g, "20:42", 20, Color.WhiteSmoke, new RectangleF(left + half - 45, top + 40, 90, 25), StringAlignment.Center);
-
-            if (Selected || Focused)
-                using (var p = new Pen(Selected ? Color.FromArgb(70, 220, 150) : Color.White, Selected ? 3 : 1))
-                    g.DrawRectangle(p, 1, 1, Width - 3, Height - 3);
         }
     }
 
@@ -195,7 +253,7 @@ namespace TFM2ScoreboardPicker
         readonly string ui;
         readonly string[] keys;
         readonly List<Dictionary<string, string>> builtIn;
-        readonly Image bars, logos, icons, logosHd, symbolsHd;
+        readonly Image bars, barsPlain, glow, logos, icons, logosHd, symbolsHd;
         readonly Dictionary<string, FontFamily> families = new Dictionary<string, FontFamily>();
         List<CustomTheme> custom;
         readonly List<PrivateFontCollection> fonts = new List<PrivateFontCollection>(); // vivas enquanto a janela existir
@@ -234,6 +292,8 @@ namespace TFM2ScoreboardPicker
                 families[n] = c.Families[0];
             }
             bars = ReadImage(Path.Combine(ui, "bars#sheet.png"));
+            barsPlain = ReadImage(Path.Combine(ui, "bars_plain#sheet.png"));
+            glow = ReadImage(Path.Combine(ui, "glow#sheet.png"));
             logos = ReadImage(Path.Combine(ui, "logos#sheet.png"));
             logosHd = ReadImage(Path.Combine(ui, "logos_hd#sheet.png"));
             symbolsHd = ReadImage(Path.Combine(ui, "symbols_hd#sheet.png"));
@@ -273,12 +333,10 @@ namespace TFM2ScoreboardPicker
             Button teams = MakeButton(L("Cores dos times", "Team colors", "팀 색상", "队伍颜色"), 160);
             teams.Location = new Point(574, 9);
             teams.Click += delegate { Try(() => { using (var f = new TeamColors()) f.ShowDialog(this); }); };
-            var local = new CheckBox { AutoSize = true, Location = new Point(752, 13), Text = L("Idioma da liga (LCK, LPL, CBLOL)", "League language (LCK, LPL, CBLOL)", "리그 언어 (LCK, LPL, CBLOL)", "赛区语言（LCK、LPL、CBLOL）"), Checked = Config.Local };
-            local.CheckedChanged += delegate
-            {
-                if (local.Checked != Config.Local && !Try(() => Config.Local = local.Checked)) local.Checked = Config.Local;
-            };
-            top.Controls.AddRange(new Control[] { hint, create, edit, delete, pixel, teams, local });
+            Button customize = MakeButton(L("Personalizar a tela", "Customize the screen", "화면 맞춤 설정", "自定义界面"), 200);
+            customize.Location = new Point(742, 9);
+            customize.Click += delegate { Try(() => { using (var f = new Customize(ui, PreviewCard, Try)) f.ShowDialog(this); }); };
+            top.Controls.AddRange(new Control[] { hint, create, edit, delete, pixel, teams, customize });
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = 34 };
             status.AutoSize = true;
             status.Location = new Point(12, 7);
@@ -315,14 +373,34 @@ namespace TFM2ScoreboardPicker
             return card;
         }
 
+        /// Cores de exemplo da prévia: as de Gen.G e T1.
+        static readonly string[] SampleTeams = { "#d9a92f", "#e2012d" };
+
+        /// O placar em uso como na partida: com as cores dos times ou, com `sides`, em azul e vermelho. Os do jogador têm as deles.
+        ThemeCard PreviewCard(bool sides)
+        {
+            CustomTheme mine = SelectedCustom();
+            if (mine != null) return CustomCard(mine);
+            Dictionary<string, string> row = cards.First(c => c.Selected).Theme;
+            int i = builtIn.IndexOf(row);
+            ThemeCard card = BuiltInCard(sides ? row : ThemeCard.Dye(row, SampleTeams), sides ? bars : barsPlain, i);
+            if (!sides) { card.Glow = glow; card.GlowRow = i; }
+            return card;
+        }
+
+        ThemeCard BuiltInCard(Dictionary<string, string> row, Image bar, int i)
+        {
+            return new ThemeCard(row, bar, new Rectangle(0, i * 36, int.Parse(row["width"]) / 2, 33), logos, new Rectangle(0, i * 65, 175, 64), icons, families)
+                { LogosHd = logosHd, SymbolsHd = symbolsHd, LogoHd = new Rectangle(0, i * 260, 700, 256), SymbolHd = new Rectangle(0, i * 70, 160, 68) };
+        }
+
         /// Os do jogador primeiro. Sem escolha, ou com id desconhecido, o mod usa o primeiro dos dele.
         void Fill()
         {
             foreach (var c in cards) c.Dispose();
             cards.Clear();
             cards.AddRange(custom.Select(CustomCard));
-            cards.AddRange(builtIn.Select((t, i) => new ThemeCard(t, bars, new Rectangle(0, i * 36, int.Parse(t["width"]) / 2, 33), logos, new Rectangle(0, i * 65, 175, 64), icons, families)
-                { LogosHd = logosHd, SymbolsHd = symbolsHd, LogoHd = new Rectangle(0, i * 260, 700, 256), SymbolHd = new Rectangle(0, i * 70, 160, 68) }));
+            cards.AddRange(builtIn.Select((t, i) => BuiltInCard(t, bars, i)));
             for (int i = 0; i < cards.Count; i++)
             {
                 ThemeCard card = cards[i];

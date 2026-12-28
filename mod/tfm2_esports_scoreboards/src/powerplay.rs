@@ -11,6 +11,7 @@ use mod_api_stable::StableClient;
 use crate::focus::{clock_seconds, screen_second, team_gold};
 use crate::theme::{self, font, narrow_font, place, put, put_at, set, show, Theme};
 use crate::lang::say;
+use crate::parts::Part;
 use crate::slain::{self, Monster};
 use crate::{data_dir, log_line, notice, REFRESH, SIDES};
 
@@ -234,7 +235,7 @@ impl PowerPlay {
     /// Que times têm o buff do Morgard, desde o aviso que vem antes do quadro.
     /// O quadro que está saindo conta: o relógio ainda não pode usar o lugar dele.
     pub fn active(&self) -> [bool; 2] {
-        [0, 1].map(|s| self.active[s].is_some() || self.leaving[s].is_some())
+        [0, 1].map(|s| Part::Power.on() && (self.active[s].is_some() || self.leaving[s].is_some()))
     }
 
     /// Há um aviso de monstro na tela.
@@ -244,6 +245,9 @@ impl PowerPlay {
 
     /// Mostra o quadro, com a entrada.
     fn enter(&mut self, ctx: &mut StableClient<'_>, t: &Theme, s: usize) {
+        if !Part::Power.on() {
+            return;
+        }
         theme::forget();
         draw_entry(ctx, t, s, 0.0);
         ctx.ui_set_visible(&format!("ingame.header.sb_power_{}", SIDES[s]), true);
@@ -301,7 +305,7 @@ impl PowerPlay {
         for (s, side) in SIDES.iter().enumerate() {
             let count = ctx.ui_text(&format!("ingame.header.{side}_stat.serpen.value")).and_then(|v| v.trim().parse::<u32>().ok());
             let count = count.map(|n| n + u32::from(s == 0 && fake_serpen));
-            if settled && killed(self.serpens[s], count) {
+            if settled && Part::Notices.on() && killed(self.serpens[s], count) {
                 self.queue.push((Monster::Serpen, s));
             } else if killed(count, self.serpens[s]) {
                 // Voltaram no tempo: essa morte ainda não aconteceu.
@@ -327,7 +331,7 @@ impl PowerPlay {
             if is_new(&self.active[s], real) {
                 self.active[s] = None;
                 log_line(&format!("power play {side}: aviso={text:?} falta={left:?} ouro={now:?}"));
-                if settled {
+                if settled && Part::Notices.on() {
                     // O do Morgard vai para a frente da fila.
                     self.queue.insert(0, (Monster::Morgard, s));
                 } else {

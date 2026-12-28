@@ -6,6 +6,7 @@ use std::time::Instant;
 
 use mod_api_stable::StableClient;
 
+use crate::parts::Part;
 use crate::theme::{set, Theme};
 use crate::{focus, log_line, opening, Rect, LANES, PANEL, SIDES};
 
@@ -53,7 +54,9 @@ pub struct Intro {
 
 impl Default for Intro {
     fn default() -> Self {
-        Intro { last: None, t: 0.0, decided: false, header_done: false, bottom: Bottom::Waiting(0.0) }
+        // Desligada, tudo já começa no lugar.
+        let off = !Part::Intro.on();
+        Intro { last: None, t: 0.0, decided: off, header_done: off, bottom: if off { Bottom::Done } else { Bottom::Waiting(0.0) } }
     }
 }
 
@@ -65,6 +68,9 @@ fn left(t: f32, from: f32) -> f32 {
 
 /// Botões dos jogadores. O `x` deles no jogo é 0: os vermelhos são ancorados na direita.
 fn slide_buttons(ctx: &mut StableClient<'_>, layout: &str, t: f32, from: [f32; 2]) {
+    if !Part::Buttons.on() {
+        return;
+    }
     for (i, lane) in LANES.iter().enumerate() {
         for (side, from) in SIDES.iter().zip(from) {
             let x = left(t - STAGGER * i as f32, from);
@@ -80,7 +86,12 @@ fn show_wide(ctx: &mut StableClient<'_>) {
 impl Intro {
     /// Numa tela recém-montada: tira tudo da vista antes do primeiro quadro.
     pub fn hide(ctx: &mut StableClient<'_>) {
-        set(ctx, HEADER, &format!("y: {}px;", -HEADER_H));
+        if !Part::Intro.on() {
+            return;
+        }
+        if Part::Top.on() {
+            set(ctx, HEADER, &format!("y: {}px;", -HEADER_H));
+        }
         set(ctx, WIDE, &format!("y: {AWAY}px;"));
     }
 
@@ -121,7 +132,9 @@ impl Intro {
             self.decided = true;
             let clock = focus::screen_second(ctx);
             log_line(&format!("entrada: relogio={clock}s"));
-            set(ctx, HEADER, "y: 0px;");
+            if Part::Top.on() {
+                set(ctx, HEADER, "y: 0px;");
+            }
             if clock >= LATE {
                 show_wide(ctx);
                 slide_buttons(ctx, NORMAL, BUTTONS_TIME, NORMAL_FROM);
@@ -132,7 +145,9 @@ impl Intro {
         }
         if !self.header_done {
             let t = self.t - WAIT;
-            opening::draw(ctx, theme, t);
+            if Part::Top.on() {
+                opening::draw(ctx, theme, t);
+            }
             slide_buttons(ctx, NORMAL, t, NORMAL_FROM);
             self.header_done = t >= BUTTONS_TIME.max(opening::TIME);
         }
@@ -153,14 +168,18 @@ impl Intro {
                 // Até a borda de baixo da tela.
                 let drop = 1080.0 - panel_y.min(cam_y);
                 let panel = left(*t, drop);
-                ctx.ui_set_properties(PANEL, &format!("y: {}px;", panel_y + panel));
+                if Part::Panel.on() {
+                    ctx.ui_set_properties(PANEL, &format!("y: {}px;", panel_y + panel));
+                }
                 ctx.ui_set_properties(&format!("{WIDE}.sb_lines"), &format!("y: {panel}px;"));
                 for (side, delay) in SIDES.iter().zip(CAM_DELAY) {
                     ctx.ui_set_properties(&format!("ingame.sb_cam_{side}"), &format!("y: {}px;", cam_y + left(*t - delay, drop)));
                 }
                 slide_buttons(ctx, WIDE, *t, WIDE_FROM);
-                let auto_x = *auto_x + left(*t - STAGGER * 5.0, WIDE_FROM[0]);
-                ctx.ui_set_properties(&format!("{WIDE}.auto"), &format!("x: {auto_x}px;"));
+                if Part::Buttons.on() {
+                    let auto_x = *auto_x + left(*t - STAGGER * 5.0, WIDE_FROM[0]);
+                    ctx.ui_set_properties(&format!("{WIDE}.auto"), &format!("x: {auto_x}px;"));
+                }
                 focus::slide(ctx, -left(*t - BLOCK_DELAY, focus::BLOCK_W + 10.0));
                 if *t >= BOTTOM_TIME {
                     self.bottom = Bottom::Done;

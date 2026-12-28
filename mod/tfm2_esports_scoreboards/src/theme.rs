@@ -8,6 +8,7 @@ use std::sync::{LazyLock, Mutex, RwLock};
 use mod_api_stable::StableClient;
 
 use crate::logos::Rgb;
+use crate::parts::Part;
 use crate::{log_line, LANES, SIDES};
 
 /// Fora do vetor de cores por lado: azul = 0, vermelho = 1.
@@ -272,6 +273,9 @@ pub fn logo(t: &Theme) -> String {
 const SPONSORS: &str = include_str!("sponsors.tsv");
 
 pub fn sponsor_count(t: &Theme) -> usize {
+    if !Part::Sponsors.on() {
+        return 0;
+    }
     SPONSORS.lines().filter_map(|l| l.split_once('\t')).find(|(id, _)| *id == t.id).map_or(0, |(_, brands)| brands.split(',').count())
 }
 
@@ -337,6 +341,11 @@ pub fn theme_index(config: &str) -> usize {
 /// Fonte 8-bit em qualquer visual, a não ser que o jogador a desligue no exe.
 pub fn wants_pixel(config: &str) -> bool {
     !config.lines().filter_map(|l| l.trim_start_matches('\u{feff}').split_once('=')).any(|(k, v)| k.trim() == "pixel" && v.trim() == "0")
+}
+
+/// Azul e vermelho em toda partida, no lugar das cores dos times.
+pub fn wants_sides(config: &str) -> bool {
+    config.lines().filter_map(|l| l.trim_start_matches('\u{feff}').split_once('=')).any(|(k, v)| k.trim() == "sides" && v.trim() == "1")
 }
 
 /// Aplica propriedades e registra no log só o que o jogo recusou.
@@ -925,6 +934,7 @@ mod tests {
         assert!(font_of(face("encode_expanded"), 20).contains("size: 14;"));
         assert_eq!(pixels(face("encode_expanded"), 10), 10);
         assert!(wants_pixel("") && wants_pixel("theme=lck\r\npixel=1\r\n") && !wants_pixel("theme=lck\r\npixel=0\r\n"));
+        assert!(!wants_sides("") && !wants_sides("sides=0") && wants_sides("theme=lck\r\nsides=1\r\n"));
     }
 
     #[test]
