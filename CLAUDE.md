@@ -252,7 +252,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 ## Publicar no Workshop
 
-- Texto da página: `WORKSHOP.md`, com menos de 8000 bytes, o limite da Steam (conflitos incluídos; os "não testados" saíram só da descrição dos outros mods).
+- Texto da página: `WORKSHOP.md`, com menos de 8000 bytes, o limite da Steam, contando cada quebra de linha como 2 (7995 no arquivo não coube) (conflitos incluídos; os "não testados" saíram só da descrição dos outros mods).
 - `install.bat`, depois `package.bat`: monta `dist/tfm2_esports_scoreboards/`, sem os `user_*`. É essa pasta que vai no
   `TFM2ModUploader.exe` (pasta do jogo). Quem envia é o autor.
 - O uploader grava `mod.workshop_id` na pasta enviada. Rodar `package.bat` de novo o traz para `mod/`: commitar. Sem ele, a
