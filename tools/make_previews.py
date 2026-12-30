@@ -31,6 +31,7 @@ SCENES = [
     ("lck", ("Gen.G", "GEN"), ("Hanwha Life Esports", "HLE"), 1, "morgard", "Gunner", False),
     ("lpl", ("Bilibili Gaming", "BLG"), ("Top Esports", "TES"), 0, "serpen", "Gunner", False),
     ("cblol", ("paiN Gaming", "PNG"), ("LOUD", "LOUD"), 1, "serpen", "Gunner", False),
+    ("circuitao", ("KaBuM! IDL", "KBM"), ("Vivo Keyd Stars", "VKS"), 0, "morgard", "Gunner", False),
     ("lec", ("G2 Esports", "G2"), ("Fnatic", "FNC"), 1, "morgard", "Gunner", False),
     ("lcs", ("Cloud9", "C9"), ("FlyQuest", "FLY"), 0, "morgard", "Gunner", False),
     ("lcp", ("CTBC Flying Oyster", "CFO"), ("GAM Esports", "GAM"), 1, "serpen", "Gunner", False),
@@ -39,7 +40,7 @@ SCENES = [
     ("scrim", ("FURIA", "FUR"), ("Cloud9", "C9"), 0, "serpen", "Gunner", True),
 ]
 SCALE = {"barlow": .92, "barlow_condensed": 1.05, "bebas_neue": 1.1, "encode_expanded": .7}
-COLUMN = {"lck": 1, "lpl": 2, "cblol": 3}
+COLUMN = {"lck": 1, "lpl": 2, "cblol": 3, "circuitao": 3}
 
 themes = {t["id"]: t for t in csv.DictReader(open(MOD / "src/themes.tsv", encoding="utf8"), delimiter="\t")}
 sponsors = dict(l.split("\t") for l in (MOD / "src/sponsors.tsv").read_text(encoding="utf8").split("\n") if l.strip())
@@ -231,12 +232,12 @@ def heading(w, y, size, text, font="barlow_condensed", color="#fff"):
 def pages():
     back = '<body style="background:radial-gradient(circle at 50% 0,#2a3350,#11141f 60%,#07080c)">'
     big = lambda x, y, k, inner: f'<div style="left:{x}px;top:{y}px;transform:scale({k});transform-origin:0 0">{inner}</div>'
-    bars = "".join(big(0, 206 + n * 73, 1024 / 1300, scene(*s, "bar")) for n, s in enumerate(SCENES))
+    bars = "".join(big(0, 206 + n * 67, 1024 / 1300, scene(*s, "bar")) for n, s in enumerate(SCENES))
     yield "capa", 1024, 1024, back + heading(1024, 36, 84, "ESPORTS SCOREBOARDS", "pixel12") + heading(1024, 134, 48, "Teamfight Manager 2", "pixel12", "#8ff0d8") + bars
     # 8/13 = 800 px por coluna, e cada tira do aviso com um número inteiro de pixels.
-    grid = "".join(big(n % 2 * 800 if n < 10 else 400, 84 + n // 2 * 128, 8 / 13, scene(*s, "notice")) for n, s in enumerate(SCENES))
+    grid = "".join(big(n % 2 * 800, 84 + n // 2 * 128, 8 / 13, scene(*s, "notice")) for n, s in enumerate(SCENES))
     note = heading(W, H - 34, 18, "Prévia montada com a arte do mod · Mock-up made with the mod's art", "barlow", "#ffffff90")
-    yield "01_avisos", W, H, back + heading(W, 14, 40, "11 PLACARES, 11 AVISOS &nbsp;·&nbsp; 11 SCOREBOARDS, 11 ALERTS") + grid + note
+    yield "01_avisos", W, H, back + heading(W, 14, 40, "12 PLACARES, 12 AVISOS &nbsp;·&nbsp; 12 SCOREBOARDS, 12 ALERTS") + grid + note
     for n, s in enumerate(SCENES, 2):
         yield f"{n:02}_{s[0]}", W, H, scene(*s)
 

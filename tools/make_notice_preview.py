@@ -25,12 +25,12 @@ EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 # Placar, os dois times, quem matou (0 = azul), monstro (0 = Morgard).
 SCENES = [("worlds", "T1", "Bilibili Gaming", 0, 0), ("msi", "Gen.G", "G2 Esports", 1, 1), ("lck", "Hanwha Life Esports", "T1", 0, 0), ("lpl", "Bilibili Gaming", "Top Esports", 1, 1),
           ("cblol", "paiN Gaming", "LOUD", 0, 1), ("lec", "G2 Esports", "Fnatic", 1, 0), ("lcs", "Cloud9", "FlyQuest", 0, 0), ("lcp", "FURIA", "Cloud9", 1, 1),
-          ("chwest", "RED Canids", "FURIA", 0, 0), ("cheast", "T1 Esports Academy", "Gen.G", 0, 1), ("scrim", "LOUD", "paiN Gaming", 1, 0), ("user_1", "FURIA", "Fnatic", 0, 1)]
+          ("circuitao", "KaBuM! IDL", "Vivo Keyd Stars", 0, 0), ("chwest", "RED Canids", "FURIA", 0, 0), ("cheast", "T1 Esports Academy", "Gen.G", 0, 1), ("scrim", "LOUD", "paiN Gaming", 1, 0), ("user_1", "FURIA", "Fnatic", 0, 1)]
 if "lados" in sys.argv:
     SCENES = [(i, a, b, 1 - s, 1 - m) for i, a, b, s, m in SCENES]
 TEXT = {0: ("MINIONS: 40 AD, 200+200% HP, 20% AS/MS", "미니언: 40 AD, 200+200% 체력, 20% 공속/이속", "", "TROPAS: 40 AD, 200+200% HP, 20% VA/VM"),
         1: ("3% AD/AP/ARMOR/MR, 1% MOVE SPEED", "", "3% 攻击/法强/护甲/魔抗, 1% 移速", "3% AD/AP/ARMADURA/RM, 1% VEL. MOV.")}
-COLUMN = {"lck": 1, "lpl": 2, "cblol": 3}
+COLUMN = {"lck": 1, "lpl": 2, "cblol": 3, "circuitao": 3}
 if "idiomas" in sys.argv:
     COLUMN = {s[0]: 4 + n for n, s in enumerate(SCENES)}
 

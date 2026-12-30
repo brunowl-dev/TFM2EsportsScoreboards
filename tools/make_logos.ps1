@@ -107,6 +107,9 @@ for ($i = 0; $i -lt $themes.Count; $i++) {
       $img = Read-Image (Join-Path $PSScriptRoot "art\${id}_logo.png")
       $parts = @(, ([Art]::Mask($img, [Art]::Bounds($img, 1), 136, 'alpha', (Color $white), 0, 1))); $space = 0
     }
+    'circuitao' { # O letreiro do arquivo oficial, em branco como na transmissao.
+      $img = Read-Image (Join-Path $ref 'circuitao\800px-Circuito_Desafiante_2025_allmode.png')
+      $parts = @((Get-Symbol $id 212 $white), ([Art]::Mask($img, [Drawing.RectangleF]::new(300, 166, 500, 250), 180, 'alpha', (Color $white), 0, 1))); $space = 28 }
     'cblol' { $color = '#eceee4'; $parts = @((Get-Symbol $id 188 $white), (Get-Crop 'cblol\cblol2.png' 63 706.5 116 22 84 $white)); $space = 18 }
   }
   $total = ($parts | Measure-Object Width -Sum).Sum + $space * ($parts.Count - 1)

@@ -59,6 +59,8 @@ SHAPE = {
     "lcp": lambda x, y: x < 324 - ((y - 30) / 18) ** 2 * 12,
     # Ponta de flecha dos dois lados.
     "cblol": lambda x, y: abs(x - 162) < 154 - abs(max(y, LOW) - 30) * 0.7,
+    # A ponta do losango do símbolo.
+    "circuitao": lambda x, y: x < 324 - abs(max(y, 0) - 24) * 0.7,
     # Escudo.
     "chwest": lambda x, y: abs(x - 162) < 154 - max(0, y - 38),
     "cheast": lambda x, y: x < 324,
@@ -67,7 +69,7 @@ SHAPE = {
 
 
 FRAME = {"msi": (150, 162, 190), "lck": (132, 112, 232), "lpl": (206, 66, 56), "lec": (46, 208, 188), "lcs": (92, 150, 212),
-         "lcp": (232, 128, 62), "cblol": (222, 206, 110), "chwest": (224, 164, 88), "cheast": (229, 138, 168)}
+         "lcp": (232, 128, 62), "cblol": (222, 206, 110), "circuitao": (255, 103, 19), "chwest": (224, 164, 88), "cheast": (229, 138, 168)}
 
 
 def panel(i, x, y):

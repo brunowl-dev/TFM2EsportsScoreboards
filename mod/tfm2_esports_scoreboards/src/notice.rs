@@ -58,6 +58,7 @@ enum Style {
     Lcs,
     Lcp,
     Cblol,
+    Circuitao,
     West,
     East,
     Scrim,
@@ -88,6 +89,7 @@ impl Style {
             "lcs" => Style::Lcs,
             "lcp" => Style::Lcp,
             "cblol" => Style::Cblol,
+            "circuitao" => Style::Circuitao,
             "chwest" => Style::West,
             "cheast" => Style::East,
             _ => Style::Scrim,
@@ -353,6 +355,11 @@ fn strip(style: Style, k: usize, c: f32) -> (f32, f32, f32) {
             let k = part(c, mid * 0.022 + dice(k + 5) * 0.08, 0.2);
             (0.0, -34.0 * (1.0 - out(k)), if k > 0.0 && k < 1.0 { 0.4 + 0.6 * dice(k.to_bits() as usize % 97) } else { k })
         }
+        // Desce na diagonal, uma tira atrás da outra, como os cortes das telas do Circuitão.
+        Style::Circuitao => {
+            let k = out(part(c, n * 0.012, 0.25));
+            (-H * (1.0 - k), -H * (1.0 - k), 1.0)
+        }
         // Um portão: cai fechado no meio e abre para os lados.
         Style::West => {
             let k = smooth(part(c, 0.2, 0.33));
@@ -525,7 +532,7 @@ fn frame(scene: &Scene, time: f32) -> Vec<Draw> {
         // Cada liga escreve do seu jeito.
         let (dx, dy, text) = match style {
             Style::Scrim | Style::Lec => (0.0, 0.0, typed(text, k)),
-            Style::Msi | Style::Lcs => (-50.0 * (1.0 - out(k)), 0.0, text.clone()),
+            Style::Msi | Style::Lcs | Style::Circuitao => (-50.0 * (1.0 - out(k)), 0.0, text.clone()),
             Style::Lcp => (0.0, 4.0 * (time * 6.0).sin() * (1.0 - k), text.clone()),
             Style::Lck | Style::West => (if matches!(align, Align::Far) { 30.0 } else { -30.0 } * (1.0 - out(k)), 0.0, text.clone()),
             _ => (0.0, -10.0 * (1.0 - out(k)), text.clone()),

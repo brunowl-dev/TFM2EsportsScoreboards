@@ -4,7 +4,7 @@ MOD FEITO POR UM BRASILEIRO!
 O placar das transmissões de LoL dentro do Teamfight Manager 2, em pixel art.
 
 [list]
-[*][b]11 placares[/b]: SCRIM (neutro), Worlds, MSI, Challengers Cup West e East, LCK, LPL, LEC, LCS, LCP e CBLOL. Troque até com a partida aberta.
+[*][b]12 placares[/b]: SCRIM (neutro), Worlds, MSI, Challengers West e East, LCK, LPL, LEC, LCS, LCP, CBLOL e Circuitão. Troque até na partida.
 [*][b]Animação de entrada[/b]: a barra, os jogadores, o painel e as câmeras entram na tela no começo da partida.
 [*][b]Morgard e Serpen[/b]: quando um time mata um deles, um aviso animado aparece no placar, com o logo do time e o buff que ele ganhou. Cada placar tem o seu, com arte e animação próprias.
 [*][b]Personalize a tela[/b]: ligue e desligue cada parte, com prévia. Placar de cima, painel e botões desligados voltam a ser os do jogo. Vale na próxima partida.
@@ -54,7 +54,7 @@ O mod não altera o seu save: só lê os logos dos times que estão nele.
 LoL broadcast scoreboards inside Teamfight Manager 2, in pixel art.
 
 [list]
-[*][b]11 scoreboards[/b]: SCRIM (neutral), Worlds, MSI, Challengers Cup West and East, LCK, LPL, LEC, LCS, LCP and CBLOL. Switch even during a match.
+[*][b]12 scoreboards[/b]: SCRIM (neutral), Worlds, MSI, Challengers West/East, LCK, LPL, LEC, LCS, LCP, CBLOL and Circuitão. Switch even mid-match.
 [*][b]Intro animation[/b]: the bar, the players, the panel and the cams slide in when the match starts.
 [*][b]Morgard and Serpen[/b]: an animated banner shows which team slayed them, with its logo and the buff it earned. Every scoreboard has its own, with unique art and animation.
 [*][b]Customize the screen[/b]: turn each part on or off, with a preview. When off, the top scoreboard, panel and buttons are the game's own. Applies from the next match.

@@ -113,6 +113,11 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 
 ## Visuais
 
+- `circuitao` (pedido do autor, 2026-12-30): Circuito Desafiante, a 2ª divisão do CBLOL. Preto e laranja, letreiro branco, textos em português como a CBLOL. **Falta ver** no jogo.
+  Só um site de terceiros cita patrocinadores (Mastercard e Santander); a Red Bull do Power Play é emprestada da CBLOL.
+- Placar novo: linha no fim do `themes.tsv` e do `sponsors.tsv`, símbolo em `referencias/simbolos`, `GLOW` (`make_bars.py`), letreiro (`make_logos.ps1`), `SHAPE` e `FRAME`
+  (`make_notices.py`), `Style` no `notice.rs`, as duas prévias e a contagem no teste do `theme.rs`. Rodar os quatro scripts.
+
 - `src/themes.tsv`: uma linha por visual, com as cores. Usada pela DLL, pelo exe e por `tools/`.
 - **Lados azuis e vermelhos por padrão** (pedido do autor, 2026-12-26), mesmo que a transmissão use outras cores: nela, são as dos times do jogo
   filmado. Na partida, as cores dos times entram por cima (ver "Cores dos times").
@@ -321,7 +326,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   também foi pedido dele, com o logo que ele mandou (`tools/make_won.ps1`). A Mercedes foi pedido dele: só achamos contrato até 2025. A
   estrela foi desenhada por nós.
 - Onde aparecem: Worlds no meio, a caixa original; MSI (lâminas), LEC (equalizador), LCP (onda), Challengers East (pergaminho) e SCRIM (monitor
-  ligando) do lado do time; LCK (cai em V) e CBLOL (acende do meio para fora) no meio, com o monstro no centro; LCS (desliza) e Challengers West (portão) no meio, com o
+  ligando) do lado do time; LCK (cai em V) e CBLOL (acende do meio para fora) no meio, com o monstro no centro; Circuitão (diagonal, com a ponta do losango do símbolo) do lado do time; LCS (desliza) e Challengers West (portão) no meio, com o
   monstro do lado do time; LPL em duas lanternas, uma em cada ponta. Placares do jogador: o do SCRIM, com as cores dele.
 - Sequência igual em todos (5,9 s): painel na cor do monstro, símbolo da liga (só com `hd`), nome e título, o monstro vira pedra, a cor do time toma o painel, o
   logo dele entra na janela, e o buff entra no lugar do título. A saída é a entrada de trás para a frente.

@@ -13,7 +13,7 @@
 
 > 🚧 Em desenvolvimento. A versão 0.7.1 funciona em partidas de exibição; faltam testes em séries oficiais e copas.
 
-- **11 placares**: um neutro, para treinos (SCRIM), e os de Worlds, MSI, Challengers Cup (West e East), LCK, LPL, LEC, LCS, LCP e CBLOL. Dá para trocar com a partida aberta. O desenho é em
+- **12 placares**: um neutro, para treinos (SCRIM), e os de Worlds, MSI, Challengers Cup (West e East), LCK, LPL, LEC, LCS, LCP, CBLOL e Circuitão. Dá para trocar com a partida aberta. O desenho é em
   pixel art, para combinar com o jogo.
 - **Crie o seu placar**: no seletor, escolha as cores do degradê, da moldura e dos ícones e os seus logos. A imagem vira
   pixel art sozinha.
@@ -23,7 +23,7 @@
   database, aparece o campeão.
 - **Jogador em foco**: vida, atributos, KDA e habilidades com a recarga, junto do logo do campeonato.
 - **Patrocinadores**: o logo do campeonato se reveza com os dos patrocinadores da liga, que também aparecem no aviso de Morgard e Serpen e na entrada do Power Play.
-- **Idioma da liga** (opcional): LCK em coreano, LPL em chinês e CBLOL em português. Sem ela, os textos saem no idioma do jogo.
+- **Idioma da liga** (opcional): LCK em coreano, LPL em chinês, CBLOL e Circuitão em português. Sem ela, os textos saem no idioma do jogo.
 - **Morgard e Serpen**: um aviso animado quando um time mata um deles, diferente em cada placar.
 - **Morgard Power Play**: enquanto um time tem o buff, mostra o tempo que falta e o ouro que o time fez com ele.
 - **Botões dos jogadores e janelas do mouse**: os do jogo, no mesmo estilo do placar.
@@ -73,7 +73,7 @@ pasta padrão da Steam, passe o caminho: `install.bat "D:\Jogos\Teamfight Manage
 
 > 🚧 Work in progress. Version 0.7.1 works in exhibition matches; official series and cups still need testing.
 
-- **11 scoreboards**: a neutral one for scrims (SCRIM), plus Worlds, MSI, Challengers Cup (West and East), LCK, LPL, LEC, LCS, LCP and CBLOL. You can switch during a match.
+- **12 scoreboards**: a neutral one for scrims (SCRIM), plus Worlds, MSI, Challengers Cup (West and East), LCK, LPL, LEC, LCS, LCP, CBLOL and Circuitão. You can switch during a match.
   Everything is drawn in pixel art to match the game.
 - **Make your own scoreboard**: in the picker, choose the gradient, frame and icon colors and your own logos. Images are
   turned into pixel art automatically.
@@ -83,7 +83,7 @@ pasta padrão da Steam, passe o caminho: `install.bat "D:\Jogos\Teamfight Manage
   no photo, the champion is shown instead.
 - **Player in focus**: health, stats, KDA and skills with their cooldowns, with the event logo.
 - **Sponsors**: the event logo takes turns with the logos of the league's sponsors, which also show up in the Morgard and Serpen alerts and in the Power Play intro.
-- **League language** (optional): LCK in Korean, LPL in Chinese and CBLOL in Portuguese. Without it, the texts follow the game language.
+- **League language** (optional): LCK in Korean, LPL in Chinese, CBLOL and Circuitão in Portuguese. Without it, the texts follow the game language.
 - **Morgard and Serpen**: an animated banner when a team slays one of them, different on every scoreboard.
 - **Morgard Power Play**: while a team has the buff, shows the time left and the gold the team made with it.
 - **Player buttons and hover windows**: the game's own, restyled to match the scoreboard.

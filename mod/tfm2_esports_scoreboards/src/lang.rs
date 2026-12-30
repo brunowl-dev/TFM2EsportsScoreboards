@@ -1,5 +1,5 @@
 //! Idioma da liga: com a opção ligada no seletor (`local=1`, a mesma chave do EsportsDraft), as nossas palavras saem em
-//! coreano na LCK, chinês na LPL e português no CBLOL. Os torneios internacionais e as outras ligas ficam em inglês.
+//! coreano na LCK, chinês na LPL e português no CBLOL e no Circuitão. Os torneios internacionais e as outras ligas ficam em inglês.
 //! Com ela desligada, saem no idioma em que o jogador usa o jogo.
 
 use mod_api_stable::StableClient;
@@ -42,6 +42,7 @@ const WORDS: [[&str; CLOSE.len()]; 24] = [
 static CURRENT: AtomicUsize = AtomicUsize::new(0);
 
 fn column(theme: &str, local: bool, player: usize) -> usize {
+    let theme = if theme == "circuitao" { "cblol" } else { theme };
     if local { LEAGUES.iter().position(|l| *l == theme).map_or(0, |i| i + 1) } else { player }
 }
 
@@ -87,7 +88,7 @@ mod tests {
 
     #[test]
     fn only_the_three_leagues_change_the_language() {
-        assert_eq!(["lck", "lpl", "cblol", "worlds", "msi", "lec", "lcs", "user_1"].map(|t| column(t, true, 5)), [1, 2, 3, 0, 0, 0, 0, 0]);
+        assert_eq!(["lck", "lpl", "cblol", "circuitao", "worlds", "msi", "lec", "lcs", "user_1"].map(|t| column(t, true, 5)), [1, 2, 3, 3, 0, 0, 0, 0, 0]);
         assert_eq!((column("lck", false, 5), column("worlds", false, 0)), (5, 0));
         assert!(LEAGUES.iter().all(|l| crate::theme::THEMES.iter().any(|t| t.id == *l)));
         assert!(wants_local("theme=lck\r\nlocal=1\r\n") && !wants_local("theme=lck\r\nlocal=0") && !wants_local(""));

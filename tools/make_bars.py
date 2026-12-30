@@ -18,7 +18,7 @@ PLATE = 44  # metade da largura da placa do meio
 LOW = 92  # onde começa a linha de baixo na barra de 900 px; nas maiores, acompanha os números do theme.rs
 BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
 # Força da cor de cada time no fundo da barra.
-GLOW = {"worlds": 0.22, "msi": 0.22, "lck": 0.5, "lpl": 0.16, "lec": 0.62, "lcs": 0.26, "lcp": 0.36, "cblol": 0.4, "scrim": 0.3,
+GLOW = {"worlds": 0.22, "msi": 0.22, "lck": 0.5, "lpl": 0.16, "lec": 0.62, "lcs": 0.26, "lcp": 0.36, "cblol": 0.4, "circuitao": 0.34, "scrim": 0.3,
         "chwest": 0.3, "cheast": 0.3}
 GLOW_W = 170  # até onde ela chega
 

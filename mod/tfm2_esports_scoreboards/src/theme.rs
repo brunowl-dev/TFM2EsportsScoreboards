@@ -899,7 +899,7 @@ mod tests {
     fn every_theme_is_complete() {
         let table = include_str!("themes.tsv");
         let themes = parse(table);
-        assert_eq!((themes.len(), table.lines().count() - 1), (11, 11));
+        assert_eq!((themes.len(), table.lines().count() - 1), (12, 12));
         let bars = include_str!("../aseprite_resources/ui/bars#data.sprite_sheet");
         let logos = include_str!("../aseprite_resources/ui/logos#data.sprite_sheet");
         let hd = [include_str!("../aseprite_resources/ui/logos_hd#data.sprite_sheet"), include_str!("../aseprite_resources/ui/symbols_hd#data.sprite_sheet")];
