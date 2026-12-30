@@ -58,7 +58,7 @@ LoL broadcast scoreboards inside Teamfight Manager 2, in pixel art.
 [*][b]Intro animation[/b]: the bar, the players, the panel and the cams slide in when the match starts.
 [*][b]Morgard and Serpen[/b]: an animated banner shows which team slayed them, with its logo and the buff it earned. Every scoreboard has its own, with unique art and animation.
 [*][b]Customize the screen[/b]: turn each part on or off, with a preview. When off, the top scoreboard, panel and buttons are the game's own. Applies from the next match.
-[*][b]Team colors[/b]: the bar and the animations use the color of each team's logo in your save. Change them under "Team colors", or keep blue and red under "Customize the screen".
+[*][b]Team colors[/b]: the bar and the animations use the color of each team's logo. Change them under "Team colors". Under "Customize the screen": blue and red sides, all-white team logos.
 [*][b]Objective timers[/b]: time until Morgard and Serpen spawn.
 [*][b]Patch[/b]: the current balance patch of your save is shown above the focused player.
 [*][b]Pick the font[/b]: 8-bit on every scoreboard, or one in the style of each league.

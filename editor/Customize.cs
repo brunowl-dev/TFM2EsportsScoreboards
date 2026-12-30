@@ -321,13 +321,19 @@ namespace TFM2ScoreboardPicker
             title(PickerForm.L("Cores e idioma:", "Colors and language:", "색상과 언어:", "颜色和语言："));
             sides = add(PickerForm.L("Lados sempre azul e vermelho", "Always blue and red sides", "항상 파란색/빨간색 진영", "始终使用蓝红双方颜色"), Config.Sides, v => Config.Sides = v);
             sides.Enabled = !ownColors;
+            add(PickerForm.L("Logos dos times todos brancos", "All-white team logos", "팀 로고를 모두 흰색으로", "队伍徽标全部白色"), Config.White, v =>
+            {
+                Cursor.Current = Cursors.WaitCursor;
+                if (v) WhiteLogos.Make();
+                Config.White = ThemeCard.White = v;
+            });
             add(PickerForm.L("Idioma da liga (LCK, LPL, CBLOL)", "League language (LCK, LPL, CBLOL)", "리그 언어 (LCK, LPL, CBLOL)", "赛区语言（LCK、LPL、CBLOL）"), Config.Local, v => Config.Local = v);
 
             var note = new Label { AutoSize = true, Location = new Point(370, preview.Bottom + 10), MaximumSize = new Size(width, 0), ForeColor = Color.Silver };
-            note.Text = PickerForm.L("Cores e idioma mudam na hora; as partes, a partir da próxima partida aberta. Avisos, Power Play e relógio ficam em volta do placar de cima e precisam dele. Prévia ilustrativa.",
-                "Colors and language change right away; the parts, from the next match you open. Alerts, Power Play and timers sit around the top scoreboard and need it. The preview is illustrative.",
-                "색상과 언어는 바로 바뀌고, 각 요소는 다음 경기 화면부터 적용됩니다. 알림, Power Play, 타이머는 상단 스코어보드가 필요합니다. 미리보기는 예시입니다.",
-                "颜色和语言立即生效；各部分从下一场打开的比赛开始生效。提示、Power Play 和计时器依附于顶部记分牌。预览仅供参考。");
+            note.Text = PickerForm.L("Cores e idioma mudam na hora; as partes, a partir da próxima partida aberta. Logos brancos: se o jogo estiver aberto, reabra-o. Avisos, Power Play e relógio precisam do placar de cima. Prévia ilustrativa.",
+                "Colors and language change right away; the parts, from the next match you open. White logos: if the game is open, restart it. Alerts, Power Play and timers need the top scoreboard. The preview is illustrative.",
+                "색상과 언어는 바로 바뀌고, 각 요소는 다음 경기 화면부터 적용됩니다. 흰색 로고는 게임이 켜져 있으면 다시 시작해야 적용됩니다. 알림, Power Play, 타이머는 상단 스코어보드가 필요합니다. 미리보기는 예시입니다.",
+                "颜色和语言立即生效；各部分从下一场打开的比赛开始生效。白色徽标：若游戏已打开，请重启游戏。提示、Power Play 和计时器依附于顶部记分牌。预览仅供参考。");
             Controls.Add(note);
             Controls.Add(preview);
             ClientSize = new Size(preview.Right + 14, Math.Max(y + 8, note.Top + 56));

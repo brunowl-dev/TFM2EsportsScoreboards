@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo. Atualizado para a v0.23.0 no mesmo dia e para a v0.24.0 em 2026-12-28.
 
+v0.25.0 (2026-12-30): opção "Logos dos times todos brancos". **Falta ver** no jogo (log: `logos brancos` no `init`, `logo branco blue:`).
+
 v0.24.2 (2026-12-28): partidas que o jogo mostra como replay (`ClientReplay`) ficavam sem a simulação: câmera só com o nome, foco vazio e relógio parado em 0 depois do
 1º nascimento. O `is_screen_sim` só aceitava `ClientMatchView` e `ClientSpectate`. Achado pelo log de um usuário (BirdyByrd), que joga no modo
 repórter, onde toda partida é replay. O autor reproduziu e confirmou a correção no jogo. Em replay ficam os quadrados da série do jogo: a origem vem com partida e mapa 0.
@@ -219,6 +221,16 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   para azul e vermelho, e pelo matiz Gen.G (dourado) x Hanwha (laranja) caía nisso: o autor estranhou o raio sem as cores dos times.
 - `Theme::dye` troca as cores. A barra dos nossos visuais é sempre a da folha `bars_plain` (sem lados) com o degradê branco de `glow` pintado por cima
   (`draw_dye`), mais fraco nas cores claras, por causa do texto. As duas saem do `make_bars.py`.
+
+## Logos brancos (`white.rs`)
+
+- Pedido do autor (2026-12-30): logos dos times brancos no topo, como nas transmissões, em **qualquer database**. `white=1`, desligado por padrão. Avisos ficam com o logo colorido.
+- O jogo só tinge (multiplica) e só carrega imagens ao abrir. A DLL faz as folhas `user_logos_*` na pasta do mod, a partir da database e dos saves do PC: o
+  seletor a chama ao ligar a opção (`tfm2_white_logos`), e o jogo, ao abrir um save. Logo novo com o jogo aberto fica colorido até reabrir. A tag é o
+  conteúdo do PNG, nunca o número do time. Os do jogo original estão prontos em `team_logos_white` (teste ignorado `make_team_logos`).
+- Pintar tudo de branco virava mancha (o autor reclamou da Anyone's Legend). `whiten` tira o fundo cheio e as partes escuras: WBG de olho vazado, RED de letras cheias e FURIA só no
+  contorno, como nos prints dele. Mexeu na regra: olhar os 120 logos lado a lado (teste ignorado `white_save`), não só um, e trocar o `PREFIX`, senão valem as folhas já feitas.
+- Existe no jogo o shader `asset/base/shader/flash` (`flash`, `flash_color`), mas nenhum layout o usa e ele daria só a mancha. Não testado.
 
 ## Placares do jogador
 

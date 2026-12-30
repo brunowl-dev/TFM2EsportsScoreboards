@@ -16,15 +16,15 @@ use std::time::{Duration, Instant};
 
 use mod_api_stable::{RecordKindV1, StableClient};
 
-use crate::{data_dir, lock, log_line, theme};
+use crate::{data_dir, lock, log_line, theme, white};
 
 pub type Rgb = [u8; 3];
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 const CHECK: Duration = Duration::from_secs(3);
 
-struct Logo {
+pub struct Logo {
     color: Option<Rgb>,
-    png: Vec<u8>,
+    pub png: Vec<u8>,
 }
 
 #[derive(Default)]
@@ -33,6 +33,8 @@ struct Loaded {
     from: Option<(Option<String>, Option<PathBuf>)>,
     checked: Option<Instant>,
     colors: HashMap<usize, Rgb>,
+    /// Tag de cada logo nas folhas brancas (white.rs).
+    keys: HashMap<usize, String>,
 }
 
 static LOADED: Mutex<Option<Loaded>> = Mutex::new(None);
@@ -67,6 +69,7 @@ pub fn watch(ctx: &StableClient<'_>) {
     // O mesmo time em outro arquivo costuma ser só um save novo: as cores valem até ele ser lido.
     if loaded.from.as_ref().map(|f| &f.0) != Some(&from.0) {
         loaded.colors.clear();
+        loaded.keys.clear();
     }
     loaded.from = Some(from.clone());
     std::thread::spawn(move || {
@@ -78,15 +81,28 @@ pub fn watch(ctx: &StableClient<'_>) {
                 log_line(&format!("logos: lista de times: {e}"));
             }
         }
+        if let Some(logos) = &logos {
+            match white::add(logos.values().map(|l| l.png.as_slice())) {
+                Ok(0) => {}
+                Ok(n) => log_line(&format!("logos brancos: {n} novos, valem ao reabrir o jogo")),
+                Err(e) => log_line(&format!("logos brancos: {e}")),
+            }
+        }
+        let keys = logos.iter().flatten().map(|(id, l)| (*id, white::key(&l.png))).collect();
         let colors: Option<HashMap<_, _>> = logos.map(|l| l.into_iter().filter_map(|(id, l)| Some((id, l.color?))).collect());
         log_line(&format!("logos: {:?} de {:?} em {} ms", colors.as_ref().map(HashMap::len), path.file_name(), t0.elapsed().as_millis()));
         if let (Some(colors), Some(loaded)) = (colors, lock(&LOADED).as_mut()) {
             // O jogador pode ter trocado de save durante a leitura.
             if loaded.from == Some(from) {
-                loaded.colors = colors;
+                (loaded.colors, loaded.keys) = (colors, keys);
             }
         }
     });
+}
+
+/// Tag da versão branca de um logo do save.
+pub fn key_of(logo: &str) -> Option<String> {
+    lock(&LOADED).as_ref()?.keys.get(&number_of(logo)?).cloned()
 }
 
 fn number_of(logo: &str) -> Option<usize> {
@@ -175,6 +191,18 @@ fn oklab(c: Rgb) -> [f32; 3] {
 
 /// O save mais novo do time do jogador. Sem ele (jogo novo ainda não salvo, exibição), a database de onde tudo saiu.
 fn source(team: Option<&str>) -> Option<PathBuf> {
+    let (database, saves) = found()?;
+    let ours = |p: &PathBuf| {
+        let mut start = [0; 256];
+        let name = team.unwrap_or_default().as_bytes();
+        !name.is_empty() && File::open(p).and_then(|mut f| f.read_exact(&mut start)).is_ok() && find(&start, name).is_some()
+    };
+    let save = saves.into_iter().find(ours);
+    save.or(Some(database)).filter(|p| p.exists())
+}
+
+/// A database do jogador e os saves, do mais novo para o mais velho.
+fn found() -> Option<(PathBuf, Vec<PathBuf>)> {
     let dir = Path::new(&std::env::var_os("APPDATA")?).join("TeamSamoyed/TeamfightManager2/data");
     let mut saves: Vec<_> = std::fs::read_dir(&dir)
         .ok()?
@@ -183,13 +211,13 @@ fn source(team: Option<&str>) -> Option<PathBuf> {
         .filter_map(|p| Some((p.metadata().ok()?.modified().ok()?, p)))
         .collect();
     saves.sort();
-    let ours = |p: &PathBuf| {
-        let mut start = [0; 256];
-        let name = team.unwrap_or_default().as_bytes();
-        !name.is_empty() && File::open(p).and_then(|mut f| f.read_exact(&mut start)).is_ok() && find(&start, name).is_some()
-    };
-    let save = saves.into_iter().rev().map(|(_, p)| p).find(ours);
-    save.or_else(|| Some(dir.join("custom_database.tfm2db"))).filter(|p| p.exists())
+    Some((dir.join("custom_database.tfm2db"), saves.into_iter().rev().map(|(_, p)| p).collect()))
+}
+
+/// A database e os `n` saves mais novos.
+pub fn files(n: usize) -> Vec<PathBuf> {
+    let Some((database, saves)) = found() else { return Vec::new() };
+    saves.into_iter().take(n).chain([database]).filter(|p| p.exists()).collect()
 }
 
 fn find(data: &[u8], what: &[u8]) -> Option<usize> {
@@ -209,7 +237,7 @@ fn number(r: &mut impl Read) -> Option<usize> {
     usize::try_from(u64::from_le_bytes(b)).ok()
 }
 
-fn read(path: &Path) -> Option<HashMap<usize, Logo>> {
+pub fn read(path: &Path) -> Option<HashMap<usize, Logo>> {
     let mut file = File::open(path).ok()?;
     let size = usize::try_from(file.metadata().ok()?.len()).ok()?;
     // "TFM2", versão, hora e o tamanho da parte comprimida, que vai até o fim. Antes dela, o logo do jogador.
@@ -244,25 +272,26 @@ fn logos(mut body: impl Read, own: Option<&[u8]>) -> Option<HashMap<usize, Logo>
         let mut png = vec![0; number(&mut body).filter(|n| *n < 1 << 26)?];
         body.read_exact(&mut png).ok()?;
         own_found |= own.is_some_and(|o| o.starts_with(&png));
-        let color = decode(&png).and_then(|px| main_color(&px));
+        let color = decode(&png).and_then(|(_, px)| main_color(&px));
         found.insert(id, Logo { color, png });
     }
     own_found.then_some(found)
 }
 
-/// Pixels em RGBA.
-fn decode(data: &[u8]) -> Option<Vec<[u8; 4]>> {
+/// Largura e pixels em RGBA.
+pub fn decode(data: &[u8]) -> Option<(usize, Vec<[u8; 4]>)> {
     let mut decoder = png::Decoder::new(Cursor::new(data));
     decoder.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
     let mut reader = decoder.read_info().ok()?;
     let mut buf = vec![0; reader.output_buffer_size()?];
     let info = reader.next_frame(&mut buf).ok()?;
     let buf = &buf[..info.buffer_size()];
-    match info.color_type {
+    let pixels = match info.color_type {
         png::ColorType::Rgba => Some(buf.chunks_exact(4).map(|p| [p[0], p[1], p[2], p[3]]).collect()),
         png::ColorType::GrayscaleAlpha => Some(buf.chunks_exact(2).map(|p| [p[0], p[0], p[0], p[1]]).collect()),
         _ => None,
-    }
+    };
+    Some((info.width as usize, pixels?))
 }
 
 fn hsv(c: Rgb) -> (f32, f32, f32) {

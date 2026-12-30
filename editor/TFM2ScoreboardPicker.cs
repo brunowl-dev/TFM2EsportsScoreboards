@@ -1,6 +1,6 @@
 // TFM2 Esports Scoreboards: escolha do placar (pt/en/ko/zh). Código escrito pelo Claude (IA).
 // Compila com o csc do .NET Framework 4 que já vem no Windows (ver build.bat): C# 5, sem $"" nem ?.
-// Grava theme=<id>, pixel=0|1 (fonte 8-bit), local=0|1 (idioma da liga), sides=0|1 (azul e vermelho) e as partes ligadas (Config.Parts) em
+// Grava theme=<id>, pixel=0|1 (fonte 8-bit), local=0|1 (idioma da liga), sides=0|1 (azul e vermelho), white=0|1 (logos dos times brancos) e as partes ligadas (Config.Parts) em
 // %APPDATA%\TFM2EsportsScoreboards\config.ini; o mod relê a cada meio segundo, e as partes no começo de cada partida.
 
 using System;
@@ -14,6 +14,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace TFM2ScoreboardPicker
@@ -54,6 +56,29 @@ namespace TFM2ScoreboardPicker
         public static bool Local { get { return Read("local") == "1"; } set { Turn("local", value); } }
         /// Azul e vermelho em toda partida, no lugar das cores dos times.
         public static bool Sides { get { return Read("sides") == "1"; } set { Turn("sides", value); } }
+        /// Logos dos times todos brancos.
+        public static bool White { get { return Read("white") == "1"; } set { Turn("white", value); } }
+    }
+
+    /// Quem faz a versão branca dos logos é a DLL do mod (white.rs), a partir da database e dos saves deste PC.
+    static class WhiteLogos
+    {
+        [DllImport("tfm2_esports_scoreboards.dll", CallingConvention = CallingConvention.Cdecl)]
+        static extern int tfm2_white_logos();
+
+        /// Só faz o que falta. IOException = não deu para gravar.
+        public static void Make()
+        {
+            int made;
+            try { made = tfm2_white_logos(); }
+            catch (Exception ex)
+            {
+                if (!(ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is BadImageFormatException)) throw;
+                throw new IOException(ex.Message, ex);
+            }
+            if (made < 0) throw new IOException(PickerForm.L("Não foi possível gravar os logos brancos na pasta do mod.", "Could not write the white logos to the mod folder.",
+                "모드 폴더에 흰색 로고를 저장할 수 없습니다.", "无法将白色徽标写入模组文件夹。"));
+        }
     }
 
     /// Um placar: a barra real (imagem do mod) com textos de exemplo.
@@ -64,6 +89,8 @@ namespace TFM2ScoreboardPicker
         readonly Image bars, logos, icons;
         /// Todos os cartões com a fonte 8-bit, e não a de cada placar.
         public static bool Pixel = true;
+        /// Logos dos times em branco.
+        public static bool White;
         /// Fontes lisas e o tamanho em relação ao da 8-bit: o mesmo `scale` do theme.rs.
         public static readonly Dictionary<string, float> FontScale = new Dictionary<string, float>
             { { "barlow", 0.92f }, { "barlow_condensed", 1.05f }, { "bebas_neue", 1.1f }, { "encode_expanded", 0.7f } };
@@ -182,6 +209,22 @@ namespace TFM2ScoreboardPicker
             g.TextRenderingHint = Pixel ? TextRenderingHint.SingleBitPerPixelGridFit : TextRenderingHint.AntiAliasGridFit;
         }
 
+        /// Logo de exemplo: um escudo vazado.
+        static void Emblem(Graphics g, Color c, RectangleF r)
+        {
+            Func<float, float, PointF> p = (x, y) => new PointF(r.X + r.Width * x, r.Y + r.Height * y);
+            using (var path = new GraphicsPath())
+            using (var b = new SolidBrush(c))
+            {
+                path.AddPolygon(new[] { p(0.08f, 0.08f), p(0.92f, 0.08f), p(0.92f, 0.55f), p(0.5f, 1), p(0.08f, 0.55f) });
+                path.AddPolygon(new[] { p(0.28f, 0.28f), p(0.5f, 0.42f), p(0.72f, 0.28f), p(0.72f, 0.5f), p(0.5f, 0.74f), p(0.28f, 0.5f) });
+                SmoothingMode old = g.SmoothingMode;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.FillPath(b, path);
+                g.SmoothingMode = old;
+            }
+        }
+
         /// A barra do topo com textos de exemplo.
         public void PaintBar(Graphics g, float left, float top)
         {
@@ -221,8 +264,7 @@ namespace TFM2ScoreboardPicker
                 Icon(g, 10, 9, icon, at(252 + extra * 0.8f, 6, 18, 18)); // ouro
                 Icon(g, 20, 11, icon, at(204 + extra * 0.75f, 42, 22, 18)); // Serpen
                 Icon(g, 30, 11, icon, at(266 + extra * 0.8f, 42, 22, 18)); // Morgard
-                using (var logo = new SolidBrush(Color.FromArgb(120, 200, 200, 200)))
-                    g.FillEllipse(logo, at(28, 6, 28, 28));
+                Emblem(g, White ? Color.White : C("side_" + side[s]), at(28, 6, 28, 28));
                 for (int i = 0; i < 3; i++)
                 {
                     bool won = i < 2 - s;
@@ -322,6 +364,9 @@ namespace TFM2ScoreboardPicker
             edit.Click += delegate { Edit(SelectedCustom()); };
             delete.Click += delegate { Delete(SelectedCustom()); };
             ThemeCard.Pixel = Config.Pixel;
+            ThemeCard.White = Config.White;
+            // Saves novos, ou uma atualização que apagou as folhas. Se não der, os logos ficam nas cores deles.
+            if (ThemeCard.White) ThreadPool.QueueUserWorkItem(delegate { try { WhiteLogos.Make(); } catch (IOException) { } });
             var pixel = new CheckBox { AutoSize = true, Location = new Point(436, 13), Text = L("Fonte 8-bit", "8-bit font", "8비트 글꼴", "8 位像素字体"), Checked = ThemeCard.Pixel };
             pixel.CheckedChanged += delegate
             {
@@ -335,7 +380,7 @@ namespace TFM2ScoreboardPicker
             teams.Click += delegate { Try(() => { using (var f = new TeamColors()) f.ShowDialog(this); }); };
             Button customize = MakeButton(L("Personalizar a tela", "Customize the screen", "화면 맞춤 설정", "自定义界面"), 200);
             customize.Location = new Point(742, 9);
-            customize.Click += delegate { Try(() => { using (var f = new Customize(ui, SelectedCustom() != null, PreviewCard, Try)) f.ShowDialog(this); }); };
+            customize.Click += delegate { Try(() => { using (var f = new Customize(ui, SelectedCustom() != null, PreviewCard, Try)) f.ShowDialog(this); }); foreach (var c in cards) c.Invalidate(); };
             top.Controls.AddRange(new Control[] { hint, create, edit, delete, pixel, teams, customize });
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = 34 };
             status.AutoSize = true;

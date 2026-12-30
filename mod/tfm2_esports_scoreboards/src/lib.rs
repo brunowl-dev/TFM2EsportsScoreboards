@@ -20,6 +20,7 @@ mod slain;
 mod stack;
 mod theme;
 mod timer;
+mod white;
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -64,8 +65,10 @@ const BOB_TIME: Duration = Duration::from_millis(450);
 fn init(host: &StableHost) -> StableMod {
     // THEMES é lido aqui, e não na primeira partida: ver o comentário dele.
     let game = host.game_version();
+    // O mesmo vale para as folhas brancas.
+    let white = white::SHEETS.len();
     log_line(&format!(
-        "==== init: {} visuais, mod {}, jogo {}.{}.{}, API {}",
+        "==== init: {} visuais, mod {}, jogo {}.{}.{}, API {}, {white} logos brancos",
         THEMES.len(),
         env!("CARGO_PKG_VERSION"),
         game.major,
@@ -109,10 +112,10 @@ fn config() -> String {
 }
 
 /// O que muda com a partida aberta: visual escolhido no exe, se a fonte é a 8-bit, se os textos vão no idioma da liga e se os lados são
-/// sempre azul e vermelho.
-fn read_config() -> (usize, bool, bool, bool) {
+/// sempre azul e vermelho e se os logos dos times são brancos.
+fn read_config() -> (usize, bool, bool, bool, bool) {
     let config = config();
-    (theme::theme_index(&config), theme::wants_pixel(&config), lang::wants_local(&config), theme::wants_sides(&config))
+    (theme::theme_index(&config), theme::wants_pixel(&config), lang::wants_local(&config), theme::wants_sides(&config), white::wanted(&config))
 }
 
 /// Só para teste: com este arquivo na pasta do log, o lado vermelho finge não ter fotos.
@@ -215,6 +218,8 @@ struct State {
     local: bool,
     /// Azul e vermelho no lugar das cores dos times.
     sides: bool,
+    /// Logos dos times todos brancos.
+    white: bool,
     /// "PATCH 26.3". Vazio = ainda não lido.
     patch: String,
     refreshed: Option<Instant>,
@@ -308,9 +313,9 @@ impl Client {
         }
         let mut st = lock(&self.st);
         if !ctx.ui_exists(MARKER) {
-            let (theme, pixel, local, sides) = read_config();
+            let (theme, pixel, local, sides, white) = read_config();
             parts::choose(&config());
-            *st = State { theme, pixel, local, sides, team_colors: logos::chosen(), ..State::default() };
+            *st = State { theme, pixel, local, sides, white, team_colors: logos::chosen(), ..State::default() };
             build(ctx);
             intro::Intro::hide(ctx);
             apply_theme(ctx, &mut st);
@@ -611,6 +616,23 @@ fn build(ctx: &mut StableClient<'_>) {
     log_line(&format!("divisorias: {ok}"));
 }
 
+/// Logos dos times no topo. O branco é filho do logo do jogo, que fica transparente: assim o acompanha na abertura.
+fn paint_logos(ctx: &mut StableClient<'_>, st: &State) {
+    for (s, side) in SIDES.iter().enumerate() {
+        let node = format!("ingame.header.{side}_info.logo");
+        let logo = st.power.logos[s].as_deref().filter(|_| st.white);
+        let image = logo.and_then(white::image);
+        if let Some(logo) = logo {
+            log_line(&format!("logo branco {side}: {logo} {}", image.is_some()));
+        }
+        ctx.ui_set_visible(&format!("{node}.sb_white"), image.is_some());
+        set(ctx, &node, if image.is_some() { "color: #ffffff00;" } else { "color: #ffffffff;" });
+        if let Some(image) = image {
+            set(ctx, &format!("{node}.sb_white"), &image);
+        }
+    }
+}
+
 /// Aplica o visual escolhido. Também serve para trocar com a partida aberta.
 fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
     st.dye();
@@ -620,6 +642,7 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
     lang::choose(t.id, st.local, lang::player(ctx));
     if Part::Top.on() {
         theme::apply_header(ctx, t, MOD_ID);
+        paint_logos(ctx, st);
         powerplay::apply_theme(ctx, t);
     }
     focus::apply_theme(ctx, t);
@@ -658,10 +681,10 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
 
 /// O que muda devagar: visual escolhido no exe, nomes dos times, vantagem de ouro e sets.
 fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
-    let (theme, pixel, local, sides) = read_config();
+    let (theme, pixel, local, sides, white) = read_config();
     let team_colors = logos::chosen();
-    if (theme, pixel, local, sides, &team_colors) != (st.theme, st.pixel, st.local, st.sides, &st.team_colors) {
-        (st.theme, st.pixel, st.local, st.sides, st.team_colors) = (theme, pixel, local, sides, team_colors);
+    if (theme, pixel, local, sides, white, &team_colors) != (st.theme, st.pixel, st.local, st.sides, st.white, &st.team_colors) {
+        (st.theme, st.pixel, st.local, st.sides, st.white, st.team_colors) = (theme, pixel, local, sides, white, team_colors);
         apply_theme(ctx, st);
     }
     let t = st.look();

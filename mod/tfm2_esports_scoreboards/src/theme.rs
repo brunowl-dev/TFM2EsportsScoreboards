@@ -522,6 +522,11 @@ pub fn spawn_header(ctx: &mut StableClient<'_>, mod_id: &str) {
     );
     log_line(&format!("simbolo: {ok}"));
     for side in SIDES {
+        let ok = ctx.ui_spawn_source(
+            &format!("ingame.header.{side}_info.logo"),
+            &format!(r#"sb_white:image {{ visible: false; width: 100%; height: 100%; ignore_event: true; source: "asset/{mod_id}/aseprite_resources/ui/team_logos_white"; rect_tag: "0_0"; }}"#),
+        );
+        log_line(&format!("logo branco {side}: {ok}"));
         for (name, size) in [("name", 20), ("sub", 12)] {
             ctx.ui_spawn_source(
                 "ingame.header",
