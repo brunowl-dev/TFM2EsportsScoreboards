@@ -5,8 +5,8 @@
   "version": "0.25.0",
   "mod_type": "native",
   "contains_code": true,
-  "description": "Broadcast-style match scoreboards (neutral scrim, Worlds, MSI, Challengers Cup West/East, LCK, LPL, LEC, LCS, LCP, CBLOL) with player cams. Pick one in TFM2ScoreboardPicker.exe, in the mod folder. Code by Claude (Anthropic AI).",
-  "last_updated": "2026-12-28",
+  "description": "Broadcast-style match scoreboards (neutral scrim, Worlds, MSI, Challengers Cup West/East, LCK, LPL, LEC, LCS, LCP, CBLOL, Circuitão) with player cams. Pick one in TFM2ScoreboardPicker.exe, in the mod folder. Code by Claude (Anthropic AI).",
+  "last_updated": "2026-12-30",
   "dependencies": [
     {
       "mod_id": "base",
