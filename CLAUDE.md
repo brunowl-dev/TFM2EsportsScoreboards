@@ -114,7 +114,7 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
 ## Visuais
 
 - `circuitao` (pedido do autor, 2026-12-30): Circuito Desafiante, a 2ª divisão do CBLOL. Preto e laranja, letreiro branco, textos em português como a CBLOL. **Falta ver** no jogo.
-  Só um site de terceiros cita patrocinadores (Mastercard e Santander); a Red Bull do Power Play é emprestada da CBLOL.
+  Patrocinadores: Santander no aviso (escolha do autor) e Mastercard no Power Play. Só um site de terceiros os cita, sem confirmação oficial.
 - Placar novo: linha no fim do `themes.tsv` e do `sponsors.tsv`, símbolo em `referencias/simbolos`, `GLOW` (`make_bars.py`), letreiro (`make_logos.ps1`), `SHAPE` e `FRAME`
   (`make_notices.py`), `Style` no `notice.rs`, as duas prévias e a contagem no teste do `theme.rs`. Rodar os quatro scripts.
 
