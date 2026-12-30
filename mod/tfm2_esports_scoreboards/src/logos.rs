@@ -110,7 +110,7 @@ fn number_of(logo: &str) -> Option<usize> {
 }
 
 /// Nome que cabe numa coluna da tabela.
-fn clean(name: &str) -> String {
+pub fn clean(name: &str) -> String {
     name.replace(['\t', '\r', '\n'], " ").trim().to_string()
 }
 

@@ -266,6 +266,7 @@ namespace TFM2ScoreboardPicker
         readonly PictureBox preview = new PictureBox { SizeMode = PictureBoxSizeMode.Zoom };
         readonly Timer timer = new Timer { Interval = 2500 };
         readonly CheckBox sides;
+        readonly Button byTeam;
         readonly Func<bool, ThemeCard> makeCard;
         bool turn = true;
 
@@ -327,6 +328,11 @@ namespace TFM2ScoreboardPicker
                 if (v) WhiteLogos.Make();
                 Config.White = ThemeCard.White = v;
             });
+            byTeam = PickerForm.MakeButton(PickerForm.L("Logos brancos por time", "White logos by team", "팀별 흰색 로고", "各队白色徽标"), 210);
+            byTeam.Location = new Point(36, y);
+            byTeam.Click += delegate { attempt(() => { using (var f = new WhiteTeams(ui, attempt)) f.ShowDialog(this); }); };
+            Controls.Add(byTeam);
+            y += 38;
             add(PickerForm.L("Idioma da liga (LCK, LPL, CBLOL)", "League language (LCK, LPL, CBLOL)", "리그 언어 (LCK, LPL, CBLOL)", "赛区语言（LCK、LPL、CBLOL）"), Config.Local, v => Config.Local = v);
 
             var note = new Label { AutoSize = true, Location = new Point(370, preview.Bottom + 10), MaximumSize = new Size(width, 0), ForeColor = Color.Silver };
@@ -352,6 +358,7 @@ namespace TFM2ScoreboardPicker
         {
             if (sheets == null) return;
             foreach (string p in AroundTheBar) parts[p].Enabled = parts["top"].Checked;
+            byTeam.Enabled = ThemeCard.White;
             Image old = preview.Image;
             using (ThemeCard card = makeCard(sides.Checked)) preview.Image = MatchPreview.Draw(card, IsOn, sheets, turn);
             if (old != null) old.Dispose();

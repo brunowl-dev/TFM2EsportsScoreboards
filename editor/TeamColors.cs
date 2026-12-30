@@ -23,7 +23,7 @@ namespace TFM2ScoreboardPicker
         readonly List<IDisposable> images = new List<IDisposable>();
         readonly ToolTip tip = new ToolTip();
 
-        static string[][] ReadTable(string path)
+        public static string[][] ReadTable(string path)
         {
             return File.Exists(path) ? File.ReadAllLines(path).Select(l => l.Split('\t')).Where(v => v.Length > 1 && v[0] != "").ToArray() : new string[0][];
         }
@@ -130,7 +130,7 @@ namespace TFM2ScoreboardPicker
             else chosen[name] = color;
         }
 
-        static Bitmap ReadLogo(string number)
+        public static Bitmap ReadLogo(string number)
         {
             string path = Path.Combine(Config.Dir, "teams", number + ".png");
             if (number == "" || !File.Exists(path)) return null;

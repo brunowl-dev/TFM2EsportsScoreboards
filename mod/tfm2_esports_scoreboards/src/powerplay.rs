@@ -63,6 +63,8 @@ pub struct PowerPlay {
     serpens: [Option<u32>; 2],
     /// Logo de cada time, do save.
     pub logos: [Option<String>; 2],
+    /// Imagem branca de cada logo, no lugar dele.
+    pub white: [Option<String>; 2],
     /// Nome completo do time de cada lado.
     pub names: [Option<String>; 2],
     /// Desde quando cada quadro espera o relógio sair (ver `CLEAR`).
@@ -259,7 +261,7 @@ impl PowerPlay {
     }
 
     fn announce(&mut self, ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize) {
-        notice::start(ctx, t, monster, s, self.names[s].as_deref(), self.logos[s].as_deref());
+        notice::start(ctx, t, monster, s, self.names[s].as_deref(), self.logos[s].as_deref(), self.white[s].as_deref());
         self.slain = Some((monster, s, 0.0, Instant::now()));
     }
 

@@ -10,14 +10,15 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
-use crate::{lock, log_line, logos, MOD_ID};
+use crate::{data_dir, lock, log_line, logos, MOD_ID};
 
 type Pixel = [u8; 4];
 /// Lado de cada logo na folha: o dobro do da tela.
 const SIZE: usize = 64;
 const COLUMNS: usize = 32;
+const GAP: usize = 2;
 const PREFIX: &str = "user_logos_";
-/// Quantas folhas guardar. Só há uma nova quando aparecem logos que nenhuma tem.
+/// Com mais folhas que isto, tudo vai para uma só. Só há uma nova quando aparecem logos que nenhuma tem.
 const KEEP: usize = 8;
 const BUILT_IN: &str = include_str!("../aseprite_resources/ui/team_logos_white#data.sprite_sheet");
 
@@ -29,9 +30,23 @@ pub fn wanted(config: &str) -> bool {
     config.lines().filter_map(|l| l.trim_start_matches('\u{feff}').split_once('=')).any(|(k, v)| k.trim() == "white" && v.trim() == "1")
 }
 
-/// Propriedades da versão branca de um logo (campo `logo` do time). None = não há: fica o colorido.
-pub fn image(logo: &str) -> Option<String> {
-    let (file, tag, linear) = match logos::key_of(logo) {
+/// As imagens que o jogador escolheu: nome do time e tag por linha.
+pub fn chosen() -> String {
+    std::fs::read_to_string(data_dir().join("white_logos.tsv")).unwrap_or_default()
+}
+
+/// A do time, se o jogo já a conhece.
+fn own(table: &str, team: &str, sheets: &HashMap<String, String>) -> Option<String> {
+    let team = logos::clean(team);
+    let key = table.lines().filter_map(|l| l.split_once('\t')).find(|(name, _)| *name == team)?.1.trim();
+    sheets.contains_key(key).then(|| key.to_string())
+}
+
+/// Propriedades do logo branco de um time: a imagem do jogador ou a automática, do campo `logo`. None = não há: fica o colorido.
+pub fn image(table: &str, team: Option<&str>, logo: Option<&str>) -> Option<String> {
+    let own = team.and_then(|t| own(table, t, &SHEETS));
+    let logo = logo.unwrap_or_default();
+    let (file, tag, linear) = match own.or_else(|| logos::key_of(logo)) {
         Some(key) => (SHEETS.get(&key)?.clone(), key, true),
         // Do jogo original.
         None => {
@@ -111,36 +126,50 @@ fn ours(ui: &Path) -> Vec<(std::time::SystemTime, String)> {
 /// Uma folha por vez: o jogo e o seletor chamam de threads diferentes.
 static WRITING: Mutex<()> = Mutex::new(());
 
-/// Faz a folha dos logos que ainda não estão em nenhuma. Devolve quantos eram.
+/// Faz a folha dos logos que ainda não estão em nenhuma, com as imagens do jogador. Devolve quantos eram.
 pub fn add<'a>(pngs: impl Iterator<Item = &'a [u8]>) -> std::io::Result<usize> {
     let ui = ui_dir().ok_or_else(|| std::io::Error::other("pasta do mod nao encontrada"))?;
-    add_to(&ui, pngs)
+    let own: Vec<Vec<u8>> = std::fs::read_dir(data_dir().join("white_logos"))
+        .into_iter()
+        .flatten()
+        .filter_map(|f| std::fs::read(f.ok()?.path()).ok())
+        .collect();
+    add_to(&ui, own.iter().map(Vec::as_slice).chain(pngs.map(|p| p)))
 }
 
 fn add_to<'a>(ui: &Path, pngs: impl Iterator<Item = &'a [u8]>) -> std::io::Result<usize> {
     let _one = lock(&WRITING);
-    let have = sheets(ui);
-    let new: BTreeMap<String, &[u8]> = pngs.map(|p| (key(p), p)).filter(|(k, _)| !have.contains_key(k)).collect();
+    let (have, old) = (sheets(ui), ours(ui));
+    let mut new: BTreeMap<String, &[u8]> = pngs.map(|p| (key(p), p)).collect();
+    if new.keys().all(|k| have.contains_key(k)) {
+        return Ok(0);
+    }
+    // Muitas folhas: esta fica com tudo o que está em uso, e as outras saem.
+    let full = old.len() >= KEEP;
+    if !full {
+        new.retain(|k, _| !have.contains_key(k));
+    }
     // Um logo que não dá para ler fica de fora, sem derrubar os outros.
     let cells: Vec<_> = new.into_iter().filter_map(|(k, png)| Some((k, logos::decode(png).and_then(|(w, px)| whiten(&px, w, SIZE))?))).collect();
     if cells.is_empty() {
         return Ok(0);
     }
-    let (w, h) = (COLUMNS * SIZE, cells.len().div_ceil(COLUMNS) * SIZE);
+    // Um vão em volta de cada um: ao redimensionar, entrava um fio do vizinho.
+    let step = SIZE + 2 * GAP;
+    let (w, h) = (COLUMNS * step, cells.len().div_ceil(COLUMNS) * step);
     let mut image = vec![0; w * h];
     let mut index = Vec::new();
     for (i, (key, cell)) in cells.iter().enumerate() {
-        let (x, y) = (i % COLUMNS * SIZE, i / COLUMNS * SIZE);
+        let (x, y) = (i % COLUMNS * step + GAP, i / COLUMNS * step + GAP);
         paste(&mut image, w, (x, y), cell, SIZE);
         let part = |v: usize, all: usize| v as f64 / all as f64;
         index.push(format!(r#""{key}": {{"x": {}, "y": {}, "w": {}, "h": {}}}"#, part(x, w), part(y, h), part(SIZE, w), part(SIZE, h)));
     }
-    let name = format!("{PREFIX}{}", cells[0].0);
+    let name = format!("{PREFIX}{}", key(index.join("").as_bytes()));
     std::fs::write(ui.join(format!("{name}#sheet.png")), encode(&image, w)?)?;
     // O índice por último: sem ele, a folha não conta.
     std::fs::write(ui.join(format!("{name}#data.sprite_sheet")), format!("{{\"images\": {{{}}}}}", index.join(", ")))?;
-    let all = ours(ui);
-    for (_, old) in &all[..all.len().saturating_sub(KEEP)] {
+    for (_, old) in old.iter().filter(|(_, o)| full && *o != name) {
         for end in ["#data.sprite_sheet", "#sheet.png"] {
             std::fs::remove_file(ui.join(format!("{old}{end}")))?;
         }
@@ -257,9 +286,11 @@ fn whiten(px: &[Pixel], w: usize, size: usize) -> Option<Vec<u8>> {
     // Ainda uma mancha, mas com dois tons bem diferentes: fica o mais claro.
     let tone = |i: usize| { let c = color(i); 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] };
     let cut = (shape < 60.0).then(|| split((0..n * n).filter(|i| small[*i][3] > 0.5).map(tone))).flatten();
+    let loose = if inked && !plate { loose_dark(&small, n, area, light) } else { vec![false; n * n] };
     let alpha = |i: usize| {
         small[i][3] * match cut {
             _ if plate => far(i),
+            _ if loose[i] => 1.0,
             _ if inked => light(i),
             _ if outlined => far(i),
             Some(cut) => ((tone(i) - cut) / 40.0 + 0.5).clamp(0.0, 1.0),
@@ -270,6 +301,40 @@ fn whiten(px: &[Pixel], w: usize, size: usize) -> Option<Vec<u8>> {
         let at = i / size * 2 * n + i % size * 2;
         ((alpha(at) + alpha(at + 1) + alpha(at + n) + alpha(at + n + 1)) / 4.0 * 255.0).round() as u8
     }).collect())
+}
+
+/// As peças escuras soltas do resto (a faixa cinza e o nome da Hanwha Life): não separam nada, então ficam brancas também.
+fn loose_dark(small: &[[f32; 4]], n: usize, area: f32, light: impl Fn(usize) -> f32) -> Vec<bool> {
+    let around = |i: usize| {
+        let (x, y) = (i % n, i / n);
+        (y.saturating_sub(1)..(y + 2).min(n)).flat_map(move |y| (x.saturating_sub(1)..(x + 2).min(n)).map(move |x| y * n + x))
+    };
+    let (mut seen, mut loose) = (vec![false; n * n], vec![false; n * n]);
+    for start in 0..n * n {
+        if seen[start] || small[start][3] <= 0.5 {
+            continue;
+        }
+        seen[start] = true;
+        let mut piece = vec![start];
+        let mut at = 0;
+        while at < piece.len() {
+            for j in around(piece[at]) {
+                if !seen[j] && small[j][3] > 0.5 {
+                    seen[j] = true;
+                    piece.push(j);
+                }
+            }
+            at += 1;
+        }
+        let size = piece.len() as f32;
+        let bright = piece.iter().map(|i| light(*i)).sum::<f32>() / size;
+        // Numa peça pequena, um fio claro na borda pesa muito. Na maior, ele é o desenho (FURIA).
+        if bright < 0.2 || size < area * 0.4 && bright < 0.5 {
+            // Com a borda suave em volta.
+            piece.iter().flat_map(|i| around(*i)).for_each(|i| loose[i] = true);
+        }
+    }
+    loose
 }
 
 /// Brilho que melhor separa os pixels em dois grupos (Otsu). None = um dos grupos é só um detalhe, ou os tons são parecidos.
@@ -376,6 +441,19 @@ mod tests {
     }
 
     #[test]
+    fn a_loose_dark_piece_stays() {
+        // Como a Hanwha Life: uma faixa escura separada das claras.
+        let px = draw(400, 400, |_, y| match y {
+            y if y < 0.2 => INK,
+            y if (0.4..0.6).contains(&y) => [64, 64, 64, 255],
+            y if y > 0.8 => RED,
+            _ => NONE,
+        });
+        let cell = whiten(&px, 400, SIZE).unwrap();
+        assert_eq!([0.1, 0.3, 0.5, 0.7, 0.9].map(|y| at(&cell, 0.5, y)), [255, 0, 255, 0, 255]);
+    }
+
+    #[test]
     fn odd_images_do_not_break() {
         assert!(whiten(&[], 0, SIZE).is_none() && whiten(&[NONE; 16], 4, SIZE).is_none());
         // Largos ou altos, grandes ou pequenos: ficam no meio, sem esticar.
@@ -399,18 +477,33 @@ mod tests {
         let all = sheets(&ui);
         assert!(all.len() == 2 && all[&key(&a)] != all[&key(&b)]);
         let folha = std::fs::read(ui.join(format!("{}#sheet.png", all[&key(&a)]))).unwrap();
-        assert_eq!(logos::decode(&folha).unwrap().0, COLUMNS * SIZE);
-        for n in 1..=KEEP as u8 {
-            assert_eq!(add(&[&logo(n + 210)]), 1);
+        assert_eq!(logos::decode(&folha).unwrap().0, COLUMNS * (SIZE + 2 * GAP));
+        // Uma imagem por vez, como no seletor: juntar as folhas não perde nenhuma das que estão em uso.
+        let mut used = vec![a, b];
+        for n in 1..=20 {
+            used.push(logo(n + 210));
+            assert!(add(&used.iter().map(Vec::as_slice).collect::<Vec<_>>()) > 0);
+            let all = sheets(&ui);
+            assert!(ours(&ui).len() <= KEEP && used.iter().all(|p| all.contains_key(&key(p))), "{n}");
         }
-        assert_eq!(ours(&ui).len(), KEEP);
         std::fs::remove_dir_all(&ui).unwrap();
     }
 
     #[test]
     fn built_in_logos_have_a_white_version() {
+        let image = |logo| image("", None, Some(logo));
         assert!(image("0_0").unwrap().contains("team_logos_white") && image("nada").is_none() && image("custom:custom_team_logo/9").is_none());
+        assert!(super::image("", Some("T1"), None).is_none());
         assert!(wanted("theme=lck\r\nwhite=1\r\n") && !wanted("white=0") && !wanted(""));
+    }
+
+    #[test]
+    fn the_player_can_choose_an_image() {
+        let sheets = HashMap::from([("0a1b2c3d10".to_string(), "user_logos_1".to_string())]);
+        let table = "T1\t0a1b2c3d10\r\nGen.G\tffffffff10\n";
+        assert_eq!(own(table, " T1", &sheets), Some("0a1b2c3d10".into()));
+        // Ainda não carregada pelo jogo, ou outro time: a automática.
+        assert_eq!((own(table, "Gen.G", &sheets), own(table, "T1 Academy", &sheets), own("", "T1", &sheets)), (None, None, None));
     }
 
     /// Refaz ui/team_logos_white com os logos do jogo: BUNDLE=<bundle.game_data> cargo test --release make_team_logos -- --ignored

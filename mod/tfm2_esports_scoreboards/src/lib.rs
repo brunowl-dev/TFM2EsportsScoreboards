@@ -113,9 +113,9 @@ fn config() -> String {
 
 /// O que muda com a partida aberta: visual escolhido no exe, se a fonte é a 8-bit, se os textos vão no idioma da liga e se os lados são
 /// sempre azul e vermelho e se os logos dos times são brancos.
-fn read_config() -> (usize, bool, bool, bool, bool) {
+fn read_config() -> (usize, bool, bool, bool, Option<String>) {
     let config = config();
-    (theme::theme_index(&config), theme::wants_pixel(&config), lang::wants_local(&config), theme::wants_sides(&config), white::wanted(&config))
+    (theme::theme_index(&config), theme::wants_pixel(&config), lang::wants_local(&config), theme::wants_sides(&config), white::wanted(&config).then(white::chosen))
 }
 
 /// Só para teste: com este arquivo na pasta do log, o lado vermelho finge não ter fotos.
@@ -218,8 +218,8 @@ struct State {
     local: bool,
     /// Azul e vermelho no lugar das cores dos times.
     sides: bool,
-    /// Logos dos times todos brancos.
-    white: bool,
+    /// Logos dos times todos brancos, com a tabela das imagens que o jogador escolheu.
+    white: Option<String>,
     /// "PATCH 26.3". Vazio = ainda não lido.
     patch: String,
     refreshed: Option<Instant>,
@@ -617,19 +617,21 @@ fn build(ctx: &mut StableClient<'_>) {
 }
 
 /// Logos dos times no topo. O branco é filho do logo do jogo, que fica transparente: assim o acompanha na abertura.
-fn paint_logos(ctx: &mut StableClient<'_>, st: &State) {
+fn paint_logos(ctx: &mut StableClient<'_>, st: &mut State) {
     for (s, side) in SIDES.iter().enumerate() {
         let node = format!("ingame.header.{side}_info.logo");
-        let logo = st.power.logos[s].as_deref().filter(|_| st.white);
-        let image = logo.and_then(white::image);
-        if let Some(logo) = logo {
-            log_line(&format!("logo branco {side}: {logo} {}", image.is_some()));
+        let logo = st.power.logos[s].as_deref();
+        let image = st.white.as_ref().and_then(|table| white::image(table, st.teams[s].as_deref(), logo));
+        if st.white.is_some() {
+            log_line(&format!("logo branco {side}: {logo:?} {image:?}"));
         }
         ctx.ui_set_visible(&format!("{node}.sb_white"), image.is_some());
         set(ctx, &node, if image.is_some() { "color: #ffffff00;" } else { "color: #ffffffff;" });
-        if let Some(image) = image {
-            set(ctx, &format!("{node}.sb_white"), &image);
+        if let Some(image) = &image {
+            set(ctx, &format!("{node}.sb_white"), image);
         }
+        // Os avisos seguem o topo.
+        st.power.white[s] = image;
     }
 }
 
@@ -683,7 +685,7 @@ fn apply_theme(ctx: &mut StableClient<'_>, st: &mut State) {
 fn refresh(ctx: &mut StableClient<'_>, st: &mut State) {
     let (theme, pixel, local, sides, white) = read_config();
     let team_colors = logos::chosen();
-    if (theme, pixel, local, sides, white, &team_colors) != (st.theme, st.pixel, st.local, st.sides, st.white, &st.team_colors) {
+    if (theme, pixel, local, sides, &white, &team_colors) != (st.theme, st.pixel, st.local, st.sides, &st.white, &st.team_colors) {
         (st.theme, st.pixel, st.local, st.sides, st.white, st.team_colors) = (theme, pixel, local, sides, white, team_colors);
         apply_theme(ctx, st);
     }

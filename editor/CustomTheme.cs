@@ -469,18 +469,8 @@ namespace TFM2ScoreboardPicker
             };
             b.Click += delegate
             {
-                using (var d = new OpenFileDialog { Filter = "PNG, JPG, BMP, GIF|*.png;*.jpg;*.jpeg;*.bmp;*.gif" })
-                {
-                    if (d.ShowDialog(this) != DialogResult.OK) return;
-                    Bitmap image = null;
-                    try { image = CustomTheme.Import(d.FileName); }
-                    catch (ArgumentException) { } // não é uma imagem que o Windows conheça
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
-                    if (image != null) { use(image); return; }
-                    MessageBox.Show(this, PickerForm.L("Não consegui usar essa imagem. Tente um PNG ou JPG com o logo.", "This image cannot be used. Try a PNG or JPG with the logo.",
-                        "이 이미지를 사용할 수 없습니다. 로고가 있는 PNG 또는 JPG를 선택하세요.", "无法使用该图片，请选择带有徽标的 PNG 或 JPG。"), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                }
+                Bitmap image = PickImage(this);
+                if (image != null) use(image);
             };
             clear.Click += delegate { use(null); };
             Field(ref x, label, b);
@@ -489,6 +479,24 @@ namespace TFM2ScoreboardPicker
             clear.AccessibleName = PickerForm.L("Remover: ", "Remove: ", "제거: ", "移除：") + label;
             Controls.Add(clear);
             x += 62;
+        }
+
+        /// Pede uma imagem de logo. null = desistiu, ou não dá para usar (com aviso).
+        public static Bitmap PickImage(Form owner)
+        {
+            using (var d = new OpenFileDialog { Filter = "PNG, JPG, BMP, GIF|*.png;*.jpg;*.jpeg;*.bmp;*.gif" })
+            {
+                if (d.ShowDialog(owner) != DialogResult.OK) return null;
+                Bitmap image = null;
+                try { image = CustomTheme.Import(d.FileName); }
+                catch (ArgumentException) { } // não é uma imagem que o Windows conheça
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                if (image == null)
+                    MessageBox.Show(owner, PickerForm.L("Não consegui usar essa imagem. Tente um PNG ou JPG com o logo.", "This image cannot be used. Try a PNG or JPG with the logo.",
+                        "이 이미지를 사용할 수 없습니다. 로고가 있는 PNG 또는 JPG를 선택하세요.", "无法使用该图片，请选择带有徽标的 PNG 或 JPG。"), owner.Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return image;
+            }
         }
 
         void Redraw()

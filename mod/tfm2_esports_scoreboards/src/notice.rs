@@ -714,8 +714,8 @@ pub fn spawn(ctx: &mut StableClient<'_>, mod_id: &str) {
 
 static SCENE: Mutex<Option<Scene>> = Mutex::new(None);
 
-/// Prepara o aviso para o time do lado `s`, com o nome completo dele ou, sem ele, o que está no topo.
-pub fn start(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, name: Option<&str>, logo: Option<&str>) {
+/// Prepara o aviso para o time do lado `s`, com o nome completo dele ou, sem ele, o que está no topo. `white` = imagem do logo branco.
+pub fn start(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, name: Option<&str>, logo: Option<&str>, white: Option<&str>) {
     theme::forget();
     // A lista fica onde o jogo a põe; o log confere se o aviso não chega nela.
     log_line(&format!("lista de abates: {:?}, aviso ate y={}", ctx.ui_node_rect("ingame.kills"), Y + H));
@@ -726,6 +726,9 @@ pub fn start(ctx: &mut StableClient<'_>, t: &Theme, monster: Monster, s: usize, 
     let node = format!("{ROOT}.logo");
     set(ctx, &node, &format!("sample_linear: {linear};"));
     scene.logo = logo.is_some_and(|l| ctx.ui_set_team_logo(&node, l));
+    if let Some(white) = white {
+        scene.logo = ctx.ui_set_properties(&node, white);
+    }
     if scene.symbol {
         for i in 0..2 {
             set(ctx, &format!("{ROOT}.symbol{i}"), &theme::hd_image(t, "symbol"));
