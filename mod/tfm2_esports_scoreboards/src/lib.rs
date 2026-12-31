@@ -244,8 +244,12 @@ struct State {
     /// Lado do jogador em foco (a rota é `lane`).
     side: usize,
     /// Posição original do chat e se ele está na da visão ampla.
-    chat_home: Option<(f32, f32)>,
+    chat_home: Option<Rect>,
     chat_wide: bool,
+    /// Mensagens do chat que já não seguram o mouse.
+    chat_lines: Vec<String>,
+    /// Onde começa a coluna dos jogadores na visão ampla.
+    column_top: Option<f32>,
     last_try: Option<Instant>,
     lane: usize,
     lane_since: Option<Instant>,
@@ -501,9 +505,9 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
     let (blue_x, y, _, h) = cams[0];
     st.block.place(ctx, blue_x, y + h);
     if Part::Buttons.on() {
-        place_buttons(ctx, away, blue_x, cams[1], y + h);
+        st.column_top = place_buttons(ctx, away, blue_x, cams[1], y + h);
     } else if Part::Focus.on() {
-        lift_buttons(ctx, away, y + h);
+        st.column_top = lift_buttons(ctx, away, y + h);
     }
     if Part::Panel.on() {
         place_lines(ctx, panel, y, h);
@@ -515,37 +519,40 @@ fn place_cams(ctx: &mut StableClient<'_>, st: &mut State) {
 }
 
 /// Com os botões do jogo, só sobe a coluna o que falta para o bloco do foco, que acaba em `bottom`, não cobrir a câmera automática.
-fn lift_buttons(ctx: &mut StableClient<'_>, away: f32, bottom: f32) {
+/// Devolve onde a coluna começa.
+fn lift_buttons(ctx: &mut StableClient<'_>, away: f32, bottom: f32) -> Option<f32> {
     let [auto, column] = ["auto", "camera_buttons"].map(|n| format!("ingame.wide_data.{n}"));
-    let (Some(a), Some(c)) = (ctx.ui_node_rect(&auto).filter(|r| r.3 > 0.0), ctx.ui_node_rect(&column).filter(|r| r.3 > 0.0)) else { return };
+    let (Some(a), Some(c)) = (ctx.ui_node_rect(&auto).filter(|r| r.3 > 0.0), ctx.ui_node_rect(&column).filter(|r| r.3 > 0.0)) else { return None };
     let up = focus::overlap(a.1 - away + a.3, bottom);
     for (path, y) in [(auto, a.1), (column, c.1)] {
         set(ctx, &path, &format!("y: {}px;", y - away - up));
     }
     log_line(&format!("botoes do jogo: auto={a:?} coluna={c:?} sobem {up}"));
+    Some(c.1 - away - up)
 }
 
-fn place_buttons(ctx: &mut StableClient<'_>, away: f32, blue_x: f32, red_cam: Rect, bottom: f32) {
+/// Devolve onde a coluna começa.
+fn place_buttons(ctx: &mut StableClient<'_>, away: f32, blue_x: f32, red_cam: Rect, bottom: f32) -> Option<f32> {
     let auto = ctx.ui_node_rect("ingame.wide_data.auto");
     // Os botões têm a largura do que está embaixo deles, o bloco e o minimapa, e a câmera automática fica
     // entre eles e a faixa do patch. A coluna sobe o que faltar para ela caber.
-    if let Some(buttons) = ctx.ui_node_rect("ingame.wide_data.camera_buttons").filter(|r| r.3 > 0.0) {
-        let top = buttons.1 - away;
-        let screen = 2.0 * buttons.0 + buttons.2;
-        let widths = stack::widths(blue_x, screen - red_cam.0 - red_cam.2);
-        let auto_y = top + buttons.3 + 2.0;
-        let up = if Part::Focus.on() { focus::overlap(auto_y + stack::AUTO_H, bottom) } else { 0.0 };
-        set(ctx, "ingame.wide_data.auto", &format!("y: {}px; width: {}px;", (auto_y - up).round(), widths[0]));
-        let wide = screen - 2.0 * stack::EDGE;
-        set(ctx, "ingame.wide_data.camera_buttons", &format!("x: {}px; y: {}px; width: {wide}px;", stack::EDGE, top - up));
-        for lane in LANES {
-            set(ctx, &format!("ingame.wide_data.camera_buttons.{lane}"), &format!("width: {wide}px;"));
-            for (side, w) in SIDES.iter().zip(widths) {
-                set(ctx, &format!("ingame.wide_data.camera_buttons.{lane}.{side}_player"), &format!("width: {w}px;"));
-            }
+    let buttons = ctx.ui_node_rect("ingame.wide_data.camera_buttons").filter(|r| r.3 > 0.0)?;
+    let top = buttons.1 - away;
+    let screen = 2.0 * buttons.0 + buttons.2;
+    let widths = stack::widths(blue_x, screen - red_cam.0 - red_cam.2);
+    let auto_y = top + buttons.3 + 2.0;
+    let up = if Part::Focus.on() { focus::overlap(auto_y + stack::AUTO_H, bottom) } else { 0.0 };
+    set(ctx, "ingame.wide_data.auto", &format!("y: {}px; width: {}px;", (auto_y - up).round(), widths[0]));
+    let wide = screen - 2.0 * stack::EDGE;
+    set(ctx, "ingame.wide_data.camera_buttons", &format!("x: {}px; y: {}px; width: {wide}px;", stack::EDGE, top - up));
+    for lane in LANES {
+        set(ctx, &format!("ingame.wide_data.camera_buttons.{lane}"), &format!("width: {wide}px;"));
+        for (side, w) in SIDES.iter().zip(widths) {
+            set(ctx, &format!("ingame.wide_data.camera_buttons.{lane}.{side}_player"), &format!("width: {w}px;"));
         }
-        log_line(&format!("botoes: auto={auto:?} coluna={buttons:?} larguras={widths:?} sobem {up}"));
     }
+    log_line(&format!("botoes: auto={auto:?} coluna={buttons:?} larguras={widths:?} sobem {up}"));
+    Some(top - up)
 }
 
 /// Divisórias e moldura do painel. `y` e `h` = os das câmeras.
@@ -754,15 +761,35 @@ fn refresh_header(ctx: &mut StableClient<'_>, st: &mut State, t: &Theme) {
 /// tempo e os dos jogadores, e volta ao lugar ao sair dela. O jogo não aceita mudar o x.
 fn move_chat(ctx: &mut StableClient<'_>, st: &mut State, wide: bool) {
     if st.chat_home.is_none() {
-        st.chat_home = ctx.ui_node_rect("ingame.chat_list").filter(|r| r.3 > 0.0).map(|r| (r.0, r.1));
+        st.chat_home = ctx.ui_node_rect("ingame.chat_list").filter(|r| r.3 > 0.0);
     }
-    let Some((x, y)) = st.chat_home else { return };
+    let Some((x, y, _, h)) = st.chat_home else { return };
     if st.chat_wide != wide {
         st.chat_wide = wide;
         let below = ctx.ui_node_rect("ingame.time_control").map_or(100.0, |r| r.1 + r.3).max(100.0) + 8.0;
-        let place = if wide { format!("y: {below}px;") } else { format!("x: {x}px; y: {y}px;") };
+        let place = if wide {
+            format!("y: {below}px; height: {}px; ignore_event: true;", chat_height(below, st.column_top, h))
+        } else {
+            format!("x: {x}px; y: {y}px; height: {h}px;")
+        };
         set(ctx, "ingame.chat_list", &place);
+        log_line(&format!("chat: {place}"));
     }
+    // A altura não corta as mensagens: elas também não podem segurar o mouse em cima dos botões.
+    let lines = if wide { ctx.ui_child_names("ingame.chat_list") } else { Vec::new() };
+    if lines != st.chat_lines {
+        for line in lines.iter().filter(|l| !st.chat_lines.contains(l)) {
+            for node in ["", ".icon_slot", ".text"] {
+                ctx.ui_set_properties(&format!("ingame.chat_list.{line}{node}"), "ignore_event: true;");
+            }
+        }
+        st.chat_lines = lines;
+    }
+}
+
+/// Altura do chat entre `below` e a coluna dos jogadores: por cima dela, ele cobria o ícone do perfil do primeiro.
+fn chat_height(below: f32, column_top: Option<f32>, home: f32) -> f32 {
+    column_top.map_or(home, |top| (top - below - 4.0).clamp(0.0, home))
 }
 
 /// O nome mais longo de `names` que aparece como palavra inteira em `label`
@@ -928,6 +955,15 @@ fn show_lane(ctx: &mut StableClient<'_>, st: &mut State) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chat_ends_above_the_players() {
+        // `ingame` e `ingame_c`: a coluna começa em 379 e perto de 296.
+        for (below, top, home) in [(108.0, 379.0, 300.0), (128.0, 290.0, 210.6)] {
+            assert!(below + chat_height(below, Some(top), home) < top);
+        }
+        assert_eq!(chat_height(108.0, None, 300.0), 300.0);
+    }
 
     #[test]
     fn cams_fit_beside_any_panel() {
