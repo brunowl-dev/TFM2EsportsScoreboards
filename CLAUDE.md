@@ -14,6 +14,8 @@ for decisão do autor.
 
 Publicado no Workshop em 2026-12-26 (v0.7.1, item 3863366682). O autor assinou e confirmou no jogo. Atualizado para a v0.23.0 no mesmo dia e para a v0.24.0 em 2026-12-28.
 
+v0.25.1 (2026-12-31): ícones de skill do Harpooner, campeão novo da 0.8.1. **Falta ver** no jogo.
+
 v0.25.0 (2026-12-30): opção "Logos dos times todos brancos". **Falta ver** no jogo no topo e nos avisos, e a imagem própria (log: `logos brancos` no `init`, `logo branco blue:`).
 
 v0.24.2 (2026-12-28): partidas que o jogo mostra como replay (`ClientReplay`) ficavam sem a simulação: câmera só com o nome, foco vazio e relógio parado em 0 depois do
@@ -276,7 +278,8 @@ informa a partida: `origem: partida=1844...` = nenhuma; testar em partida oficia
   coladas no painel e no minimapa.
 - O TFM2 não tem mana: a barra azul é a carga da ultimate.
 - Ícones de skill: `UI_aseprite/skill_icon`, tags `<campeão>_0` (skill 1), `_1` (skill 2) e `_2` (ultimate). Ordem
-  deduzida pelas imagens: conferir no jogo. `src/skill_icons.txt` lista os campeões que têm; os outros mostram letras.
+  deduzida pelas imagens: conferir no jogo. `src/skill_icons.txt` lista os campeões que têm (e a folha, se não for a comum); os outros mostram letras.
+  Campeão novo do jogo entra à mão: a folha e as tags estão em `skill_icon`, na ficha `asset/base/setting/<id>` do bundle (o Harpooner, da 0.8.1, faltava).
 - O chat vai para acima dos botões de câmera na visão ampla, porque o bloco cobre o lugar dele.
 
 ## Patch do save (`patch.rs`)

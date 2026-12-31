@@ -185,8 +185,14 @@ const PATCH_H: f32 = 28.0;
 const LOGO_Y: f32 = 128.0;
 const HP_W: f32 = 264.0;
 const SKILL_PX: f32 = 48.0;
-/// Campeões com ícones em `skill_icon` do jogo; os de outros mods ficam com uma letra.
+/// Campeões com ícones no jogo e, depois de um tab, a folha de quem não está na `skill_icon`; os de outros mods ficam com uma letra.
 const SKILL_ICONS: &str = include_str!("skill_icons.txt");
+
+/// Folha dos ícones de um campeão.
+fn icon_sheet(champion: &str) -> Option<&'static str> {
+    let mut all = SKILL_ICONS.lines().map(|l| l.split_once('\t').unwrap_or((l, "skill_icon")));
+    all.find(|(c, _)| *c == champion).map(|(_, sheet)| sheet)
+}
 const SKILL_LETTERS: [&str; 3] = ["1", "2", "R"];
 /// Ícone nosso de cada item de `Snap::stats`.
 const STAT_ICONS: [&str; 6] = ["ad", "ap", "armor", "mr", "as", "speed"];
@@ -449,11 +455,11 @@ impl Block {
         self.written = Some((s, l, second));
         let who = champ(s, l);
         if self.face != who {
-            let known = who.as_deref().filter(|c| SKILL_ICONS.lines().any(|l| l == *c));
+            let known = who.as_deref().and_then(|c| Some((c, icon_sheet(c)?)));
             for i in 0..3 {
                 let icon = format!("{data}.k{i}.icon");
-                if let Some(c) = known {
-                    set(ctx, &icon, &format!(r#"source: "asset/base/aseprite_resources/UI_aseprite/skill_icon"; rect_tag: "{c}_{i}";"#));
+                if let Some((c, sheet)) = known {
+                    set(ctx, &icon, &format!(r#"source: "asset/base/aseprite_resources/UI_aseprite/{sheet}"; rect_tag: "{c}_{i}";"#));
                 }
                 ctx.ui_set_visible(&icon, known.is_some());
                 ctx.ui_set_visible(&format!("{data}.k{i}.letter"), known.is_none());
@@ -495,6 +501,11 @@ impl Block {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_game_champion_has_its_icon_sheet() {
+        assert_eq!((icon_sheet("harpooner"), icon_sheet("hammerer"), icon_sheet("de_outro_mod")), (Some("harpooner_skill_icon"), Some("skill_icon"), None));
+    }
 
     #[test]
     fn auto_follows_the_action() {

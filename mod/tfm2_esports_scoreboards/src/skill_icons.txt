@@ -33,6 +33,7 @@ gorgon
 guardian_spirit
 gunner
 hammerer
+harpooner	harpooner_skill_icon
 hitman
 hunter
 hypnotist
